@@ -123,6 +123,7 @@ export class WidgetButton extends WidgetHybridBase {
       new Socket(SOCKET_TYPE.IN, offValueName, new AnyType(), 0, false),
       new Socket(SOCKET_TYPE.IN, onValueName, new AnyType(), 1, false),
       getLabelSocket('Button'),
+      getLabelPositionSocket(),
       new Socket(
         SOCKET_TYPE.IN,
         variantName,
@@ -235,63 +236,76 @@ export class WidgetButton extends WidgetHybridBase {
     const variant = useResolvedButtonVariant(props[variantName]);
     const size = useWidgetSize(props[sizeName]);
     const tokens = useSizeTokens(size);
+    const position = getLabelPosition(props);
+    const { labelId } = useWidgetLabelIds();
 
     return (
       <WidgetPaper node={node} inDashboard={props.inDashboard}>
-        <Button
-          {...getWidgetControlProps(isDisabled)}
-          data-cy={'button-' + props[labelName]}
-          variant={variant}
-          color={props[colorName]}
-          size={getMuiSize(size)}
-          disabled={isDisabled}
-          disableRipple
-          sx={{
-            margin: 'auto',
-            minHeight: props.inDashboard
-              ? `${tokens.controlHeight}px`
-              : undefined,
-            lineHeight: props.inDashboard
-              ? `${36 * tokens.scale}px`
-              : `${(node.nodeHeight / 5) * tokens.scale}px`,
-            width: '100%',
-            height: '100%',
-            pointerEvents: isDisabled ? 'none' : undefined,
-            // in the dashboard minHeight (controlHeight) owns the height, so
-            // any fixed padding here can only overshoot it - at XS the 24px
-            // this used to add made the control 42px instead of its 36px token
-            py: props.inDashboard ? 0 : 1.5,
-            '&.Mui-disabled': {
-              opacity: 0.6,
-              color: 'text.secondary',
-              backgroundColor:
-                variant === 'contained'
-                  ? 'action.disabledBackground'
-                  : 'transparent',
-              border: variant === 'outlined' ? '1px solid' : 'none',
-              borderColor:
-                variant === 'outlined' ? 'action.disabled' : undefined,
-            },
-          }}
-          onClick={() =>
-            (node as WidgetButton).handleOnClick(props.templateInstance)
-          }
+        <WidgetLabelFrame
+          position={position}
+          // the Label is the text on the button, so in a form the button
+          // has no label of its own: Left keeps the label column empty and
+          // the button starts where the other controls do
+          label=""
+          labelId={labelId}
+          tokens={tokens}
+          rowHeight={tokens.controlHeight}
         >
-          <Typography
+          <Button
+            {...getWidgetControlProps(isDisabled)}
+            data-cy={'button-' + props[labelName]}
+            variant={variant}
+            color={props[colorName]}
+            size={getMuiSize(size)}
+            disabled={isDisabled}
+            disableRipple
             sx={{
-              fontSize: props.inDashboard
-                ? `${tokens.fontSize}px`
-                : `${(node.nodeHeight / 6) * tokens.scale}px`,
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap',
-              maxWidth: '100%',
-              textTransform: 'none',
+              margin: 'auto',
+              minHeight: props.inDashboard
+                ? `${tokens.controlHeight}px`
+                : undefined,
+              lineHeight: props.inDashboard
+                ? `${36 * tokens.scale}px`
+                : `${(node.nodeHeight / 5) * tokens.scale}px`,
+              width: '100%',
+              height: '100%',
+              pointerEvents: isDisabled ? 'none' : undefined,
+              // in the dashboard minHeight (controlHeight) owns the height, so
+              // any fixed padding here can only overshoot it - at XS the 24px
+              // this used to add made the control 42px instead of its 36px token
+              py: props.inDashboard ? 0 : 1.5,
+              '&.Mui-disabled': {
+                opacity: 0.6,
+                color: 'text.secondary',
+                backgroundColor:
+                  variant === 'contained'
+                    ? 'action.disabledBackground'
+                    : 'transparent',
+                border: variant === 'outlined' ? '1px solid' : 'none',
+                borderColor:
+                  variant === 'outlined' ? 'action.disabled' : undefined,
+              },
             }}
+            onClick={() =>
+              (node as WidgetButton).handleOnClick(props.templateInstance)
+            }
           >
-            {props[labelName]}
-          </Typography>
-        </Button>
+            <Typography
+              sx={{
+                fontSize: props.inDashboard
+                  ? `${tokens.fontSize}px`
+                  : `${(node.nodeHeight / 6) * tokens.scale}px`,
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+                maxWidth: '100%',
+                textTransform: 'none',
+              }}
+            >
+              {props[labelName]}
+            </Typography>
+          </Button>
+        </WidgetLabelFrame>
       </WidgetPaper>
     );
   }
@@ -754,10 +768,6 @@ export class WidgetSwitch extends WidgetHybridBase {
     return `One on/off value. "Control" shows it as a switch or as a checkbox; either
 way "Out" is "On value" when it is on and "Off value" when it is off. For a
 group of options to tick, use the Checkbox node.`;
-  }
-
-  public getTags(): string[] {
-    return ['Checkbox', 'Toggle'].concat(super.getTags());
   }
 
   protected getDefaultIO(): Socket[] {

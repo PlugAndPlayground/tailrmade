@@ -7,6 +7,10 @@ import {
   sizeName,
   useWidgetSize,
   useSizeTokens,
+  getLabelPosition,
+  getLabelPositionSocket,
+  useWidgetLabelIds,
+  WidgetLabelFrame,
 } from './abstract';
 import Socket from '../../classes/SocketClass';
 import { BooleanType } from '../datatypes/booleanType';
@@ -21,6 +25,8 @@ import { BackPropagation } from '../../interfaces';
 const diodeInputName = 'Diode Input';
 const diodeColorName = 'Diode Color';
 const labelName = 'Label';
+// how far the glow of a lit diode reaches past it is 1.5 times this
+const GLOW_STRENGTH = 5;
 
 export class WidgetDiode extends WidgetHybridBase {
   public getName(): string {
@@ -53,6 +59,7 @@ export class WidgetDiode extends WidgetHybridBase {
         false,
       ),
       new Socket(SOCKET_TYPE.IN, labelName, new StringType(), 'Diode', false),
+      getLabelPositionSocket(),
       getSizeSocket(),
     ];
   }
@@ -84,7 +91,6 @@ export class WidgetDiode extends WidgetHybridBase {
     const node = props.node;
     const isOn = props[diodeInputName];
     const diodeColor = TRgba.fromObject(props[diodeColorName]);
-    const glowStrength = 5;
 
     // `size` further down is a pixel diameter, not a density step - keep the
     // two apart
@@ -95,10 +101,48 @@ export class WidgetDiode extends WidgetHybridBase {
         props.inDashboard ? 40 : node.nodeWidth * 0.5,
         props.inDashboard ? 40 : node.nodeHeight * 0.5,
       ) * tokens.scale;
+    const position = getLabelPosition(props);
+    const framed = position !== 'Default';
+    const { labelId } = useWidgetLabelIds();
+    // a page clips what a widget draws outside its box, so the light keeps
+    // room for its glow
+    const glowRoom = props.inDashboard ? Math.ceil(GLOW_STRENGTH * 1.5) : 0;
 
     // Create darker version of the color for off state or border
     const darkerColor = diodeColor.multiply(0.3);
     darkerColor.a = diodeColor.a * 0.4;
+
+    const light = (
+      <Box
+        data-cy="diode-light"
+        role="img"
+        aria-label={isOn ? 'on' : 'off'}
+        {...(framed && props[labelName] && { 'aria-describedby': labelId })}
+        sx={{
+          flexShrink: 0,
+          width: size,
+          height: size,
+          margin: `${glowRoom}px`,
+          borderRadius: '50%',
+          // Replace the backgroundColor with gradient backgrounds
+          background: isOn
+            ? `radial-gradient(circle at 35% 35%, 
+          ${diodeColor.lighten(0.5).hexa()}, 
+          ${diodeColor.hexa()} 45%, 
+          ${diodeColor.darken(0.2).hexa()} 80%)`
+            : `radial-gradient(circle at 35% 35%, 
+          ${darkerColor.lighten(0.3).hexa()}, 
+          ${darkerColor.hexa()} 45%, 
+          ${darkerColor.darken(0.1).hexa()} 80%)`,
+          border: `${size * 0.05}px solid ${darkerColor.hexa()}`,
+          boxShadow: isOn
+            ? `0 0 ${GLOW_STRENGTH}px ${GLOW_STRENGTH / 2}px ${diodeColor.hexa()},
+         inset 0 0 ${size * 0.1}px rgba(0,0,0,0.3)` // Inner shadow for depth
+            : `inset 0 0 ${size * 0.1}px rgba(0,0,0,0.3)`, // Inner shadow for depth
+          transition: isOn ? 'none' : 'box-shadow 0.3s ease',
+        }}
+      />
+    );
 
     return (
       <WidgetPaper
@@ -106,54 +150,47 @@ export class WidgetDiode extends WidgetHybridBase {
         inDashboard={props.inDashboard}
         hasBackground={false}
       >
-        <Box
-          sx={{
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            justifyContent: 'center',
-            width: '100%',
-            height: '100%',
-          }}
-        >
+        {framed ? (
+          // in a form the light sits at the start of the control column,
+          // its glow's room inside it, and the label is the frame's
+          <WidgetLabelFrame
+            position={position}
+            label={props[labelName]}
+            labelId={labelId}
+            tokens={tokens}
+            rowHeight={size + 2 * glowRoom}
+          >
+            <Box sx={{ display: 'flex' }}>{light}</Box>
+          </WidgetLabelFrame>
+        ) : (
           <Box
             sx={{
-              width: size,
-              height: size,
-              borderRadius: '50%',
-              // Replace the backgroundColor with gradient backgrounds
-              background: isOn
-                ? `radial-gradient(circle at 35% 35%, 
-          ${diodeColor.lighten(0.5).hexa()}, 
-          ${diodeColor.hexa()} 45%, 
-          ${diodeColor.darken(0.2).hexa()} 80%)`
-                : `radial-gradient(circle at 35% 35%, 
-          ${darkerColor.lighten(0.3).hexa()}, 
-          ${darkerColor.hexa()} 45%, 
-          ${darkerColor.darken(0.1).hexa()} 80%)`,
-              border: `${size * 0.05}px solid ${darkerColor.hexa()}`,
-              boxShadow: isOn
-                ? `0 0 ${glowStrength}px ${glowStrength / 2}px ${diodeColor.hexa()},
-         inset 0 0 ${size * 0.1}px rgba(0,0,0,0.3)` // Inner shadow for depth
-                : `inset 0 0 ${size * 0.1}px rgba(0,0,0,0.3)`, // Inner shadow for depth
-              transition: isOn ? 'none' : 'box-shadow 0.3s ease',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center',
+              width: '100%',
+              height: '100%',
             }}
-          />
-          {props[labelName] && (
-            <Typography
-              variant="subtitle2"
-              sx={{
-                fontSize: props.inDashboard
-                  ? `${tokens.fontSize}px`
-                  : `${(node.nodeHeight / 10) * tokens.scale}px`,
-                mt: 1,
-                textAlign: 'center',
-              }}
-            >
-              {props[labelName]}
-            </Typography>
-          )}
-        </Box>
+          >
+            {light}
+            {props[labelName] && (
+              <Typography
+                variant="subtitle2"
+                sx={{
+                  fontSize: props.inDashboard
+                    ? `${tokens.fontSize}px`
+                    : `${(node.nodeHeight / 10) * tokens.scale}px`,
+                  // the glow's room already sits under the light
+                  mt: props.inDashboard ? 0 : 1,
+                  textAlign: 'center',
+                }}
+              >
+                {props[labelName]}
+              </Typography>
+            )}
+          </Box>
+        )}
       </WidgetPaper>
     );
   }

@@ -528,6 +528,142 @@ describe('form labels on widgets', () => {
     cy.get(rows).eq(2).should('not.be.checked');
   });
 
+  it('lines a Button and a Diode up with the other controls', () => {
+    useWideWindow();
+    const setPosition = (position: string) =>
+      doWithTestController(async (tc: any) => {
+        for (const id of ['text', 'reset', 'status']) {
+          const node = tc.getNodeByID(id);
+          node.setInputData(POSITION, position);
+          await node.executeOptimizedChain();
+        }
+      });
+    doWithTestController(async (tc: any) => {
+      if (!tc.getNodes().some((node: any) => node.id === 'text')) {
+        await tc.addNode('WidgetTextField', 'text', 0, 0);
+      }
+      tc.getNodeByID('text').setInputData('Label', LABEL);
+      await tc.addNode('WidgetButton', 'reset', 0, 300);
+      tc.getNodeByID('reset').setInputData('Label', 'Reset settings');
+      await tc.addNode('WidgetDiode', 'status', 0, 500);
+      tc.getNodeByID('status').setInputData('Label', 'Connected');
+    });
+    setPosition('Left');
+    setSurfaceLayout('page', [
+      { widget: 'text' },
+      { widget: 'reset' },
+      { widget: 'status' },
+    ]);
+    for (const id of ['text', 'reset', 'status']) {
+      waitForWidget(id, (box) =>
+        expect(
+          box
+            .querySelector('[data-cy="widget-label-frame"]')
+            ?.getAttribute('data-label-position'),
+          id,
+        ).to.eq('Left'),
+      );
+    }
+    cy.get('[data-cy="dashboard"]').then(($page) => {
+      const page = $page[0];
+      const box = (id: string) => page.querySelector(widgetBox(id))!;
+      const textControl = rect(
+        box('text').querySelector('[data-cy="widget-control"]')!,
+      );
+      // the Label is the text on the button; its label column stays empty
+      const button = box('reset').querySelector('.MuiButton-root')!;
+      expect(button.textContent).to.eq('Reset settings');
+      expect(
+        box('reset').querySelector('[data-cy="widget-label"]')?.textContent,
+      ).to.eq('');
+      near(rect(button).left, textControl.left, 'button left');
+      // the light keeps room for its glow inside the control column
+      const light = rect(
+        box('status').querySelector('[data-cy="diode-light"]')!,
+      );
+      near(light.left, textControl.left + 8, 'diode left');
+      const diodeLabel = rect(
+        box('status').querySelector('[data-cy="widget-label"]')!,
+      );
+      expect(
+        box('status').querySelector('[data-cy="widget-label"]')!.textContent,
+      ).to.eq('Connected');
+      near(
+        diodeLabel.top + diodeLabel.height / 2,
+        light.top + light.height / 2,
+        'diode label centre',
+        2,
+      );
+    });
+
+    setPosition('Above');
+    waitForWidget('status', (box) =>
+      expect(
+        box
+          .querySelector('[data-cy="widget-label-frame"]')
+          ?.getAttribute('data-label-position'),
+      ).to.eq('Above'),
+    );
+    cy.get('[data-cy="dashboard"]').then(($page) => {
+      const page = $page[0];
+      const box = (id: string) => page.querySelector(widgetBox(id))!;
+      // nothing above the button: it reads as its own label
+      expect(box('reset').querySelector('[data-cy="widget-label"]')).to.not
+        .exist;
+      near(
+        rect(box('reset').querySelector('.MuiButton-root')!).left,
+        rect(box('reset')).left,
+        'button left',
+      );
+      const label = rect(
+        box('status').querySelector('[data-cy="widget-label"]')!,
+      );
+      const light = rect(
+        box('status').querySelector('[data-cy="diode-light"]')!,
+      );
+      expect(label.bottom).to.be.at.most(light.top);
+    });
+  });
+
+  it('keeps the glow of a lit diode inside its widget', () => {
+    doWithTestController(async (tc: any) => {
+      if (!tc.getNodes().some((node: any) => node.id === 'status')) {
+        await tc.addNode('WidgetDiode', 'status', 0, 500);
+      }
+      const node = tc.getNodeByID('status');
+      node.setInputData(POSITION, 'Default');
+      node.setInputData('Diode Input', true);
+      await node.executeOptimizedChain();
+    });
+    setSurfaceLayout('page', [{ widget: 'status' }]);
+    waitForWidget(
+      'status',
+      (box) =>
+        expect(box.querySelector('[data-cy="widget-label-frame"]')).to.not
+          .exist,
+    );
+    cy.get(`[data-cy="dashboard"] ${widgetBox('status')}`).then(($box) => {
+      const box = rect($box[0]);
+      const light = rect($box[0].querySelector('[data-cy="diode-light"]')!);
+      // the glow reaches 7.5px past the light; a page clips the widget box
+      const glow = 7.5;
+      expect(light.top - glow, 'glow top').to.be.at.least(box.top - 0.5);
+      expect(light.bottom + glow, 'glow bottom').to.be.at.most(
+        box.bottom + 0.5,
+      );
+      expect(light.left - glow, 'glow left').to.be.at.least(box.left - 0.5);
+      // the label stays under the light, centred
+      const label = rect($box[0].querySelector('.MuiTypography-root')!);
+      expect(label.top).to.be.at.least(light.bottom + glow - 0.5);
+      near(
+        label.left + label.width / 2,
+        light.left + light.width / 2,
+        'label centre',
+        2,
+      );
+    });
+  });
+
   it('stacks a Left label above the control on a phone', () => {
     cy.viewport(360, 780);
     showOnPage('Left');
