@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Paper, Stack } from '@mui/material';
+import { Box, Paper, Stack } from '@mui/material';
 import {
   ActionHandler,
   BakedAction,
@@ -24,8 +24,17 @@ import { WidgetProps } from '../../utils/interfaces';
 import { BackPropagation } from '../../interfaces';
 import { EnumStructure, EnumType } from '../datatypes/enumType';
 import { StringType } from '../datatypes/stringType';
-import { Density, useResolvedDensity, useThemeTokens } from '../../utils/theme';
+import {
+  Density,
+  useResolvedDensity,
+  useResolvedInputVariant,
+  useThemeTokens,
+} from '../../utils/theme';
 import { getCanvasGrabThroughSx } from '../../utils/nodeInteractivity';
+import {
+  FORM_LABEL_WIDTH,
+  FORM_LABEL_WIDTH_VAR,
+} from '../../utils/theme/cssVariables';
 
 export {
   getWidgetControlProps,
@@ -347,6 +356,243 @@ export const getSizeSocket = (): Socket =>
     defaultSizeSetting,
     false,
   );
+
+export const labelPositionName = 'Label position';
+export type LabelPosition = 'Default' | 'Above' | 'Left';
+export const labelPositionOptions: EnumStructure = [
+  { text: 'Default' },
+  { text: 'Above' },
+  { text: 'Left' },
+];
+
+/**
+ * Where a widget's label sits on a page. 'Default' is the widget's own look
+ * (a floating label, a group title, text beside a switch), so apps saved
+ * before the setting existed do not change. 'Above' and 'Left' put a plain
+ * label outside the control, the same way on every widget, so the widgets of a
+ * form line up. Place it right after the widget's Label socket.
+ */
+export const getLabelPositionSocket = (): Socket =>
+  new Socket(
+    SOCKET_TYPE.IN,
+    labelPositionName,
+    new EnumType(labelPositionOptions, undefined, true),
+    labelPositionOptions[0].text,
+    false,
+  );
+
+/** The label position a widget renders with: the canvas always keeps its own look. */
+export const getLabelPosition = (props: {
+  inDashboard?: boolean;
+  [labelPositionName]?: unknown;
+}): LabelPosition => {
+  const position = props[labelPositionName];
+  return props.inDashboard && (position === 'Above' || position === 'Left')
+    ? position
+    : 'Default';
+};
+
+// FORM_LABEL_WIDTH is the Left label column when no container sets a Label
+// width: one width for every widget, so the controls of a form start at the
+// same edge row after row; long labels wrap inside it
+export { FORM_LABEL_WIDTH };
+// the narrowest a control gets beside a Left label: a widget without room
+// for the label column, the gap and this puts its label above instead
+export const FORM_CONTROL_MIN_WIDTH = 200;
+const FORM_LABEL_GAP = 16;
+const FORM_LABEL_ROW_GAP = 4;
+const leftLabelWidth = `var(${FORM_LABEL_WIDTH_VAR}, ${FORM_LABEL_WIDTH}px)`;
+// the widget width a Left label needs to stay beside its control. It follows
+// the label width, which a container query cannot do
+const leftLabelFits = `(${leftLabelWidth} + ${FORM_LABEL_GAP + FORM_CONTROL_MIN_WIDTH}px)`;
+// In a label's sx, a percentage is the frame's width. These are 0 or less
+// where the label fits beside the control and positive where it does not,
+// scaled so clamp() turns them into an on/off switch at that width.
+const whenStacked = `calc((${leftLabelFits} - 100%) * 999)`;
+const whenBeside = `calc((100% - ${leftLabelFits}) * 999)`;
+
+// the class of every Above and Left label, for styling them all at once
+export const WIDGET_LABEL_CLASS = 'tm-widget-label';
+
+/** Unique per rendering, so the rows of a template list never share an id. */
+export const useWidgetLabelIds = () => {
+  const id = React.useId();
+  return { labelId: `${id}-label`, controlId: `${id}-control` };
+};
+
+/**
+ * What every field widget (text, number, dropdown, autocomplete) works out
+ * before it renders: its size, the theme's input variant, and where its
+ * label sits on a page.
+ */
+export const useFieldWidget = (props: {
+  inDashboard?: boolean;
+  [key: string]: unknown;
+}) => {
+  const size = useWidgetSize(props[sizeName]);
+  const position = getLabelPosition(props);
+  return {
+    size,
+    sizeSx: useSizeSx(size),
+    tokens: useSizeTokens(size),
+    fontScalar: useFontScalar(),
+    inputVariant: useResolvedInputVariant(),
+    position,
+    framed: position !== 'Default',
+    ...useWidgetLabelIds(),
+  };
+};
+
+/**
+ * Sx for an input whose label sits outside it: without a floating label the
+ * filled input centres its text instead of leaving room above it. Spread it
+ * after getSizeSx, whose padding it replaces.
+ */
+export const getHiddenLabelSx = (tokens: SizeTokens) => {
+  const padding = Math.max(
+    0,
+    Math.floor(
+      (tokens.controlHeight -
+        Math.round(tokens.fontSize * INPUT_LINE_HEIGHT_EM)) /
+        2,
+    ),
+  );
+  return {
+    '& .MuiFilledInput-input:not(.MuiAutocomplete-input)': {
+      paddingTop: `${padding}px`,
+      paddingBottom: `${padding}px`,
+    },
+    '& .MuiFilledInput-input.MuiInputBase-inputMultiline': {
+      paddingTop: 0,
+      paddingBottom: 0,
+    },
+    '& .MuiAutocomplete-root .MuiFilledInput-root': {
+      paddingTop: 0,
+      paddingBottom: 0,
+    },
+    '& .MuiAutocomplete-root .MuiFilledInput-root .MuiAutocomplete-input': {
+      paddingTop: `${padding}px`,
+      paddingBottom: `${padding}px`,
+    },
+  };
+};
+
+interface WidgetLabelFrameProps {
+  position: LabelPosition;
+  label: unknown;
+  labelId: string;
+  // the input the label focuses when clicked, where the control has one
+  htmlFor?: string;
+  tokens: SizeTokens;
+  // height of the control's first row: a Left label centres on it, so it
+  // lines up with a single-line control and with the first option of a group
+  rowHeight: number;
+  children: React.ReactNode;
+}
+
+/**
+ * The one place a widget's Above or Left label is drawn. Default renders the
+ * control alone, exactly as the widget built it.
+ */
+export const WidgetLabelFrame = ({
+  position,
+  label,
+  labelId,
+  htmlFor,
+  tokens,
+  rowHeight,
+  children,
+}: WidgetLabelFrameProps): React.ReactElement => {
+  if (position === 'Default') {
+    return <>{children}</>;
+  }
+  const text = label === undefined || label === null ? '' : String(label);
+  const labelSx = {
+    minWidth: 0,
+    color: 'text.secondary',
+    fontSize: `${tokens.fontSize}px`,
+    lineHeight: INPUT_LINE_HEIGHT_EM,
+    overflowWrap: 'anywhere',
+  } as const;
+  const labelElement = (sx: Record<string, unknown>) => (
+    <Box
+      component={htmlFor ? 'label' : 'span'}
+      id={labelId}
+      htmlFor={htmlFor}
+      data-cy="widget-label"
+      // a stable name for an app's own CSS, such as a container's custom
+      // styles: "& .tm-widget-label": { "textTransform": "uppercase" }
+      className={WIDGET_LABEL_CLASS}
+      sx={{ ...labelSx, ...sx }}
+    >
+      {text}
+    </Box>
+  );
+  const control = (sx: Record<string, unknown>) => (
+    <Box data-cy="widget-control" sx={{ minWidth: 0, ...sx }}>
+      {children}
+    </Box>
+  );
+
+  if (position === 'Above') {
+    return (
+      <Box
+        data-cy="widget-label-frame"
+        data-label-position={position}
+        sx={{
+          display: 'grid',
+          width: '100%',
+          minWidth: 0,
+          gridTemplateColumns: 'minmax(0, 1fr)',
+          rowGap: `${FORM_LABEL_ROW_GAP}px`,
+          alignItems: 'start',
+        }}
+      >
+        {text !== '' && labelElement({})}
+        {control({})}
+      </Box>
+    );
+  }
+
+  // Left: the label column and the control share a line while the control
+  // keeps FORM_CONTROL_MIN_WIDTH; below that the label takes the whole line
+  // and the control wraps under it, as with Above
+  const lineHeight = tokens.fontSize * INPUT_LINE_HEIGHT_EM;
+  // centres a one-line label on the control's first row
+  const besidePadding = Math.max(0, (rowHeight - lineHeight) / 2);
+  const padding = `clamp(0px, ${whenBeside}, ${besidePadding}px)`;
+  return (
+    <Box
+      data-cy="widget-label-frame"
+      data-label-position={position}
+      sx={{
+        display: 'flex',
+        flexWrap: 'wrap',
+        alignItems: 'flex-start',
+        width: '100%',
+        minWidth: 0,
+        columnGap: `${FORM_LABEL_GAP}px`,
+      }}
+    >
+      {labelElement({
+        display: 'block',
+        flex: '0 0 auto',
+        boxSizing: 'border-box',
+        width: `max(${leftLabelWidth}, ${whenStacked})`,
+        maxWidth: '100%',
+        paddingTop: padding,
+        paddingBottom: padding,
+        // the gap to the control, only when it sits below; an empty label
+        // keeps the column but takes no room above the control
+        marginBottom:
+          text === ''
+            ? 0
+            : `clamp(0px, ${whenStacked}, ${FORM_LABEL_ROW_GAP}px)`,
+      })}
+      {control({ flex: '1 1 0px' })}
+    </Box>
+  );
+};
 
 export const CANVAS_MARGIN = 4;
 
