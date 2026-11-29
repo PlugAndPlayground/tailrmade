@@ -25,18 +25,12 @@ import {
   labelName,
   optionsName,
   selectedOptionName,
-  sizeName,
-  useWidgetSize,
-  useSizeSx,
-  useFontScalar,
   stringifyIfNeeded,
   WidgetPaper,
   getHiddenLabelSx,
-  getLabelPosition,
   getLabelPositionSocket,
-  useSizeTokens,
-  useWidgetLabelIds,
   WidgetLabelFrame,
+  useFieldWidget,
 } from './abstract';
 import { readWidgetValue } from './widgetEdits';
 import { WidgetSelectableBase } from './selectable-base';
@@ -45,7 +39,6 @@ import { ArrayType } from '../datatypes/arrayType';
 import { StringType } from '../datatypes/stringType';
 import { BooleanType } from '../datatypes/booleanType';
 import { WidgetContentProps } from '../../utils/interfaces';
-import { useResolvedInputVariant } from '../../utils/theme';
 import type { TemplateInstanceHandle } from '../../components/dashboard/templateInstance';
 
 enum AutocompleteType {
@@ -160,15 +153,18 @@ abstract class WidgetAutocompleteBase extends WidgetSelectableBase {
     const noOptionsText = props[noOptionsTextName];
     const isDisabled = props[disabledName] || props.disabled;
     const placeholder = props[placeholderName];
-    const size = useWidgetSize(props[sizeName]);
-    const fontScalar = useFontScalar();
-    const sizeSx = useSizeSx(size);
-    const tokens = useSizeTokens(size);
-    const inputVariant = useResolvedInputVariant();
+    const {
+      size,
+      fontScalar,
+      sizeSx,
+      tokens,
+      inputVariant,
+      position,
+      framed,
+      labelId,
+      controlId,
+    } = useFieldWidget(props);
     const color = props[colorName];
-    const position = getLabelPosition(props);
-    const framed = position !== 'Default';
-    const { labelId, controlId } = useWidgetLabelIds();
     const formSx = {
       width: '100%',
       ...sizeSx,

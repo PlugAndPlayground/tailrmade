@@ -17,15 +17,10 @@ import {
   useCommitMode,
   labelName,
   outName,
-  sizeName,
-  useWidgetSize,
-  useSizeTokens,
-  useSizeSx,
   getHiddenLabelSx,
-  getLabelPosition,
   getLabelPositionSocket,
-  useWidgetLabelIds,
   WidgetLabelFrame,
+  useFieldWidget,
 } from './abstract';
 import Socket from '../../classes/SocketClass';
 import { StringType } from '../datatypes/stringType';
@@ -37,7 +32,6 @@ import { BackPropagation } from '../../interfaces';
 import type { TemplateInstanceHandle } from '../../components/dashboard/templateInstance';
 import { SOCKET_TYPE } from '../../utils/constants';
 import { WidgetContentProps } from '../../utils/interfaces';
-import { useResolvedInputVariant } from '../../utils/theme';
 import { NumberInput } from '../../components/NumberInput';
 import {
   WidgetNumberBase,
@@ -222,15 +216,18 @@ zeros survive. For a value you calculate with, use a Number Field instead.`;
     const helperText = props[helperTextName];
     const isInteractive = !(props.inDashboard && props.disabled);
 
-    const size = useWidgetSize(props[sizeName]);
-    const inputVariant = useResolvedInputVariant();
+    const {
+      size,
+      inputVariant,
+      sizeSx,
+      tokens,
+      position,
+      framed,
+      labelId,
+      controlId,
+    } = useFieldWidget(props);
     const color = props[colorName];
-    const sizeSx = useSizeSx(size);
-    const tokens = useSizeTokens(size);
     const fontSize = `${tokens.fontSize}px`;
-    const position = getLabelPosition(props);
-    const framed = position !== 'Default';
-    const { labelId, controlId } = useWidgetLabelIds();
     return (
       <WidgetPaper node={node} inDashboard={props.inDashboard}>
         <WidgetLabelFrame
@@ -385,16 +382,18 @@ Field with "Keyboard" set to "numeric".`;
       (value) => void node.handleValueChange(value, props.templateInstance),
       { mode: props[commitModeName], delay: props[commitDelayName] },
     );
-    const size = useWidgetSize(props[sizeName]);
-    const tokens = useSizeTokens(size);
-    const sizeSx = useSizeSx(size);
-    const inputVariant = useResolvedInputVariant();
+    const {
+      size,
+      tokens,
+      sizeSx,
+      inputVariant,
+      position,
+      framed,
+      labelId,
+      controlId,
+    } = useFieldWidget(props);
     const limitRange = props[limitRangeName];
     const decimals = getDecimals(props[decimalsName]);
-
-    const position = getLabelPosition(props);
-    const framed = position !== 'Default';
-    const { labelId, controlId } = useWidgetLabelIds();
 
     return (
       <WidgetPaper node={node} inDashboard={props.inDashboard}>

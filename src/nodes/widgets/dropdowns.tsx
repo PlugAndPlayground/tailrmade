@@ -21,25 +21,18 @@ import {
   labelName,
   optionsName,
   selectedOptionName,
-  sizeName,
-  useWidgetSize,
-  useSizeSx,
-  useFontScalar,
   stringifyIfNeeded,
   WidgetPaper,
   getHiddenLabelSx,
-  getLabelPosition,
   getLabelPositionSocket,
-  useSizeTokens,
-  useWidgetLabelIds,
   WidgetLabelFrame,
+  useFieldWidget,
 } from './abstract';
 import { WidgetSelectableBase } from './selectable-base';
 import { SOCKET_TYPE } from '../../utils/constants';
 import { ArrayType } from '../datatypes/arrayType';
 import { StringType } from '../datatypes/stringType';
 import { WidgetContentProps } from '../../utils/interfaces';
-import { useResolvedInputVariant } from '../../utils/theme';
 import type { TemplateInstanceHandle } from '../../components/dashboard/templateInstance';
 
 enum DropdownType {
@@ -94,15 +87,17 @@ abstract class WidgetDropdownBase extends WidgetSelectableBase {
 
   public getWidgetContent(props: WidgetContentProps): React.ReactElement {
     const node = props.node as WidgetDropdownBase;
-    const size = useWidgetSize(props[sizeName]);
-    const fontScalar = useFontScalar();
-    const sizeSx = useSizeSx(size);
-    const tokens = useSizeTokens(size);
-    const inputVariant = useResolvedInputVariant();
+    const {
+      size,
+      fontScalar,
+      sizeSx,
+      tokens,
+      inputVariant,
+      position,
+      framed,
+      labelId,
+    } = useFieldWidget(props);
     const color = props[colorName];
-    const position = getLabelPosition(props);
-    const framed = position !== 'Default';
-    const { labelId } = useWidgetLabelIds();
 
     const renderMenuItems = () => {
       if (!Array.isArray(props[optionsName])) return null;

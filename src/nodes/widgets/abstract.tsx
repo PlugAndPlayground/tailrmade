@@ -24,7 +24,12 @@ import { WidgetProps } from '../../utils/interfaces';
 import { BackPropagation } from '../../interfaces';
 import { EnumStructure, EnumType } from '../datatypes/enumType';
 import { StringType } from '../datatypes/stringType';
-import { Density, useResolvedDensity, useThemeTokens } from '../../utils/theme';
+import {
+  Density,
+  useResolvedDensity,
+  useResolvedInputVariant,
+  useThemeTokens,
+} from '../../utils/theme';
 import { getCanvasGrabThroughSx } from '../../utils/nodeInteractivity';
 import {
   FORM_LABEL_WIDTH,
@@ -413,6 +418,29 @@ export const WIDGET_LABEL_CLASS = 'tm-widget-label';
 export const useWidgetLabelIds = () => {
   const id = React.useId();
   return { labelId: `${id}-label`, controlId: `${id}-control` };
+};
+
+/**
+ * What every field widget (text, number, dropdown, autocomplete) works out
+ * before it renders: its size, the theme's input variant, and where its
+ * label sits on a page.
+ */
+export const useFieldWidget = (props: {
+  inDashboard?: boolean;
+  [key: string]: unknown;
+}) => {
+  const size = useWidgetSize(props[sizeName]);
+  const position = getLabelPosition(props);
+  return {
+    size,
+    sizeSx: useSizeSx(size),
+    tokens: useSizeTokens(size),
+    fontScalar: useFontScalar(),
+    inputVariant: useResolvedInputVariant(),
+    position,
+    framed: position !== 'Default',
+    ...useWidgetLabelIds(),
+  };
 };
 
 /**

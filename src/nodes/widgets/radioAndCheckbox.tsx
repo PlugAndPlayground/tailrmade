@@ -167,6 +167,16 @@ const OptionGroupFrame: React.FC<{
   );
 };
 
+// The inputs a Radio Button and a Checkbox group share after their values:
+// how the options are laid out and how the group is labelled and sized
+const getOptionGroupSockets = (defaultLabel: string): Socket[] => [
+  new Socket(SOCKET_TYPE.IN, rowLayoutName, new BooleanType(), false, false),
+  getLabelSocket(defaultLabel),
+  getLabelPositionSocket(),
+  getColorSocket(),
+  getSizeSocket(),
+];
+
 export class WidgetRadio extends WidgetHybridBase {
   public getName(): string {
     return 'Radio Button';
@@ -199,17 +209,7 @@ export class WidgetRadio extends WidgetHybridBase {
         '',
         false,
       ),
-      new Socket(
-        SOCKET_TYPE.IN,
-        rowLayoutName,
-        new BooleanType(),
-        false,
-        false,
-      ),
-      getLabelSocket(radioDefaultLabel),
-      getLabelPositionSocket(),
-      getColorSocket(),
-      getSizeSocket(),
+      ...getOptionGroupSockets(radioDefaultLabel),
       new Socket(SOCKET_TYPE.OUT, outName, new StringType()),
     ];
   }
@@ -348,17 +348,7 @@ with "Control" set to "Checkbox".`;
         [],
         false,
       ),
-      new Socket(
-        SOCKET_TYPE.IN,
-        rowLayoutName,
-        new BooleanType(),
-        false,
-        false,
-      ),
-      getLabelSocket(checkboxDefaultLabel),
-      getLabelPositionSocket(),
-      getColorSocket(),
-      getSizeSocket(),
+      ...getOptionGroupSockets(checkboxDefaultLabel),
       new Socket(SOCKET_TYPE.OUT, outName, new ArrayType()),
     ];
   }
