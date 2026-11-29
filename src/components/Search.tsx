@@ -20,6 +20,7 @@ import * as styles from '../utils/style.module.css';
 import { getAllNodeTypes, getAllTagNames } from '../nodes/allNodes';
 import { TagChip } from './TagChip';
 import { INodeSearch } from '../utils/interfaces';
+import { PRESETS } from '../presets/presets';
 import { getLoadNodeExampleURL } from '../utils/utils';
 import { MAIN_COLOR } from '../utils/constants';
 import {
@@ -113,6 +114,19 @@ const getMacroNodes = (): INodeSearchExtended[] => {
     .flat();
 };
 
+// presets add a group of nodes, see GraphClass.insertPreset
+const getPresetNodes = (): INodeSearchExtended[] =>
+  PRESETS.map((preset) => ({
+    title: preset.name,
+    key: preset.key,
+    name: preset.name,
+    description: preset.description,
+    hasInputs: Boolean(preset.input),
+    group: getNodeGroup(preset.tags),
+    optionType: NodeListOptionType.NODE,
+    tags: preset.tags,
+  }));
+
 const findAndResetGroup = (
   suggestedNames: string[],
   arrayToFindIn: INodeSearch[],
@@ -162,7 +176,7 @@ export const getNodes = (latest: INodeSearch[]): INodeSearch[] => {
   }
 
   // attach entries for all macro nodes in current graph
-  const allNodesInList = nodesCached.concat(getMacroNodes());
+  const allNodesInList = nodesCached.concat(getMacroNodes(), getPresetNodes());
 
   const arrayWithGroupReset: INodeSearchExtended[] = allNodesInList.map(
     (node) => ({

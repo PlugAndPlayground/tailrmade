@@ -115,6 +115,11 @@ export abstract class MacroFrame extends PPNode {
   }
 
   private drawReferrerGraphics(force = false): void {
+    // a frame can tick before its background is first drawn, as a pasted one
+    // does; drawing the background draws this too
+    if (this.referrerGraphics == undefined) {
+      return;
+    }
     const referrers = this.getReferrers();
     const names = referrers.map((node) => node.getNodeTextString(false)[0]);
     const nameString = names.join('');

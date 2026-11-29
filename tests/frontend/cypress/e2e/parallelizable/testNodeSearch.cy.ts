@@ -84,6 +84,14 @@ describe('Node Search Functionality', () => {
     assertNodesCount(2, smokeTimeout);
   });
 
+  it('adds a preset as the nodes it is made of', () => {
+    openNodeSearch();
+    searchAndClick('settings form', 'Settings form');
+    // the template, its body and widgets, the list, its button, a sample and
+    // the page showing them
+    assertNodesCount(13, smokeTimeout);
+  });
+
   it('search node and add with click', () => {
     openNodeSearch();
     searchAndClick('test data types', 'Test data types');

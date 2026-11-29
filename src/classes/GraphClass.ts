@@ -102,6 +102,7 @@ import {
   registerLocalSelection,
   resetNodePasteTrust,
 } from '../services/nodePasteTrust';
+import { getPreset, Preset, preparePreset } from '../presets/presets';
 import {
   getAppFingerprint,
   getAppReviewContent,
@@ -1194,6 +1195,26 @@ export default class PPGraph {
   addOrReplaceNode = async (event, selected: INodeSearch) => {
     if (!selected) return;
 
+    // a preset adds a group of nodes, so it never replaces the selected node
+    const preset = getPreset(selected.key);
+    if (preset) {
+      await this.insertPreset(
+        preset,
+        this.overrideNodeCursorPosition ??
+          this.viewport.toWorld(
+            new PIXI.Point(window.innerWidth / 2, window.innerHeight / 2),
+          ),
+        PPGraph.currentGraph.selectedSocket,
+      );
+      InterfaceController.setNodeSearchActiveItem((oldArray: INodeSearch[]) =>
+        [{ ...selected, group: 'Latest' }, ...oldArray].slice(
+          0,
+          MAX_LATEST_NODES_IN_SEARCH,
+        ),
+      );
+      return;
+    }
+
     const referenceID = hri.random();
     const addLink = PPGraph.currentGraph.selectedSocket;
     const setActiveItemArray = () =>
@@ -1222,6 +1243,48 @@ export default class PPGraph {
       );
     }
   };
+
+  /**
+   * Adds a preset's nodes as one paste, so a single undo removes them all. A
+   * wire dragged out of a socket connects to the preset, and when it brings
+   * the data the preset's sample is left out.
+   */
+  async insertPreset(
+    preset: Preset,
+    position: PIXI.Point,
+    fromSocket?: PPSocket,
+  ): Promise<PPNode[]> {
+    const target = fromSocket?.isOutput() ? preset.input : preset.output;
+    const { data, ids } = preparePreset(preset, {
+      newId: () => hri.random(),
+      takenNames: Object.values(this.nodes).map((node) => node.nodeName),
+      withoutSamples: Boolean(fromSocket?.isOutput() && preset.input),
+    });
+    const hadPage = Boolean(this.defaultUISurfaceNodeId);
+    const wasShowingPage = Boolean(InterfaceController.displayedSurfaceNodeId);
+    registerLocalSelection(data);
+    const added = await this.perform_action_pasteNodes(data, position);
+
+    // the first surface pasted would otherwise become the page, which may be
+    // a template's body
+    const page = preset.pageNodeId && this.nodes[ids[preset.pageNodeId]];
+    if (page) {
+      if (!hadPage) this.defaultUISurfaceNodeId = page.id;
+      if (!wasShowingPage) InterfaceController.showSurface(page.id);
+    }
+
+    const node = target && this.nodes[ids[target.nodeId]];
+    if (fromSocket && node) {
+      if (fromSocket.isOutput()) {
+        const input = node.getInputSocketByName(target.socket);
+        if (input) await this.perform_action_Connect(fromSocket, input);
+      } else {
+        const output = node.getOutputSocketByName(target.socket);
+        if (output) await this.perform_action_Connect(output, fromSocket);
+      }
+    }
+    return added;
+  }
 
   perform_action_replaceSelectedNodeType = async (
     selected: INodeSearch,

@@ -52,7 +52,22 @@ This is measured per widget, not per screen. A form in a narrow column next to o
 
 ## Build a form from JSON
 
-To edit a settings file, or any nested JSON, you don't need to place a widget per value. A UI template list builds one row per value:
+To edit a settings file, or any nested JSON, you don't need to place a widget per value. A UI template list builds one row per value.
+
+### Start from the Settings form preset
+
+Search for `Settings form` in the node search. It adds every node of the form below in one go, so you can change any of them:
+
+- **Settings field:** the template, with a field per kind of value and a heading for nested groups
+- **Settings form:** the UI template list showing it, with `Expand nested` on, and an `Undo all edits` button
+- **Settings JSON:** sample data. Connect your own JSON to the list's `Items` instead.
+- **Settings page:** a page with the form on it. It becomes your app's page if the app has none yet.
+
+To start from your own data, drag a wire out of the output that holds the JSON and pick `Settings form`: the preset connects it to `Items` and leaves the sample out. One undo removes the whole preset again.
+
+Adding the preset twice gives each copy a template of its own, `Settings field` and `Settings field 2`, so you can change one without the other.
+
+### Build it yourself
 
 1. Build a template for one field, see [Create reusable UI templates](/help/docs/ui-templates):
    - Add a `Text Field`, a `Number Field` and a `Switch` with `Control` set to `Checkbox`, all with `Label position` set to `Left`
