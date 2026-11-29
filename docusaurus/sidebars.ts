@@ -104,6 +104,11 @@ const sidebars: SidebarsConfig = {
         },
         {
           type: 'doc',
+          id: 'build-form',
+          label: 'Build a form',
+        },
+        {
+          type: 'doc',
           id: 'style-app',
           label: 'Style your app',
         },

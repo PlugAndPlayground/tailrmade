@@ -280,6 +280,34 @@ dark and through every preset. Prefer the theme for color, and keep custom CSS
 for the things the theme does not cover.
 :::
 
+#### Style form labels
+
+Custom CSS can also style the elements inside a container. A key that starts
+with `&` holds the styles for the elements it names. Every label of a widget
+whose `Label position` is `Above` or `Left` has the class `tm-widget-label`, so
+one entry restyles all the labels of a form:
+
+```json
+{
+  "& .tm-widget-label": {
+    "textTransform": "uppercase",
+    "letterSpacing": "0.06em",
+    "fontSize": "0.8em"
+  }
+}
+```
+
+These labels use the theme's secondary text color, so the values they name
+stand out. For labels in the full text color, add `"color": "inherit"`.
+
+Set it on the container that holds the form, or on the page's root container
+for every form on the page. To style only the labels on the left, use
+`"& [data-label-position=\"Left\"] .tm-widget-label"`.
+
+A widget whose `Label position` is `Default` keeps its own label, such as the
+label inside a text field, and isn't affected. See
+[Build a form](/help/docs/build-form) for the label positions.
+
 ### Dynamic container styling
 
 For dynamic layouts controlled by the node graph, use the **Widget Container**

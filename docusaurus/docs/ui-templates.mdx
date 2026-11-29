@@ -76,14 +76,19 @@ When the name doesn't match, use the `"<parameter>" from` input on the node. Ent
 
 ### Settings
 
-| Input        | What it does                                                                                  |
-| :----------- | :-------------------------------------------------------------------------------------------- |
-| `Direction`  | `column` for a list, `row` to put all entries side by side                                    |
-| `Columns`    | With more than one, entries wrap into a grid                                                  |
-| `Gap`        | The space between entries                                                                     |
-| `Key field`  | The field that identifies an entry, so edits stay with the right entry when the data reorders |
-| `Max items`  | The most entries to show, 50 by default                                                       |
-| `Empty text` | What to show when there are no entries                                                        |
+| Input                | What it does                                                                                              |
+| :------------------- | :-------------------------------------------------------------------------------------------------------- |
+| `Direction`          | `column` for a list, `row` to put all entries side by side                                                |
+| `Columns`            | With more than one, entries wrap into a grid                                                              |
+| `Gap`                | The space between entries                                                                                 |
+| `Key field`          | The field that identifies an entry, so edits stay with the right entry when the data reorders             |
+| `Max items`          | The most entries to show, 50 by default                                                                   |
+| `Empty text`         | What to show when there are no entries                                                                    |
+| `Expand nested`      | Shows nested JSON as one row per value at any depth, with a row of its own for each nested object or list |
+| `Indent`             | With `Expand nested`, how far each level is indented                                                      |
+| `Collapsible groups` | With `Expand nested`, gives each group row a toggle that folds its rows away                              |
+
+With `Expand nested`, each row receives `key`, `path` (the keys down to it), `depth` (0 at the top) and `group` (whether it is an object or list). `Output` is then the edited JSON in the shape that came in. For a settings form built this way, see [Build a form](/help/docs/build-form#build-a-form-from-json).
 
 :::tip
 Set `Key field` whenever your data can change order. Without it, an array entry is identified by its position, so an edit stays at that position.
