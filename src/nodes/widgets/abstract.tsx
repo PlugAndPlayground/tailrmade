@@ -481,7 +481,7 @@ export const WidgetLabelFrame = ({
   const text = label === undefined || label === null ? '' : String(label);
   const labelSx = {
     minWidth: 0,
-    color: 'text.primary',
+    color: 'text.secondary',
     fontSize: `${tokens.fontSize}px`,
     lineHeight: INPUT_LINE_HEIGHT_EM,
     overflowWrap: 'anywhere',

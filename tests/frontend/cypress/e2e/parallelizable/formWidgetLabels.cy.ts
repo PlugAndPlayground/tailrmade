@@ -246,6 +246,12 @@ describe('form labels on widgets', () => {
     cy.get(`${widgetBox('color')} .MuiButton-root`).should(($button) =>
       expect($button.text()).to.match(/^#[0-9A-F]{6}$/),
     );
+    // the label is dimmed, so the value it names leads
+    cy.get(`[data-cy="dashboard"] ${widgetBox('text')}`).should(($box) => {
+      const label = $box.find('.tm-widget-label').css('color');
+      const value = $box.find('input').css('color');
+      expect(label, 'label color').to.not.eq(value);
+    });
   });
 
   it('puts the label in a fixed column on the left', () => {
