@@ -25,6 +25,18 @@ it('keeps properties, responsive blocks, own states and inner elements', () => {
   expect(sanitizeCustomStyles(styles)).toEqual(styles);
 });
 
+it('keeps styles for the form labels inside a container', () => {
+  const styles = {
+    '& .tm-widget-label': {
+      textTransform: 'uppercase',
+      letterSpacing: '0.06em',
+      color: 'var(--tm-muted-foreground)',
+    },
+    '& [data-label-position="Left"] .tm-widget-label': { textAlign: 'right' },
+  };
+  expect(sanitizeCustomStyles(styles)).toEqual(styles);
+});
+
 it('drops selectors, remote addresses and positioning outside the box', () => {
   expect(
     sanitizeCustomStyles({

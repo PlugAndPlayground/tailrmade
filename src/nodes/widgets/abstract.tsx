@@ -406,6 +406,9 @@ const leftLabelFits = `(${leftLabelWidth} + ${FORM_LABEL_GAP + FORM_CONTROL_MIN_
 const whenStacked = `calc((${leftLabelFits} - 100%) * 999)`;
 const whenBeside = `calc((100% - ${leftLabelFits}) * 999)`;
 
+// the class of every Above and Left label, for styling them all at once
+export const WIDGET_LABEL_CLASS = 'tm-widget-label';
+
 /** Unique per rendering, so the rows of a template list never share an id. */
 export const useWidgetLabelIds = () => {
   const id = React.useId();
@@ -489,6 +492,9 @@ export const WidgetLabelFrame = ({
       id={labelId}
       htmlFor={htmlFor}
       data-cy="widget-label"
+      // a stable name for an app's own CSS, such as a container's custom
+      // styles: "& .tm-widget-label": { "textTransform": "uppercase" }
+      className={WIDGET_LABEL_CLASS}
       sx={{ ...labelSx, ...sx }}
     >
       {text}

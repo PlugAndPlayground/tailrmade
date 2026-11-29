@@ -282,7 +282,7 @@ describe('form labels on widgets', () => {
     }
   });
 
-  it('takes the label width from the container, nested ones too', () => {
+  it('takes the label width and style from the container, nested ones too', () => {
     useWideWindow();
     showOnPage('Left');
     const ids = ['text', 'switch', 'radio', 'slider'];
@@ -291,6 +291,15 @@ describe('form labels on widgets', () => {
         direction: 'column',
         width: '100%',
         labelWidth: 220,
+        // an app's own CSS reaches every label inside through its class
+        props: {
+          customStyles: {
+            '& .tm-widget-label': {
+              textTransform: 'uppercase',
+              color: 'rgb(255, 0, 0)',
+            },
+          },
+        },
         children: [
           { widget: 'text' },
           { widget: 'switch' },
@@ -320,6 +329,14 @@ describe('form labels on widgets', () => {
           expect(label!.right).to.be.at.most(wrapper!.left);
         },
       );
+      cy.get(`[data-cy="dashboard"] ${widgetBox(id)} .tm-widget-label`).should(
+        ($label) => {
+          expect($label.css('text-transform'), `${id} label`).to.eq(
+            'uppercase',
+          );
+          expect($label.css('color'), `${id} label`).to.eq('rgb(255, 0, 0)');
+        },
+      );
     }
     measure(
       WIDGETS.find((w) => w.id === 'number')!,
@@ -327,6 +344,9 @@ describe('form labels on widgets', () => {
         near(wrapper!.left - box.left, LEFT_CONTROL_OFFSET, 'number column');
       },
     );
+    cy.get(
+      `[data-cy="dashboard"] ${widgetBox('number')} .tm-widget-label`,
+    ).should('have.css', 'text-transform', 'none');
   });
 
   it('stacks a Left label in a narrow column on a wide screen', () => {
