@@ -76,6 +76,7 @@ import {
   AddNodeActionArgs,
   BakedAction,
   PNPAction,
+  ResizeNodeActionArgs,
   SerializableAction,
   SerializableActionHandler,
 } from './Action';
@@ -134,6 +135,13 @@ const EMPTY_CANVAS_TEXT_SIGNED_OUT = `<span style="color:#0c1122;">This app is e
 type LongPressTarget = {
   global: PIXI.Point;
   target: PIXI.Container;
+};
+
+// a preset is added quietly, without spinners or moving the camera
+const PRESET_CALLER = {
+  source: 'human' as const,
+  quiet: true,
+  keepCamera: true,
 };
 
 export default class PPGraph {
@@ -1245,17 +1253,21 @@ export default class PPGraph {
   };
 
   /**
-   * Adds a preset's nodes as one paste, so a single undo removes them all. A
-   * wire dragged out of a socket connects to the preset, and when it brings
-   * the data the preset's sample is left out.
+   * Adds a preset by running its steps with the AI's tools, as one undo step,
+   * and lets auto layout place its nodes from position. A wire dragged out of
+   * a socket connects to the preset, and when it brings the data the preset's
+   * sample is left out.
    */
   async insertPreset(
     preset: Preset,
-    position: PIXI.Point,
+    position: PIXI.PointData,
     fromSocket?: PPSocket,
   ): Promise<PPNode[]> {
+    // the tools need the graph, so they load once it exists
+    const { TailrmadeMCPServer } =
+      await import('../services/TailrmadeMCPServer');
     const target = fromSocket?.isOutput() ? preset.input : preset.output;
-    const { data, ids } = preparePreset(preset, {
+    const { steps, ids } = preparePreset(preset, {
       newId: () => hri.random(),
       takenNames: Object.values(this.nodes).map((node) => node.nodeName),
       withoutSamples: Boolean(fromSocket?.isOutput() && preset.input),
@@ -1264,28 +1276,98 @@ export default class PPGraph {
     const isPage = (id?: string | null) => Boolean(id && this.nodes[id]);
     const hadPage = isPage(this.defaultUISurfaceNodeId);
     const wasShowingPage = isPage(InterfaceController.displayedSurfaceNodeId);
-    registerLocalSelection(data);
-    const added = await this.perform_action_pasteNodes(data, position);
 
-    // the first surface pasted would otherwise become the page, which may be
+    const added = await ActionHandler.performAsOne(
+      `Add ${preset.name}`,
+      async () => {
+        for (const step of steps) {
+          const input =
+            step.tool === 'add_node'
+              ? { ...step.input, x: position.x, y: position.y }
+              : step.input;
+          const result = await TailrmadeMCPServer.getInstance().callTool(
+            step.tool,
+            input,
+            PRESET_CALLER,
+          );
+          if (result.is_error) {
+            throw new Error(
+              `${preset.name}: ${step.tool} failed: ${result.content}`,
+            );
+          }
+        }
+        const nodes = Object.values(ids)
+          .map((id) => this.nodes[id])
+          .filter(Boolean);
+        await this.layOutPreset(nodes, position);
+
+        const node = target && this.nodes[ids[target.nodeId]];
+        if (fromSocket && node) {
+          if (fromSocket.isOutput()) {
+            const input = node.getInputSocketByName(target.socket);
+            if (input) await this.perform_action_Connect(fromSocket, input);
+          } else {
+            const output = node.getOutputSocketByName(target.socket);
+            if (output) await this.perform_action_Connect(output, fromSocket);
+          }
+        }
+        return nodes;
+      },
+    );
+
+    // the first surface added would otherwise become the page, which may be
     // a template's body
     const page = preset.pageNodeId && this.nodes[ids[preset.pageNodeId]];
     if (page) {
       if (!hadPage) this.defaultUISurfaceNodeId = page.id;
       if (!wasShowingPage) InterfaceController.showSurface(page.id);
     }
+    return added;
+  }
 
-    const node = target && this.nodes[ids[target.nodeId]];
-    if (fromSocket && node) {
-      if (fromSocket.isOutput()) {
-        const input = node.getInputSocketByName(target.socket);
-        if (input) await this.perform_action_Connect(fromSocket, input);
-      } else {
-        const output = node.getOutputSocketByName(target.socket);
-        if (output) await this.perform_action_Connect(output, fromSocket);
+  // auto layout from position, kept as actions so a redo puts it back
+  private async layOutPreset(
+    nodes: PPNode[],
+    position: PIXI.PointData,
+  ): Promise<void> {
+    const before = nodes.map((node) => ({
+      position: new PIXI.Point(node.x, node.y),
+      width: node.nodeWidth,
+      height: node.nodeHeight,
+    }));
+    await this.selection.autoAlignNodes(nodes);
+    const left = Math.min(...nodes.map((node) => node.x));
+    const top = Math.min(...nodes.map((node) => node.y));
+    const after = nodes.map(
+      (node) =>
+        new PIXI.Point(
+          Math.round(node.x - left + position.x),
+          Math.round(node.y - top + position.y),
+        ),
+    );
+    const nodeIDs = nodes.map((node) => node.id);
+    await PNPAction(
+      ACTIONS.MOVE_NODES,
+      { Nodes: nodeIDs, Positions: after },
+      { Nodes: nodeIDs, Positions: before.map((b) => b.position) },
+    );
+    // frames wrap what they hold
+    for (const [index, node] of nodes.entries()) {
+      if (
+        node.nodeWidth !== before[index].width ||
+        node.nodeHeight !== before[index].height
+      ) {
+        await PNPAction(
+          ACTIONS.RESIZE_NODE,
+          new ResizeNodeActionArgs(node.id, node.nodeWidth, node.nodeHeight),
+          new ResizeNodeActionArgs(
+            node.id,
+            before[index].width,
+            before[index].height,
+          ),
+        );
       }
     }
-    return added;
   }
 
   perform_action_replaceSelectedNodeType = async (

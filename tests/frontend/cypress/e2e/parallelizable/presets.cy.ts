@@ -1,4 +1,8 @@
-import { getPreset } from '../../../../../src/presets/presets';
+import {
+  getPreset,
+  getPresetNodeIds,
+  PRESETS,
+} from '../../../../../src/presets/presets';
 import {
   clearGraph,
   doWithTestController,
@@ -14,6 +18,8 @@ const SAMPLE = {
   database: { host: 'localhost', 'pool size': 4, 'use ssl': true },
 };
 const preset = getPreset('preset:settingsform')!;
+const nodeCount = (key: string) =>
+  getPresetNodeIds(getPreset(key)!.data.steps).length;
 
 const nodesNamed = (tc: any, name: string) =>
   tc.getNodes().filter((node: any) => node.nodeName === name);
@@ -57,8 +63,8 @@ describe('presets', () => {
     doWithTestController(async (tc: any) => {
       const added = await insert(tc);
       ids = added.map((node: any) => node.id);
-      expect(added).to.have.length(preset.data.nodes.length);
-      expect(tc.getNodes()).to.have.length(preset.data.nodes.length);
+      expect(added).to.have.length(nodeCount(preset.key));
+      expect(tc.getNodes()).to.have.length(nodeCount(preset.key));
       // loose nodes, free to go in a group of the app's own
       expect(tc.getGroups()).to.have.length(0);
       expect(findIn(added, 'Settings form').getInputData('Template')).to.equal(
@@ -145,8 +151,19 @@ describe('presets', () => {
       expect(lists[1].getOutputData('Output').name).to.equal('My app');
 
       // one undo takes the whole second copy away, and only that
+      const where = (ids: string[]) =>
+        ids.map((id) => {
+          const node = tc.getNodeByID(id);
+          return [id, node.x, node.y, node.nodeWidth, node.nodeHeight];
+        });
+      const placed = where(second);
       await tc.undo();
       expect(tc.getNodes().map((node: any) => node.id)).to.have.members(first);
+
+      // and one redo brings it back as it was, laid out the same
+      await tc.redo();
+      await tc.waitForPendingExecution();
+      expect(where(second)).to.deep.equal(placed);
     });
   });
 
@@ -167,6 +184,9 @@ describe('presets', () => {
         .get(`[data-cy="repeat-template of ${listId}"]`)
         .should('contain.text', 'Mood journal')
         .and('contain.text', 'Secret Santa')
+        // the page shows the list, and so do its node and the page's on the
+        // canvas: count in one of them
+        .first()
         .find('img')
         .should('have.length', 3),
     );
@@ -186,9 +206,57 @@ describe('presets', () => {
         .get(`[data-cy="repeat-template of ${listId}"]`)
         .should('contain.text', '99.98%')
         .and('contain.text', 'of 50 GB')
+        .first()
         .find('[data-cy="progress-bar"]')
         .should('have.length', 2),
     );
+  });
+
+  PRESETS.forEach(({ key, name }) => {
+    it(`lays out ${name} so every wire runs left to right`, () => {
+      doWithTestController(async (tc: any) => {
+        const added = await insertPreset(tc, key);
+        // a frame hands its parameters out of its left block and takes its
+        // results in its right block, as macroFrame.ts draws
+        const LEFT_BLOCK = 120;
+        const RIGHT_BLOCK = 60;
+        const isFrame = (node: any) => node.type === 'uitemplate';
+        const right = (node: any) => node.x + node.nodeWidth;
+        const bottom = (node: any) => node.y + node.nodeHeight;
+        const contains = (frame: any, node: any) =>
+          isFrame(frame) &&
+          node.x >= frame.x + LEFT_BLOCK &&
+          right(node) <= right(frame) - RIGHT_BLOCK &&
+          node.y >= frame.y &&
+          bottom(node) <= bottom(frame);
+        added.forEach((target: any) =>
+          target.getAllInputSockets().forEach((socket: any) =>
+            socket.links.forEach((link: any) => {
+              const source = link.getSource().getNode();
+              const wire = `${source.nodeName} -> ${target.nodeName}`;
+              const forward = isFrame(source)
+                ? contains(source, target)
+                : isFrame(target)
+                  ? contains(target, source)
+                  : right(source) < target.x;
+              expect(forward, wire).to.equal(true);
+            }),
+          ),
+        );
+        // nodes only overlap a frame they sit in
+        added.forEach((a: any, i: number) =>
+          added.slice(i + 1).forEach((b: any) => {
+            if (contains(a, b) || contains(b, a)) return;
+            const overlap =
+              a.x < right(b) &&
+              b.x < right(a) &&
+              a.y < bottom(b) &&
+              b.y < bottom(a);
+            expect(overlap, `${a.nodeName} / ${b.nodeName}`).to.equal(false);
+          }),
+        );
+      });
+    });
   });
 
   it('takes its data from a wire dragged out of an output', () => {

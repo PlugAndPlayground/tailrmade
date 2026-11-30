@@ -1,831 +1,389 @@
 {
-  "version": 12,
-  "nodes": [
+  "version": 1,
+  "steps": [
     {
-      "id": "ac-template",
-      "name": "App card",
-      "type": "uitemplate",
-      "x": 0,
-      "y": 0,
-      "width": 1242,
-      "height": 812,
-      "socketArray": [
-        {
-          "socketType": "out",
-          "name": "Parameter 1",
-          "dataType": "{\"class\":\"ImageType\"}"
-        },
-        {
-          "socketType": "out",
-          "name": "Parameter 2",
-          "dataType": "{\"class\":\"StringType\"}"
-        },
-        {
-          "socketType": "out",
-          "name": "Parameter 3",
-          "dataType": "{\"class\":\"StringType\"}"
-        },
-        {
-          "socketType": "out",
-          "name": "Parameter 4",
-          "dataType": "{\"class\":\"AnyType\"}"
-        }
-      ],
-      "updateBehaviour": {
-        "load": false,
-        "update": true,
-        "interval": false
+      "tool": "add_node",
+      "input": {
+        "node_type": "uitemplate",
+        "node_id": "ac-template"
       }
     },
     {
-      "id": "ac-body",
-      "name": "App card body",
-      "type": "uisurfacenode",
-      "x": 710,
-      "y": 336,
-      "width": 300,
-      "height": 300,
-      "socketArray": [
-        {
-          "socketType": "in",
-          "name": "Layout JSON",
-          "dataType": "{\"class\":\"JSONType\"}",
-          "data": {
-            "version": 1,
-            "tree": {
-              "ROOT": {
-                "type": {
-                  "resolvedName": "Container"
-                },
-                "displayName": "Container",
-                "isCanvas": true,
-                "props": {
-                  "flexDirection": "column",
-                  "alignItems": "flex-start",
-                  "justifyContent": "flex-start",
-                  "background": {
-                    "r": 0,
-                    "g": 0,
-                    "b": 0,
-                    "a": 0
-                  },
-                  "color": "inherit",
-                  "width": "100%",
-                  "height": "100%",
-                  "padding": [0, 0, 0, 0],
-                  "minWidth": "80px",
-                  "minHeight": "50dvh",
-                  "maxWidth": "lg",
-                  "maxHeight": "unset",
-                  "gap": 8,
-                  "mobileBehavior": "row",
-                  "emphasis": "none",
-                  "tone": "neutral",
-                  "customStyles": {
-                    "@media (min-width: 601px) and (max-width: 900px)": {
-                      "padding": "0px 16px"
-                    },
-                    "@media (max-width: 600px)": {
-                      "padding": "0px 8px"
-                    }
-                  }
-                },
-                "custom": {},
-                "hidden": false,
-                "nodes": ["ftyeX58ySb"],
-                "linkedNodes": {}
-              },
-              "ftyeX58ySb": {
-                "type": {
-                  "resolvedName": "Container"
-                },
-                "displayName": "Container",
-                "isCanvas": true,
-                "props": {
-                  "flexDirection": "column",
-                  "alignItems": "flex-start",
-                  "justifyContent": "flex-start",
-                  "width": "100%",
-                  "height": "100%",
-                  "padding": [0, 0, 0, 0],
-                  "minWidth": "80px",
-                  "minHeight": "unset",
-                  "maxWidth": "unset",
-                  "maxHeight": "unset",
-                  "gap": 0,
-                  "background": {
-                    "r": 0,
-                    "g": 0,
-                    "b": 0,
-                    "a": 0
-                  },
-                  "color": "inherit",
-                  "mobileBehavior": "column",
-                  "emphasis": "subtle",
-                  "tone": "neutral",
-                  "customStyles": {}
-                },
-                "custom": {},
-                "hidden": false,
-                "parent": "ROOT",
-                "nodes": ["WLcJZVemUr", "1crvyWcsdH"],
-                "linkedNodes": {}
-              },
-              "WLcJZVemUr": {
-                "type": {
-                  "resolvedName": "DynamicWidget"
-                },
-                "displayName": "DynamicWidget",
-                "isCanvas": false,
-                "props": {
-                  "flexDirection": "column",
-                  "alignItems": "stretch",
-                  "justifyContent": "flex-start",
-                  "padding": [0, 0, 0, 0],
-                  "background": {
-                    "r": 225,
-                    "g": 84,
-                    "b": 125,
-                    "a": 0
-                  },
-                  "color": "inherit",
-                  "width": "100%",
+      "tool": "add_node",
+      "input": {
+        "node_type": "constant",
+        "node_id": "ac-sample"
+      }
+    },
+    {
+      "tool": "add_node",
+      "input": {
+        "node_type": "text",
+        "node_id": "ac-title"
+      }
+    },
+    {
+      "tool": "add_node",
+      "input": {
+        "node_type": "text",
+        "node_id": "ac-description"
+      }
+    },
+    {
+      "tool": "add_node",
+      "input": {
+        "node_type": "repeattemplate",
+        "node_id": "ac-list"
+      }
+    },
+    {
+      "tool": "add_node",
+      "input": {
+        "node_type": "uisurfacenode",
+        "node_id": "ac-body"
+      }
+    },
+    {
+      "tool": "add_node",
+      "input": {
+        "node_type": "uisurfacenode",
+        "node_id": "ac-page"
+      }
+    },
+    {
+      "tool": "add_node",
+      "input": {
+        "node_type": "image",
+        "node_id": "ac-image"
+      }
+    },
+    {
+      "tool": "set_node_name",
+      "input": {
+        "node_id": "ac-template",
+        "name": "App card"
+      }
+    },
+    {
+      "tool": "set_node_name",
+      "input": {
+        "node_id": "ac-sample",
+        "name": "Apps"
+      }
+    },
+    {
+      "tool": "set_socket_value",
+      "input": {
+        "node_id": "ac-sample",
+        "socket_name": "In",
+        "value": [
+          {
+            "title": "Mood journal",
+            "description": "Log how you feel each day and see the patterns over time.",
+            "image": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NDAiIGhlaWdodD0iMzYwIj48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9ImciIHgxPSIwIiB5MT0iMCIgeDI9IjEiIHkyPSIxIj48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiM2ZDVkZmMiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMyNWMyYTAiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48cmVjdCB3aWR0aD0iNjQwIiBoZWlnaHQ9IjM2MCIgZmlsbD0idXJsKCNnKSIvPjwvc3ZnPg=="
+          },
+          {
+            "title": "Simple weather",
+            "description": "The forecast for any city, one glance per day.",
+            "image": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NDAiIGhlaWdodD0iMzYwIj48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9ImciIHgxPSIwIiB5MT0iMCIgeDI9IjEiIHkyPSIxIj48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiMyZjgwZWQiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiM1NmNjZjIiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48cmVjdCB3aWR0aD0iNjQwIiBoZWlnaHQ9IjM2MCIgZmlsbD0idXJsKCNnKSIvPjwvc3ZnPg=="
+          },
+          {
+            "title": "Secret Santa",
+            "description": "Draw names for a gift exchange and tell everyone theirs.",
+            "image": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NDAiIGhlaWdodD0iMzYwIj48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9ImciIHgxPSIwIiB5MT0iMCIgeDI9IjEiIHkyPSIxIj48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiNlYjU3NTciLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiNmMmM5NGMiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48cmVjdCB3aWR0aD0iNjQwIiBoZWlnaHQ9IjM2MCIgZmlsbD0idXJsKCNnKSIvPjwvc3ZnPg=="
+          }
+        ]
+      }
+    },
+    {
+      "tool": "set_node_name",
+      "input": {
+        "node_id": "ac-title",
+        "name": "Title"
+      }
+    },
+    {
+      "tool": "set_socket_value",
+      "input": {
+        "node_id": "ac-title",
+        "socket_name": "Variant",
+        "value": "h3"
+      }
+    },
+    {
+      "tool": "set_node_name",
+      "input": {
+        "node_id": "ac-description",
+        "name": "Description"
+      }
+    },
+    {
+      "tool": "set_socket_value",
+      "input": {
+        "node_id": "ac-description",
+        "socket_name": "Tone",
+        "value": "muted"
+      }
+    },
+    {
+      "tool": "set_node_name",
+      "input": {
+        "node_id": "ac-list",
+        "name": "App cards"
+      }
+    },
+    {
+      "tool": "set_socket_value",
+      "input": {
+        "node_id": "ac-list",
+        "socket_name": "Columns",
+        "value": 3
+      }
+    },
+    {
+      "tool": "set_socket_value",
+      "input": {
+        "node_id": "ac-list",
+        "socket_name": "Gap",
+        "value": 24
+      }
+    },
+    {
+      "tool": "set_socket_value",
+      "input": {
+        "node_id": "ac-list",
+        "socket_name": "Min column width",
+        "value": 260
+      }
+    },
+    {
+      "tool": "set_socket_value",
+      "input": {
+        "node_id": "ac-list",
+        "socket_name": "Key field",
+        "value": "title"
+      }
+    },
+    {
+      "tool": "set_socket_value",
+      "input": {
+        "node_id": "ac-list",
+        "socket_name": "Empty text",
+        "value": "Connect a list of apps to Items to get a card per app."
+      }
+    },
+    {
+      "tool": "set_node_name",
+      "input": {
+        "node_id": "ac-body",
+        "name": "App card body"
+      }
+    },
+    {
+      "tool": "set_node_name",
+      "input": {
+        "node_id": "ac-page",
+        "name": "App gallery"
+      }
+    },
+    {
+      "tool": "set_node_name",
+      "input": {
+        "node_id": "ac-image",
+        "name": "Picture"
+      }
+    },
+    {
+      "tool": "connect_sockets",
+      "input": {
+        "from_node": "ac-image",
+        "from_socket": "ReactUI",
+        "to_node": "ac-body",
+        "to_socket": "Image"
+      }
+    },
+    {
+      "tool": "connect_sockets",
+      "input": {
+        "from_node": "ac-title",
+        "from_socket": "ReactUI",
+        "to_node": "ac-body",
+        "to_socket": "Dynamic text"
+      }
+    },
+    {
+      "tool": "connect_sockets",
+      "input": {
+        "from_node": "ac-description",
+        "from_socket": "ReactUI",
+        "to_node": "ac-body",
+        "to_socket": "Dynamic text 2"
+      }
+    },
+    {
+      "tool": "connect_sockets",
+      "input": {
+        "from_node": "ac-list",
+        "from_socket": "ReactUI",
+        "to_node": "ac-page",
+        "to_socket": "UI template list"
+      }
+    },
+    {
+      "tool": "connect_sockets",
+      "input": {
+        "from_node": "ac-body",
+        "from_socket": "ReactUI",
+        "to_node": "ac-template",
+        "to_socket": "UI"
+      }
+    },
+    {
+      "tool": "connect_sockets",
+      "input": {
+        "from_node": "ac-sample",
+        "from_socket": "Out",
+        "to_node": "ac-list",
+        "to_socket": "Items"
+      }
+    },
+    {
+      "tool": "connect_sockets",
+      "input": {
+        "from_node": "ac-template",
+        "from_socket": "Parameter 1",
+        "to_node": "ac-image",
+        "to_socket": "Image"
+      }
+    },
+    {
+      "tool": "connect_sockets",
+      "input": {
+        "from_node": "ac-template",
+        "from_socket": "Parameter 2",
+        "to_node": "ac-title",
+        "to_socket": "Content"
+      }
+    },
+    {
+      "tool": "connect_sockets",
+      "input": {
+        "from_node": "ac-template",
+        "from_socket": "Parameter 3",
+        "to_node": "ac-description",
+        "to_socket": "Content"
+      }
+    },
+    {
+      "tool": "set_surface_layout",
+      "input": {
+        "node_id": "ac-body",
+        "layout": {
+          "direction": "column",
+          "children": [
+            {
+              "direction": "column",
+              "children": [
+                {
+                  "widget": "ac-image",
                   "height": "180px",
-                  "minWidth": "48px",
-                  "minHeight": "48px",
-                  "maxWidth": "unset",
-                  "maxHeight": "unset",
-                  "showLabel": false,
-                  "collapsible": false,
-                  "collapsedByDefault": false,
-                  "id": "NODE_ac-image",
-                  "index": 0
-                },
-                "custom": {},
-                "hidden": false,
-                "parent": "ftyeX58ySb",
-                "nodes": [],
-                "linkedNodes": {}
-              },
-              "1crvyWcsdH": {
-                "type": {
-                  "resolvedName": "Container"
-                },
-                "displayName": "Container",
-                "isCanvas": true,
-                "props": {
-                  "flexDirection": "column",
-                  "alignItems": "flex-start",
-                  "justifyContent": "flex-start",
-                  "width": "100%",
-                  "height": "auto",
-                  "padding": [16, 16, 16, 16],
-                  "minWidth": "80px",
-                  "minHeight": "unset",
-                  "maxWidth": "unset",
-                  "maxHeight": "unset",
-                  "gap": 4,
-                  "background": {
-                    "r": 0,
-                    "g": 0,
-                    "b": 0,
-                    "a": 0
-                  },
-                  "color": "inherit",
-                  "mobileBehavior": "column",
-                  "emphasis": "none",
-                  "tone": "neutral",
-                  "customStyles": {}
-                },
-                "custom": {},
-                "hidden": false,
-                "parent": "ftyeX58ySb",
-                "nodes": ["ktLrWb73Ml", "brgGhgLHc0"],
-                "linkedNodes": {}
-              },
-              "ktLrWb73Ml": {
-                "type": {
-                  "resolvedName": "DynamicWidget"
-                },
-                "displayName": "DynamicWidget",
-                "isCanvas": false,
-                "props": {
-                  "flexDirection": "column",
-                  "alignItems": "stretch",
-                  "justifyContent": "flex-start",
-                  "padding": [0, 0, 0, 0],
-                  "background": {
-                    "r": 0,
-                    "g": 0,
-                    "b": 0,
-                    "a": 0
-                  },
-                  "color": "inherit",
-                  "width": "100%",
-                  "height": "auto",
-                  "minWidth": "48px",
-                  "minHeight": "24px",
-                  "maxWidth": "unset",
-                  "maxHeight": "unset",
-                  "showLabel": false,
-                  "collapsible": false,
-                  "collapsedByDefault": false,
-                  "id": "NODE_ac-title",
-                  "index": 0
-                },
-                "custom": {},
-                "hidden": false,
-                "parent": "1crvyWcsdH",
-                "nodes": [],
-                "linkedNodes": {}
-              },
-              "brgGhgLHc0": {
-                "type": {
-                  "resolvedName": "DynamicWidget"
-                },
-                "displayName": "DynamicWidget",
-                "isCanvas": false,
-                "props": {
-                  "flexDirection": "column",
-                  "alignItems": "stretch",
-                  "justifyContent": "flex-start",
-                  "padding": [0, 0, 0, 0],
-                  "background": {
-                    "r": 0,
-                    "g": 0,
-                    "b": 0,
-                    "a": 0
-                  },
-                  "color": "inherit",
-                  "width": "100%",
-                  "height": "auto",
-                  "minWidth": "48px",
-                  "minHeight": "24px",
-                  "maxWidth": "unset",
-                  "maxHeight": "unset",
-                  "showLabel": false,
-                  "collapsible": false,
-                  "collapsedByDefault": false,
-                  "id": "NODE_ac-description",
-                  "index": 0
-                },
-                "custom": {},
-                "hidden": false,
-                "parent": "1crvyWcsdH",
-                "nodes": [],
-                "linkedNodes": {}
-              }
-            }
-          },
-          "visible": false
-        },
-        {
-          "socketType": "in",
-          "name": "Image",
-          "dataType": "{\"class\":\"DeferredReactType\"}"
-        },
-        {
-          "socketType": "in",
-          "name": "Image visible",
-          "dataType": "{\"class\":\"BooleanType\"}",
-          "data": true,
-          "visible": false,
-          "dependentSocketName": "Image"
-        },
-        {
-          "socketType": "in",
-          "name": "Image layout",
-          "dataType": "{\"class\":\"WidgetLayoutType\"}",
-          "data": {
-            "flexDirection": "column",
-            "alignItems": "flex-start",
-            "justifyContent": "flex-start",
-            "width": "100%",
-            "height": "auto",
-            "padding": [0, 0, 0, 0],
-            "minWidth": "80px",
-            "minHeight": "80px",
-            "maxWidth": "unset",
-            "maxHeight": "unset",
-            "gap": 0,
-            "background": {
-              "r": 35.999999999999986,
-              "g": 50.399999999999885,
-              "b": 102.6,
-              "a": 0.2
-            },
-            "color": "inherit",
-            "mobileBehavior": "row",
-            "customStyles": {}
-          },
-          "visible": false,
-          "dependentSocketName": "Image"
-        },
-        {
-          "socketType": "in",
-          "name": "Dynamic text",
-          "dataType": "{\"class\":\"DeferredReactType\"}"
-        },
-        {
-          "socketType": "in",
-          "name": "Dynamic text visible",
-          "dataType": "{\"class\":\"BooleanType\"}",
-          "data": true,
-          "visible": false,
-          "dependentSocketName": "Dynamic text"
-        },
-        {
-          "socketType": "in",
-          "name": "Dynamic text layout",
-          "dataType": "{\"class\":\"WidgetLayoutType\"}",
-          "data": {
-            "flexDirection": "column",
-            "alignItems": "flex-start",
-            "justifyContent": "flex-start",
-            "width": "100%",
-            "height": "auto",
-            "padding": [0, 0, 0, 0],
-            "minWidth": "80px",
-            "minHeight": "80px",
-            "maxWidth": "unset",
-            "maxHeight": "unset",
-            "gap": 0,
-            "background": {
-              "r": 35.999999999999986,
-              "g": 50.399999999999885,
-              "b": 102.6,
-              "a": 0.2
-            },
-            "color": "inherit",
-            "mobileBehavior": "row",
-            "customStyles": {}
-          },
-          "visible": false,
-          "dependentSocketName": "Dynamic text"
-        },
-        {
-          "socketType": "in",
-          "name": "Dynamic text 2",
-          "dataType": "{\"class\":\"DeferredReactType\"}"
-        },
-        {
-          "socketType": "in",
-          "name": "Dynamic text 2 visible",
-          "dataType": "{\"class\":\"BooleanType\"}",
-          "data": true,
-          "visible": false,
-          "dependentSocketName": "Dynamic text 2"
-        },
-        {
-          "socketType": "in",
-          "name": "Dynamic text 2 layout",
-          "dataType": "{\"class\":\"WidgetLayoutType\"}",
-          "data": {
-            "flexDirection": "column",
-            "alignItems": "flex-start",
-            "justifyContent": "flex-start",
-            "width": "100%",
-            "height": "auto",
-            "padding": [0, 0, 0, 0],
-            "minWidth": "80px",
-            "minHeight": "80px",
-            "maxWidth": "unset",
-            "maxHeight": "unset",
-            "gap": 0,
-            "background": {
-              "r": 35.999999999999986,
-              "g": 50.399999999999885,
-              "b": 102.6,
-              "a": 0.2
-            },
-            "color": "inherit",
-            "mobileBehavior": "row",
-            "customStyles": {}
-          },
-          "visible": false,
-          "dependentSocketName": "Dynamic text 2"
-        }
-      ],
-      "updateBehaviour": {
-        "load": true,
-        "update": true,
-        "interval": false
-      }
-    },
-    {
-      "id": "ac-image",
-      "name": "Picture",
-      "type": "image",
-      "x": 220,
-      "y": 126,
-      "width": 320,
-      "height": 320,
-      "socketArray": [],
-      "updateBehaviour": {
-        "load": true,
-        "update": true,
-        "interval": false
-      }
-    },
-    {
-      "id": "ac-title",
-      "name": "Title",
-      "type": "text",
-      "x": 220,
-      "y": 486,
-      "width": 240,
-      "height": 80,
-      "socketArray": [
-        {
-          "socketType": "in",
-          "name": "Content",
-          "dataType": "{\"class\":\"StringType\"}"
-        },
-        {
-          "socketType": "in",
-          "name": "Variant",
-          "dataType": "{\"class\":\"EnumType\",\"type\":{\"options\":[{\"text\":\"display\",\"value\":\"display\"},{\"text\":\"h1\",\"value\":\"h1\"},{\"text\":\"h2\",\"value\":\"h2\"},{\"text\":\"h3\",\"value\":\"h3\"},{\"text\":\"body\",\"value\":\"body\"},{\"text\":\"caption\",\"value\":\"caption\"},{\"text\":\"label\",\"value\":\"label\"},{\"text\":\"stat\",\"value\":\"stat\"}],\"showAsButtons\":false}}",
-          "data": "h3",
-          "visible": false
-        }
-      ],
-      "updateBehaviour": {
-        "load": true,
-        "update": true,
-        "interval": false
-      }
-    },
-    {
-      "id": "ac-description",
-      "name": "Description",
-      "type": "text",
-      "x": 220,
-      "y": 606,
-      "width": 240,
-      "height": 80,
-      "socketArray": [
-        {
-          "socketType": "in",
-          "name": "Content",
-          "dataType": "{\"class\":\"StringType\"}"
-        },
-        {
-          "socketType": "in",
-          "name": "Tone",
-          "dataType": "{\"class\":\"EnumType\",\"type\":{\"options\":[{\"text\":\"default\",\"value\":\"default\"},{\"text\":\"muted\",\"value\":\"muted\"},{\"text\":\"primary\",\"value\":\"primary\"},{\"text\":\"secondary\",\"value\":\"secondary\"},{\"text\":\"success\",\"value\":\"success\"},{\"text\":\"warning\",\"value\":\"warning\"},{\"text\":\"error\",\"value\":\"error\"}],\"showAsButtons\":false}}",
-          "data": "muted",
-          "visible": false
-        }
-      ],
-      "updateBehaviour": {
-        "load": true,
-        "update": true,
-        "interval": false
-      }
-    },
-    {
-      "id": "ac-sample",
-      "name": "Apps",
-      "type": "constant",
-      "x": 220,
-      "y": 1292,
-      "width": 160,
-      "height": 88,
-      "socketArray": [
-        {
-          "socketType": "in",
-          "name": "In",
-          "dataType": "{\"class\":\"ArrayType\"}",
-          "data": [
-            {
-              "title": "Mood journal",
-              "description": "Log how you feel each day and see the patterns over time.",
-              "image": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NDAiIGhlaWdodD0iMzYwIj48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9ImciIHgxPSIwIiB5MT0iMCIgeDI9IjEiIHkyPSIxIj48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiM2ZDVkZmMiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMyNWMyYTAiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48cmVjdCB3aWR0aD0iNjQwIiBoZWlnaHQ9IjM2MCIgZmlsbD0idXJsKCNnKSIvPjwvc3ZnPg=="
-            },
-            {
-              "title": "Simple weather",
-              "description": "The forecast for any city, one glance per day.",
-              "image": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NDAiIGhlaWdodD0iMzYwIj48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9ImciIHgxPSIwIiB5MT0iMCIgeDI9IjEiIHkyPSIxIj48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiMyZjgwZWQiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiM1NmNjZjIiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48cmVjdCB3aWR0aD0iNjQwIiBoZWlnaHQ9IjM2MCIgZmlsbD0idXJsKCNnKSIvPjwvc3ZnPg=="
-            },
-            {
-              "title": "Secret Santa",
-              "description": "Draw names for a gift exchange and tell everyone theirs.",
-              "image": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NDAiIGhlaWdodD0iMzYwIj48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9ImciIHgxPSIwIiB5MT0iMCIgeDI9IjEiIHkyPSIxIj48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiNlYjU3NTciLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiNmMmM5NGMiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48cmVjdCB3aWR0aD0iNjQwIiBoZWlnaHQ9IjM2MCIgZmlsbD0idXJsKCNnKSIvPjwvc3ZnPg=="
-            }
-          ]
-        },
-        {
-          "socketType": "out",
-          "name": "Out",
-          "dataType": "{\"class\":\"ArrayType\"}"
-        }
-      ],
-      "updateBehaviour": {
-        "load": true,
-        "update": true,
-        "interval": false
-      }
-    },
-    {
-      "id": "ac-list",
-      "name": "App cards",
-      "type": "repeattemplate",
-      "x": 500,
-      "y": 1186,
-      "width": 300,
-      "height": 300,
-      "socketArray": [
-        {
-          "socketType": "in",
-          "name": "Template",
-          "dataType": "{\"class\":\"DynamicEnumType\"}",
-          "data": "App card"
-        },
-        {
-          "socketType": "in",
-          "name": "Columns",
-          "dataType": "{\"class\":\"NumberType\",\"type\":{\"round\":true,\"minValue\":1,\"maxValue\":12,\"stepSize\":0.01,\"showDetails\":false,\"presetValues\":[]}}",
-          "data": 3,
-          "visible": false
-        },
-        {
-          "socketType": "in",
-          "name": "Gap",
-          "dataType": "{\"class\":\"NumberType\",\"type\":{\"round\":true,\"minValue\":0,\"maxValue\":64,\"stepSize\":0.01,\"showDetails\":false,\"presetValues\":[]}}",
-          "data": 24,
-          "visible": false
-        },
-        {
-          "socketType": "in",
-          "name": "Min column width",
-          "dataType": "{\"class\":\"NumberType\",\"type\":{\"round\":true,\"minValue\":0,\"maxValue\":800,\"stepSize\":0.01,\"showDetails\":false,\"presetValues\":[]}}",
-          "data": 260,
-          "visible": false
-        },
-        {
-          "socketType": "in",
-          "name": "Key field",
-          "dataType": "{\"class\":\"StringType\"}",
-          "data": "title",
-          "visible": false
-        },
-        {
-          "socketType": "in",
-          "name": "Empty text",
-          "dataType": "{\"class\":\"StringType\"}",
-          "data": "Connect a list of apps to Items to get a card per app.",
-          "visible": false
-        },
-        {
-          "socketType": "in",
-          "name": "Parameter 1 from",
-          "dataType": "{\"class\":\"StringType\"}",
-          "data": "image",
-          "visible": false
-        },
-        {
-          "socketType": "in",
-          "name": "Parameter 2 from",
-          "dataType": "{\"class\":\"StringType\"}",
-          "data": "title",
-          "visible": false
-        },
-        {
-          "socketType": "in",
-          "name": "Parameter 3 from",
-          "dataType": "{\"class\":\"StringType\"}",
-          "data": "description",
-          "visible": false
-        }
-      ],
-      "updateBehaviour": {
-        "load": true,
-        "update": true,
-        "interval": false
-      }
-    },
-    {
-      "id": "ac-page",
-      "name": "App gallery",
-      "type": "uisurfacenode",
-      "x": 920,
-      "y": 1186,
-      "width": 300,
-      "height": 300,
-      "socketArray": [
-        {
-          "socketType": "in",
-          "name": "Layout JSON",
-          "dataType": "{\"class\":\"JSONType\"}",
-          "data": {
-            "version": 1,
-            "tree": {
-              "ROOT": {
-                "type": {
-                  "resolvedName": "Container"
-                },
-                "displayName": "Container",
-                "isCanvas": true,
-                "props": {
-                  "flexDirection": "column",
-                  "alignItems": "flex-start",
-                  "justifyContent": "flex-start",
-                  "background": {
-                    "r": 0,
-                    "g": 0,
-                    "b": 0,
-                    "a": 0
-                  },
-                  "color": "inherit",
-                  "width": "100%",
-                  "height": "auto",
-                  "padding": [24, 24, 24, 24],
-                  "minWidth": "80px",
-                  "minHeight": "50dvh",
-                  "maxWidth": "lg",
-                  "maxHeight": "unset",
-                  "gap": 16,
-                  "mobileBehavior": "row",
-                  "emphasis": "none",
-                  "tone": "neutral",
-                  "customStyles": {
-                    "@media (min-width: 601px) and (max-width: 900px)": {
-                      "padding": "0px 16px"
-                    },
-                    "@media (max-width: 600px)": {
-                      "padding": "0px 8px"
+                  "props": {
+                    "background": {
+                      "r": 225,
+                      "g": 84,
+                      "b": 125,
+                      "a": 0
                     }
                   }
                 },
-                "custom": {},
-                "hidden": false,
-                "nodes": ["Bm6B9XOJRn", "WvKIlk2iQV"],
-                "linkedNodes": {}
-              },
-              "Bm6B9XOJRn": {
-                "type": {
-                  "resolvedName": "Text"
+                {
+                  "direction": "column",
+                  "children": [
+                    {
+                      "widget": "ac-title",
+                      "props": {
+                        "minHeight": "24px"
+                      }
+                    },
+                    {
+                      "widget": "ac-description",
+                      "props": {
+                        "minHeight": "24px"
+                      }
+                    }
+                  ],
+                  "gap": 4,
+                  "padding": [16, 16, 16, 16]
+                }
+              ],
+              "height": "100%",
+              "emphasis": "subtle"
+            }
+          ],
+          "height": "100%"
+        }
+      }
+    },
+    {
+      "tool": "set_surface_layout",
+      "input": {
+        "node_id": "ac-page",
+        "layout": {
+          "direction": "column",
+          "children": [
+            {
+              "text": "Apps",
+              "variant": "h1"
+            },
+            {
+              "widget": "ac-list",
+              "props": {
+                "background": {
+                  "r": 245,
+                  "g": 245,
+                  "b": 245,
+                  "a": 0
                 },
-                "displayName": "Text",
-                "isCanvas": false,
-                "props": {
-                  "content": "Apps",
-                  "variant": "h1",
-                  "tone": "default",
-                  "alignment": "left",
-                  "customStyles": {}
-                },
-                "custom": {},
-                "hidden": false,
-                "parent": "ROOT",
-                "nodes": [],
-                "linkedNodes": {}
-              },
-              "WvKIlk2iQV": {
-                "type": {
-                  "resolvedName": "DynamicWidget"
-                },
-                "displayName": "DynamicWidget",
-                "isCanvas": false,
-                "props": {
-                  "flexDirection": "column",
-                  "alignItems": "stretch",
-                  "justifyContent": "flex-start",
-                  "padding": [0, 0, 0, 0],
-                  "background": {
-                    "r": 245,
-                    "g": 245,
-                    "b": 245,
-                    "a": 0
-                  },
-                  "color": "inherit",
-                  "width": "100%",
-                  "height": "auto",
-                  "minWidth": "48px",
-                  "minHeight": "48px",
-                  "maxWidth": "unset",
-                  "maxHeight": "unset",
-                  "showLabel": false,
-                  "collapsible": false,
-                  "collapsedByDefault": false,
-                  "disabled": false,
-                  "id": "NODE_ac-list",
-                  "index": 0
-                },
-                "custom": {},
-                "hidden": false,
-                "parent": "ROOT",
-                "nodes": [],
-                "linkedNodes": {}
+                "disabled": false
               }
             }
-          },
-          "visible": false
-        },
-        {
-          "socketType": "in",
-          "name": "UI template list",
-          "dataType": "{\"class\":\"DeferredReactType\"}"
-        },
-        {
-          "socketType": "in",
-          "name": "UI template list visible",
-          "dataType": "{\"class\":\"BooleanType\"}",
-          "data": true,
-          "visible": false,
-          "dependentSocketName": "UI template list"
-        },
-        {
-          "socketType": "in",
-          "name": "UI template list layout",
-          "dataType": "{\"class\":\"WidgetLayoutType\"}",
-          "data": {
-            "flexDirection": "column",
-            "alignItems": "flex-start",
-            "justifyContent": "flex-start",
-            "width": "100%",
-            "height": "auto",
-            "padding": [0, 0, 0, 0],
-            "minWidth": "80px",
-            "minHeight": "80px",
-            "maxWidth": "unset",
-            "maxHeight": "unset",
-            "gap": 0,
-            "background": {
-              "r": 35.999999999999986,
-              "g": 50.399999999999885,
-              "b": 102.6,
-              "a": 0.2
-            },
-            "color": "inherit",
-            "mobileBehavior": "row",
-            "customStyles": {}
-          },
-          "visible": false,
-          "dependentSocketName": "UI template list"
+          ],
+          "gap": 16,
+          "padding": [24, 24, 24, 24]
         }
-      ],
-      "updateBehaviour": {
-        "load": true,
-        "update": true,
-        "interval": false
       }
-    }
-  ],
-  "links": [
-    {
-      "sourceNodeId": "ac-body",
-      "sourceSocketName": "ReactUI",
-      "targetNodeId": "ac-template",
-      "targetSocketName": "UI"
     },
     {
-      "sourceNodeId": "ac-image",
-      "sourceSocketName": "ReactUI",
-      "targetNodeId": "ac-body",
-      "targetSocketName": "Image"
+      "tool": "set_socket_value",
+      "input": {
+        "node_id": "ac-list",
+        "socket_name": "Template",
+        "value": "App card"
+      }
     },
     {
-      "sourceNodeId": "ac-title",
-      "sourceSocketName": "ReactUI",
-      "targetNodeId": "ac-body",
-      "targetSocketName": "Dynamic text"
+      "tool": "set_socket_value",
+      "input": {
+        "node_id": "ac-list",
+        "socket_name": "Parameter 1 from",
+        "value": "image"
+      }
     },
     {
-      "sourceNodeId": "ac-description",
-      "sourceSocketName": "ReactUI",
-      "targetNodeId": "ac-body",
-      "targetSocketName": "Dynamic text 2"
+      "tool": "set_socket_value",
+      "input": {
+        "node_id": "ac-list",
+        "socket_name": "Parameter 2 from",
+        "value": "title"
+      }
     },
     {
-      "sourceNodeId": "ac-template",
-      "sourceSocketName": "Parameter 1",
-      "targetNodeId": "ac-image",
-      "targetSocketName": "Image"
-    },
-    {
-      "sourceNodeId": "ac-template",
-      "sourceSocketName": "Parameter 2",
-      "targetNodeId": "ac-title",
-      "targetSocketName": "Content"
-    },
-    {
-      "sourceNodeId": "ac-template",
-      "sourceSocketName": "Parameter 3",
-      "targetNodeId": "ac-description",
-      "targetSocketName": "Content"
-    },
-    {
-      "sourceNodeId": "ac-sample",
-      "sourceSocketName": "Out",
-      "targetNodeId": "ac-list",
-      "targetSocketName": "Items"
-    },
-    {
-      "sourceNodeId": "ac-list",
-      "sourceSocketName": "ReactUI",
-      "targetNodeId": "ac-page",
-      "targetSocketName": "UI template list"
+      "tool": "set_socket_value",
+      "input": {
+        "node_id": "ac-list",
+        "socket_name": "Parameter 3 from",
+        "value": "description"
+      }
     }
   ]
 }

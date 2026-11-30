@@ -227,6 +227,11 @@ export class ActionHandler {
     if (doAction) {
       await this.executeAction(action);
     }
+    // inside performAsOne the action becomes part of a single entry
+    if (this.grouped) {
+      this.grouped.push(action);
+      return;
+    }
 
     // consecutive actions sharing a checksum within the merge window are
     // combined into one undo entry (undoArgs of the first edit are kept, so
@@ -251,6 +256,71 @@ export class ActionHandler {
     InterfaceController.notifyListeners(ListenEvent.UnsavedChanges, true);
     this.notifyHistoryChanged();
   }
+  // the actions of the running performAsOne, in the order they ran
+  private static grouped: BakedAction[] | undefined;
+
+  /**
+   * Runs fn and makes every action it performs one undo entry called name, as
+   * adding a preset is. Should fn fail, what it did so far is undone. Redo runs
+   * fn again rather than its actions one by one, as those can depend on what
+   * nodes did in between, such as an input a node made when another was set;
+   * so fn has to do the same again, e.g. use the same node ids.
+   */
+  static async performAsOne<T>(
+    name: string,
+    fn: () => Promise<T>,
+    source: ActionSource = 'human',
+  ): Promise<T> {
+    if (this.grouped) {
+      return fn();
+    }
+    let parts = await this.collect(fn);
+    const undoParts = async () => {
+      for (const part of [...parts.actions].reverse()) {
+        await part.serializableAction.undoAction(part.undoArgs);
+      }
+    };
+    if (parts.actions.length > 0) {
+      await this.performRawAction(
+        new BakedAction(
+          new SerializableAction(
+            async () => {
+              parts = await this.collect(fn);
+            },
+            undoParts,
+            name,
+          ),
+          {},
+          {},
+          hri.random(),
+          source,
+        ),
+        false,
+      );
+    }
+    return parts.result;
+  }
+
+  // the actions fn performs, undone again should it fail
+  private static async collect<T>(
+    fn: () => Promise<T>,
+  ): Promise<{ actions: BakedAction[]; result: T }> {
+    const actions: BakedAction[] = [];
+    this.grouped = actions;
+    try {
+      const result = await fn();
+      return { actions, result };
+    } catch (error) {
+      this.grouped = undefined;
+      for (const part of [...actions].reverse()) {
+        await part.serializableAction.undoAction(part.undoArgs);
+      }
+      throw error;
+    } finally {
+      this.grouped = undefined;
+    }
+  }
+
   static async undo() {
     // move top of undo stack to top of redo stack
     const lastAction = this.undoList.pop();
