@@ -48,6 +48,53 @@ describe.each(PRESETS.map((preset) => [preset.name, preset] as const))(
       );
     });
 
+    it('is laid out so every wire runs left to right', () => {
+      // a frame (UI template, macro) hands its parameters out of its left
+      // block and takes its results in its right block, as macroFrame.ts draws
+      const FRAME_TYPES = ['uitemplate', 'macro'];
+      const LEFT_BLOCK = 120;
+      const RIGHT_BLOCK = 60;
+      const byId = new Map(preset.data.nodes.map((node) => [node.id, node]));
+      const isFrame = (node) => FRAME_TYPES.includes(node.type);
+      const right = (node) => node.x + node.width;
+      const bottom = (node) => node.y + node.height;
+      const contains = (frame, node) =>
+        node.x >= frame.x + LEFT_BLOCK &&
+        right(node) <= right(frame) - RIGHT_BLOCK &&
+        node.y >= frame.y &&
+        bottom(node) <= bottom(frame);
+
+      preset.data.links.forEach((link) => {
+        const source = byId.get(link.sourceNodeId)!;
+        const target = byId.get(link.targetNodeId)!;
+        const wire = `${source.name} -> ${target.name}`;
+        if (isFrame(source)) {
+          expect([wire, contains(source, target)]).toEqual([wire, true]);
+        } else if (isFrame(target)) {
+          expect([wire, contains(target, source)]).toEqual([wire, true]);
+        } else {
+          expect([wire, right(source) < target.x]).toEqual([wire, true]);
+        }
+      });
+
+      // nodes only overlap a frame they sit in
+      const nodes = preset.data.nodes;
+      nodes.forEach((a, i) =>
+        nodes.slice(i + 1).forEach((b) => {
+          if (contains(a, b) || contains(b, a)) return;
+          const overlap =
+            a.x < right(b) &&
+            b.x < right(a) &&
+            a.y < bottom(b) &&
+            b.y < bottom(a);
+          expect([`${a.name} / ${b.name}`, overlap]).toEqual([
+            `${a.name} / ${b.name}`,
+            false,
+          ]);
+        }),
+      );
+    });
+
     it('gets new ids everywhere, layouts included', () => {
       const { data, ids } = preparePreset(preset, {
         newId: counter(),
