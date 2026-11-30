@@ -3,6 +3,7 @@ import {
   getPresetNodeIds,
   getPresetTagNames,
   getStepNodeIds,
+  parsePreset,
   preparePreset,
   PRESET_DATA_VERSION,
   PRESETS,
@@ -16,16 +17,16 @@ const counter = () => {
 describe.each(PRESETS.map((preset) => [preset.name, preset] as const))(
   'preset %s',
   (_name, preset) => {
-    const presetIds = getPresetNodeIds(preset.data.steps);
+    const presetIds = getPresetNodeIds(preset.steps);
 
     it('is found by its key and matches the step format', () => {
       expect(getPreset(preset.key)).toBe(preset);
-      expect(preset.data.version).toBe(PRESET_DATA_VERSION);
+      expect(preset.version).toBe(PRESET_DATA_VERSION);
     });
 
     it('only refers to nodes it has added by then', () => {
       const added = new Set<string>();
-      preset.data.steps.forEach((step) => {
+      preset.steps.forEach((step) => {
         if (step.tool === 'add_node') {
           added.add(String(step.input.node_id));
           return;
@@ -47,7 +48,7 @@ describe.each(PRESETS.map((preset) => [preset.name, preset] as const))(
     });
 
     it('leaves positions, groups and full layouts to the app', () => {
-      preset.data.steps.forEach((step) => {
+      preset.steps.forEach((step) => {
         // auto layout places the nodes when the preset is added
         expect(step.tool).not.toBe('move_nodes');
         if (step.tool === 'add_node') {
@@ -123,7 +124,7 @@ describe('settings form preset', () => {
     });
     expect(ids['sf-sample']).toBeUndefined();
     expect(getPresetNodeIds(steps)).toHaveLength(
-      getPresetNodeIds(preset.data.steps).length - 1,
+      getPresetNodeIds(preset.steps).length - 1,
     );
     expect(
       steps.some(
@@ -141,5 +142,32 @@ describe('preset tags', () => {
     const tags = getPresetTagNames();
     expect(tags).toContain('Preset');
     expect(new Set(tags).size).toBe(tags.length);
+  });
+});
+
+describe('preset files', () => {
+  const valid = {
+    version: PRESET_DATA_VERSION,
+    id: 'example',
+    name: 'Example',
+    description: 'An example',
+    tags: ['Preset'],
+    steps: [{ tool: 'add_node', input: { node_type: 'text', node_id: 'a' } }],
+  };
+
+  it('are told apart by their ids', () => {
+    const keys = PRESETS.map((preset) => preset.key);
+    expect(new Set(keys).size).toBe(keys.length);
+    expect(parsePreset(valid).key).toBe('preset:example');
+  });
+
+  it.each([
+    ['a version this app does not know', { version: 99 }, 'version'],
+    ['no name', { name: '' }, 'name'],
+    ['no tags', { tags: [] }, 'tags'],
+    ['an input without a socket', { input: { nodeId: 'a' } }, 'input'],
+    ['a step without a tool', { steps: [{ input: {} }] }, 'step'],
+  ])('are refused with %s', (_case, change, mentioned) => {
+    expect(() => parsePreset({ ...valid, ...change })).toThrow(mentioned);
   });
 });

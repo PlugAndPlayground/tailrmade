@@ -1,5 +1,16 @@
 {
   "version": 1,
+  "id": "appcard",
+  "name": "App card",
+  "description": "A grid of cards with a picture, a title and a description, one per item, for showcasing apps or anything else",
+  "tags": ["Preset", "Layout", "Template", "Card", "Gallery", "Image"],
+  "input": {
+    "nodeId": "ac-list",
+    "socket": "Items"
+  },
+  "sampleNodeIds": ["ac-sample"],
+  "pageNodeId": "ac-page",
+  "namedNodeIds": ["ac-template"],
   "steps": [
     {
       "tool": "add_node",
@@ -11,8 +22,15 @@
     {
       "tool": "add_node",
       "input": {
-        "node_type": "constant",
-        "node_id": "ac-sample"
+        "node_type": "uisurfacenode",
+        "node_id": "ac-body"
+      }
+    },
+    {
+      "tool": "add_node",
+      "input": {
+        "node_type": "image",
+        "node_id": "ac-image"
       }
     },
     {
@@ -32,6 +50,13 @@
     {
       "tool": "add_node",
       "input": {
+        "node_type": "constant",
+        "node_id": "ac-sample"
+      }
+    },
+    {
+      "tool": "add_node",
+      "input": {
         "node_type": "repeattemplate",
         "node_id": "ac-list"
       }
@@ -40,21 +65,7 @@
       "tool": "add_node",
       "input": {
         "node_type": "uisurfacenode",
-        "node_id": "ac-body"
-      }
-    },
-    {
-      "tool": "add_node",
-      "input": {
-        "node_type": "uisurfacenode",
         "node_id": "ac-page"
-      }
-    },
-    {
-      "tool": "add_node",
-      "input": {
-        "node_type": "image",
-        "node_id": "ac-image"
       }
     },
     {

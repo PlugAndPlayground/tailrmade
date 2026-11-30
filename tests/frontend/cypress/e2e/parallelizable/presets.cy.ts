@@ -19,7 +19,7 @@ const SAMPLE = {
 };
 const preset = getPreset('preset:settingsform')!;
 const nodeCount = (key: string) =>
-  getPresetNodeIds(getPreset(key)!.data.steps).length;
+  getPresetNodeIds(getPreset(key)!.steps).length;
 
 const nodesNamed = (tc: any, name: string) =>
   tc.getNodes().filter((node: any) => node.nodeName === name);
@@ -243,6 +243,22 @@ describe('presets', () => {
             }),
           ),
         );
+        // a template's frame is on top, what places it below
+        added
+          .filter(isFrame)
+          .forEach((frame: any) =>
+            added
+              .filter(
+                (node: any) =>
+                  node !== frame && !added.some((f: any) => contains(f, node)),
+              )
+              .forEach((node: any) =>
+                expect(
+                  frame.y < node.y,
+                  `${frame.nodeName} above ${node.nodeName}`,
+                ).to.equal(true),
+              ),
+          );
         // nodes only overlap a frame they sit in
         added.forEach((a: any, i: number) =>
           added.slice(i + 1).forEach((b: any) => {

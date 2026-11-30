@@ -2,9 +2,10 @@
 // spread out so every node can be changed. Kept free of graph code so it can be
 // tested on its own; GraphClass.insertPreset puts one into the graph.
 //
-// A preset is the steps that build it, as the AI tools take them: add these
-// nodes, set these values, connect these sockets, lay out these pages. Only
-// what differs from a node just added is set, so a preset follows a changed
+// Each preset is one self-contained JSON file (see PresetFile): what it is
+// called, how it connects, and the steps that build it as the AI tools take
+// them: add these nodes, set these values, connect these sockets, lay out
+// these pages. Only what differs from a node just added is set, so a preset follows a changed
 // default, and pages are laid out in set_surface_layout's short format. The
 // nodes are placed by auto layout when the preset is added. Steps run in
 // order, which matters in a few places:
@@ -17,6 +18,9 @@
 // To change a preset, edit its steps. They are a Replay node's script without
 // the delays, so pasting the "steps" list into a Replay node's Script plays
 // them back to watch, and its Record writes new steps in the same form.
+// Auto layout stacks the parts of a preset that are not wired to each other
+// in the order their first node is added, so add the part to show on top
+// first, such as a template's nodes before its list.
 // The jest test checks that every step refers to nodes the preset adds.
 import { templateSocketName } from '../utils/constants_shared';
 import settingsFormData from './settingsForm.json';
@@ -29,12 +33,6 @@ export interface PresetStep {
   input: Record<string, unknown>;
 }
 
-export interface PresetData {
-  // of the step format
-  version: number;
-  steps: PresetStep[];
-}
-
 export const PRESET_DATA_VERSION = 1;
 
 export interface PresetSocketRef {
@@ -42,14 +40,16 @@ export interface PresetSocketRef {
   socket: string;
 }
 
-export interface Preset {
-  // what node search lists it under, kept apart from node type keys
-  key: string;
+/** A preset file: everything a preset is, so one can come from anywhere. */
+export interface PresetFile {
+  // of this format
+  version: number;
+  // unique among presets; node search lists it as "preset:<id>"
+  id: string;
   name: string;
   description: string;
   // the first one is its group in node search
   tags: string[];
-  data: PresetData;
   // where a wire dragged out of an output lands, and where one dragged out of
   // an input comes from
   input?: PresetSocketRef;
@@ -63,49 +63,73 @@ export interface Preset {
   // a name no node in the graph has yet, and every "Template" input holding
   // its name follows
   namedNodeIds?: string[];
+  steps: PresetStep[];
+}
+
+export interface Preset extends PresetFile {
+  // what node search lists it under, kept apart from node type keys
+  key: string;
 }
 
 export const PRESET_KEY_PREFIX = 'preset:';
 
+const isText = (value: unknown): value is string =>
+  typeof value === 'string' && value !== '';
+const isSocketRef = (value: unknown): boolean =>
+  value === undefined ||
+  (typeof value === 'object' &&
+    value !== null &&
+    isText((value as PresetSocketRef).nodeId) &&
+    isText((value as PresetSocketRef).socket));
+const isTextList = (value: unknown): boolean =>
+  value === undefined || (Array.isArray(value) && value.every(isText));
+
+/**
+ * A preset from its file, or an error naming what is wrong with it. Steps are
+ * only checked for their shape: whether they work shows when they run.
+ */
+export function parsePreset(file: unknown): Preset {
+  const data = (file ?? {}) as Partial<PresetFile>;
+  const problem = (what: string) =>
+    new Error(`Preset ${data.id ?? '(no id)'}: ${what}`);
+  if (data.version !== PRESET_DATA_VERSION) {
+    throw problem(`version ${data.version} is not ${PRESET_DATA_VERSION}`);
+  }
+  if (!isText(data.id) || !isText(data.name) || !isText(data.description)) {
+    throw problem('needs an id, a name and a description');
+  }
+  if (!Array.isArray(data.tags) || data.tags.length === 0) {
+    throw problem('needs tags');
+  }
+  if (!isTextList(data.tags)) throw problem('tags must be text');
+  if (!isSocketRef(data.input) || !isSocketRef(data.output)) {
+    throw problem('input and output need a nodeId and a socket');
+  }
+  if (!isTextList(data.sampleNodeIds) || !isTextList(data.namedNodeIds)) {
+    throw problem('sampleNodeIds and namedNodeIds must be lists of ids');
+  }
+  if (data.pageNodeId !== undefined && !isText(data.pageNodeId)) {
+    throw problem('pageNodeId must be an id');
+  }
+  if (
+    !Array.isArray(data.steps) ||
+    !data.steps.every(
+      (step) =>
+        isText(step?.tool) &&
+        typeof step.input === 'object' &&
+        step.input !== null,
+    )
+  ) {
+    throw problem('every step needs a tool and an input');
+  }
+  return { ...(data as PresetFile), key: `${PRESET_KEY_PREFIX}${data.id}` };
+}
+
 export const PRESETS: Preset[] = [
-  {
-    key: `${PRESET_KEY_PREFIX}settingsform`,
-    name: 'Settings form',
-    description:
-      'A form for any JSON: a field per value that suits its type, headings for nested groups, and the edited JSON out',
-    tags: ['Preset', 'Layout', 'Template', 'Form', 'Settings', 'Properties'],
-    data: settingsFormData,
-    input: { nodeId: 'sf-list', socket: 'Items' },
-    output: { nodeId: 'sf-list', socket: 'Output' },
-    sampleNodeIds: ['sf-sample'],
-    pageNodeId: 'sf-page',
-    namedNodeIds: ['sf-template'],
-  },
-  {
-    key: `${PRESET_KEY_PREFIX}appcard`,
-    name: 'App card',
-    description:
-      'A grid of cards with a picture, a title and a description, one per item, for showcasing apps or anything else',
-    tags: ['Preset', 'Layout', 'Template', 'Card', 'Gallery', 'Image'],
-    data: appCardData,
-    input: { nodeId: 'ac-list', socket: 'Items' },
-    sampleNodeIds: ['ac-sample'],
-    pageNodeId: 'ac-page',
-    namedNodeIds: ['ac-template'],
-  },
-  {
-    key: `${PRESET_KEY_PREFIX}statcard`,
-    name: 'Stat card',
-    description:
-      'A row of dashboard cards with a large number, a label, a caption and an optional progress bar, one per item',
-    tags: ['Preset', 'Layout', 'Template', 'Card', 'Dashboard', 'Stats'],
-    data: statCardData,
-    input: { nodeId: 'st-list', socket: 'Items' },
-    sampleNodeIds: ['st-sample'],
-    pageNodeId: 'st-page',
-    namedNodeIds: ['st-template'],
-  },
-];
+  settingsFormData,
+  appCardData,
+  statCardData,
+].map(parsePreset);
 
 export function getPreset(key: string | undefined): Preset | undefined {
   return key === undefined
@@ -186,7 +210,7 @@ export function preparePreset(
   },
 ): PreparedPreset {
   const skipped = new Set(withoutSamples ? (preset.sampleNodeIds ?? []) : []);
-  const kept = preset.data.steps.filter((step) =>
+  const kept = preset.steps.filter((step) =>
     getStepNodeIds(step.input).every((id) => !skipped.has(id)),
   );
 
