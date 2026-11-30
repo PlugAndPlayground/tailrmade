@@ -187,7 +187,6 @@ export interface DeleteResult {
 
 // Worker requests. `id` pairs each reply and progress update with its request.
 export type WorkerRequest =
-  | { id: number; type: 'init'; wasmBase: string }
   | { id: number; type: 'webgpu' }
   // Tests only: replaces the adapter check, e.g. to cover a missing GPU on a
   // machine that has one. null restores the real check.

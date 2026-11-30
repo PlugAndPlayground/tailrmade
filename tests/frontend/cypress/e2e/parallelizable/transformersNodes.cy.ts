@@ -103,10 +103,13 @@ describe('Transformers.js nodes', () => {
       });
 
     // ONNX Runtime's WASM came from our origin (Transformers.js caches it).
+    // webpack names the files by content hash, so match the extension.
     cy.window().then(async (win) => {
       const cache = await win.caches.open('transformers-cache');
       const urls = (await cache.keys()).map((request) => request.url);
-      const wasm = urls.filter((url) => /ort-wasm-simd-threaded/.test(url));
+      const wasm = urls.filter((url) =>
+        /\.(wasm|mjs)$/.test(new URL(url).pathname),
+      );
       expect(wasm, urls.join('\n')).to.not.be.empty;
       for (const url of wasm) {
         expect(new URL(url).origin).to.eq(win.location.origin);

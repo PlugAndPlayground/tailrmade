@@ -40,7 +40,20 @@ const scope = self as unknown as {
   navigator: Navigator & { gpu?: any };
 };
 
-let wasmBase = '';
+// ONNX Runtime's WASM, emitted by webpack with a content hash. onnxruntime-web
+// references the same files itself, so webpack emits one copy of each. The
+// package's exports don't list these files, hence the relative path. Naming
+// both lets Transformers.js keep the WASM in Cache Storage.
+const ORT_WASM_PATHS = {
+  mjs: new URL(
+    '../../../node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.asyncify.mjs',
+    import.meta.url,
+  ).href,
+  wasm: new URL(
+    '../../../node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.asyncify.wasm',
+    import.meta.url,
+  ).href,
+};
 let tfPromise: Promise<TF> | undefined;
 let structuredOutputPromise:
   | Promise<typeof import('@huggingface/transformers-structured-output')>
@@ -53,12 +66,7 @@ function loadTransformers(): Promise<TF> {
     /* webpackChunkName: "transformers" */ '@huggingface/transformers'
   ).then((tf) => {
     const wasm = tf.env.backends.onnx.wasm;
-    if (wasm && wasmBase) {
-      wasm.wasmPaths = {
-        mjs: `${wasmBase}ort-wasm-simd-threaded.asyncify.mjs`,
-        wasm: `${wasmBase}ort-wasm-simd-threaded.asyncify.wasm`,
-      };
-    }
+    if (wasm) wasm.wasmPaths = { ...ORT_WASM_PATHS };
     tf.env.allowLocalModels = false;
     return tf;
   });
@@ -461,10 +469,6 @@ scope.onmessage = async ({ data }) => {
   try {
     let result: unknown;
     switch (data.type) {
-      case 'init':
-        wasmBase = data.wasmBase;
-        result = true;
-        break;
       case 'webgpu':
         result = await checkWebGPU();
         break;

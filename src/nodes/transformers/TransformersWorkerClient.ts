@@ -21,9 +21,6 @@ type DistributiveOmit<T, K extends keyof any> = T extends unknown
   ? Omit<T, K>
   : never;
 
-// ONNX Runtime's WASM files are copied here by webpack (see webpack.config.ts).
-export const ONNX_WASM_PATH = 'onnxruntime/';
-
 // One worker for every Transformers.js node, because the models live in its
 // registry: a model loaded by one node is used by all the nodes wired to it.
 // Unlike the Statistics worker it is never terminated when a node is removed,
@@ -70,13 +67,6 @@ export class TransformersWorkerClient {
     };
     worker.onmessageerror = () =>
       this.reset(new Error('Could not read the Transformers.js worker reply.'));
-    const base =
-      typeof document !== 'undefined' ? document.baseURI : self.location.href;
-    void this.send(
-      { type: 'init', wasmBase: new URL(ONNX_WASM_PATH, base).href },
-      undefined,
-      worker,
-    );
     return worker;
   }
 
