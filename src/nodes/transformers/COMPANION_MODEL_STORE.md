@@ -1,7 +1,9 @@
 # Companion model store
 
-The Companion lives in `magnificus/pnp-companion-2`. This is the contract the
-"Load Transformers.js model" node expects from it when its `Storage` input is set to
+The Companion lives in
+[`PlugAndPlayground/tailrmade-companion`](https://github.com/PlugAndPlayground/tailrmade-companion)
+(Rust, axum 0.7, Tauri). This is the contract the "Load Transformers.js
+model" node expects from it when its `Storage` input is set to
 `Companion folder`. It is not implemented in the Companion yet. Until it is,
 the node stores models in the browser and says so in `Status.message`.
 
@@ -40,18 +42,32 @@ calls `match` only to check that a file exists, and doesn't read the body.
 - Store the `Content-Type` next to the file (for example in `<file>.meta.json`),
   or derive it from the extension.
 
+## In the Companion
+
+- Register the four routes in `router()` in `src/server.rs`, next to
+  `/forward` and `/ai/request`, so they sit behind the same layers:
+  `origin_policy::cors()` and `origin_policy::check_origin`, which allow
+  tailrmade.app, plugandplayground.dev, localhost and 127.0.0.1. No extra CORS
+  work is needed for these origins; `cors()` already allows any method and
+  header and exposes all headers.
+- Read the `PUT` body as a stream (`axum::body::Body` into
+  `tokio::fs::File`), not with the `Bytes` extractor: axum's default body
+  limit is 2 MB. Serve `GET` with `Body::from_stream` over the file
+  (`tokio_util::io::ReaderStream`) for the same reason.
+- Keep the chosen folder in `config.json` (the `Config` struct in
+  `src/config.rs`), with a field such as `modelFolder`, and let the settings
+  window pick it.
+- The app always uses `http://localhost:6655`, like the rest of the
+  app's Companion calls (`CompanionBackend.ts`, `AIBackend.ts`). A
+  Companion on another port is treated as not running.
+
 ## Browser access
 
-- CORS: `Access-Control-Allow-Origin` for the Tailrmade origins the Companion
-  already allows; `Access-Control-Allow-Methods: GET, PUT, DELETE, OPTIONS`;
-  `Access-Control-Allow-Headers: Content-Type`;
-  `Access-Control-Expose-Headers: Content-Length, Content-Type`.
-- Private Network Access: Chrome sends a preflight with
-  `Access-Control-Request-Private-Network: true` when a public page
-  (https://tailrmade.app) reaches localhost. Answer it with
-  `Access-Control-Allow-Private-Network: true`, as `/forward` must already do.
 - The requests come from a dedicated Web Worker, not the page. That makes no
   difference to CORS.
+- `cors()` doesn't set `Access-Control-Allow-Private-Network`. The model
+  routes reach localhost from https://tailrmade.app the same way `/forward`
+  does, so whatever works for `/forward` in Chrome works for them too.
 
 ## Fallback behaviour in the app
 
