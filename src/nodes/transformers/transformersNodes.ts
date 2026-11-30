@@ -101,13 +101,15 @@ class OutputPusher {
 const canRun = (node: PPNode) =>
   node.hasBeenAdded && !node.destroyed && isNodeExecutionAllowed(node);
 
-// Shared by both nodes: manual update only, like the AI and HTTP nodes, so
-// typing into an upstream field never starts a download or a generation.
+// Shared by both nodes. They never update on input changes, so typing into an
+// upstream field never starts a download or a generation: only the triggers
+// do. They do run on load, which only sends their idle outputs on (onExecute
+// does nothing), so status text downstream shows on open instead of a default.
 abstract class TransformersNodeBase extends PPNode {
   protected pusher = new OutputPusher(this);
 
   public getUpdateBehaviour(): UpdateBehaviourClass {
-    return new UpdateBehaviourClass(false, false, false, 1000, this);
+    return new UpdateBehaviourClass(true, false, false, 1000, this);
   }
 
   public getTags(): string[] {
