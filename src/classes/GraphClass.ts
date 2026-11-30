@@ -1260,8 +1260,10 @@ export default class PPGraph {
       takenNames: Object.values(this.nodes).map((node) => node.nodeName),
       withoutSamples: Boolean(fromSocket?.isOutput() && preset.input),
     });
-    const hadPage = Boolean(this.defaultUISurfaceNodeId);
-    const wasShowingPage = Boolean(InterfaceController.displayedSurfaceNodeId);
+    // a page that was removed since no longer counts
+    const isPage = (id?: string | null) => Boolean(id && this.nodes[id]);
+    const hadPage = isPage(this.defaultUISurfaceNodeId);
+    const wasShowingPage = isPage(InterfaceController.displayedSurfaceNodeId);
     registerLocalSelection(data);
     const added = await this.perform_action_pasteNodes(data, position);
 

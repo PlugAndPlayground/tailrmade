@@ -18,6 +18,7 @@ export default defineConfig({
         'pnpTimeout',
         'pnpBaseUrl',
         'inventoryOut',
+        'buildPresets',
         'libraryRef',
         'TEST_EMAIL',
       ]) {

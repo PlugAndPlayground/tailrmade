@@ -1,0 +1,1126 @@
+{
+  "version": 12,
+  "nodes": [
+    {
+      "id": "ac-template",
+      "name": "App card",
+      "type": "uitemplate",
+      "x": 0,
+      "y": 0,
+      "width": 1242,
+      "height": 812,
+      "socketArray": [
+        {
+          "socketType": "in",
+          "name": "UI",
+          "dataType": "{\"class\":\"DeferredReactType\"}"
+        },
+        {
+          "socketType": "in",
+          "name": "Output 1",
+          "dataType": "{\"class\":\"AnyType\"}",
+          "data": 0
+        },
+        {
+          "socketType": "out",
+          "name": "Parameter 1",
+          "dataType": "{\"class\":\"ImageType\"}"
+        },
+        {
+          "socketType": "out",
+          "name": "Parameter 2",
+          "dataType": "{\"class\":\"StringType\"}"
+        },
+        {
+          "socketType": "out",
+          "name": "Parameter 3",
+          "dataType": "{\"class\":\"StringType\"}"
+        },
+        {
+          "socketType": "out",
+          "name": "Parameter 4",
+          "dataType": "{\"class\":\"AnyType\"}"
+        }
+      ],
+      "updateBehaviour": {
+        "load": false,
+        "update": true,
+        "interval": false
+      }
+    },
+    {
+      "id": "ac-body",
+      "name": "App card body",
+      "type": "uisurfacenode",
+      "x": 710,
+      "y": 336,
+      "width": 300,
+      "height": 300,
+      "socketArray": [
+        {
+          "socketType": "in",
+          "name": "Layout JSON",
+          "dataType": "{\"class\":\"JSONType\"}",
+          "data": {
+            "version": 1,
+            "tree": {
+              "ROOT": {
+                "type": {
+                  "resolvedName": "Container"
+                },
+                "displayName": "Container",
+                "isCanvas": true,
+                "props": {
+                  "flexDirection": "column",
+                  "alignItems": "flex-start",
+                  "justifyContent": "flex-start",
+                  "background": {
+                    "r": 0,
+                    "g": 0,
+                    "b": 0,
+                    "a": 0
+                  },
+                  "color": "inherit",
+                  "width": "100%",
+                  "height": "100%",
+                  "padding": [0, 0, 0, 0],
+                  "minWidth": "80px",
+                  "minHeight": "50dvh",
+                  "maxWidth": "lg",
+                  "maxHeight": "unset",
+                  "gap": 8,
+                  "mobileBehavior": "row",
+                  "emphasis": "none",
+                  "tone": "neutral",
+                  "customStyles": {
+                    "@media (min-width: 601px) and (max-width: 900px)": {
+                      "padding": "0px 16px"
+                    },
+                    "@media (max-width: 600px)": {
+                      "padding": "0px 8px"
+                    }
+                  }
+                },
+                "custom": {},
+                "hidden": false,
+                "nodes": ["ZX3nRPQNA8"],
+                "linkedNodes": {}
+              },
+              "ZX3nRPQNA8": {
+                "type": {
+                  "resolvedName": "Container"
+                },
+                "displayName": "Container",
+                "isCanvas": true,
+                "props": {
+                  "flexDirection": "column",
+                  "alignItems": "flex-start",
+                  "justifyContent": "flex-start",
+                  "width": "100%",
+                  "height": "100%",
+                  "padding": [0, 0, 0, 0],
+                  "minWidth": "80px",
+                  "minHeight": "unset",
+                  "maxWidth": "unset",
+                  "maxHeight": "unset",
+                  "gap": 0,
+                  "background": {
+                    "r": 0,
+                    "g": 0,
+                    "b": 0,
+                    "a": 0
+                  },
+                  "color": "inherit",
+                  "mobileBehavior": "column",
+                  "emphasis": "strong",
+                  "tone": "neutral",
+                  "customStyles": {}
+                },
+                "custom": {},
+                "hidden": false,
+                "parent": "ROOT",
+                "nodes": ["gmK6X7IIrq", "yMihhHOnFg"],
+                "linkedNodes": {}
+              },
+              "gmK6X7IIrq": {
+                "type": {
+                  "resolvedName": "DynamicWidget"
+                },
+                "displayName": "DynamicWidget",
+                "isCanvas": false,
+                "props": {
+                  "flexDirection": "column",
+                  "alignItems": "stretch",
+                  "justifyContent": "flex-start",
+                  "padding": [0, 0, 0, 0],
+                  "background": {
+                    "r": 225,
+                    "g": 84,
+                    "b": 125,
+                    "a": 0
+                  },
+                  "color": "inherit",
+                  "width": "100%",
+                  "height": "180px",
+                  "minWidth": "48px",
+                  "minHeight": "48px",
+                  "maxWidth": "unset",
+                  "maxHeight": "unset",
+                  "showLabel": false,
+                  "collapsible": false,
+                  "collapsedByDefault": false,
+                  "id": "NODE_ac-image",
+                  "index": 0
+                },
+                "custom": {},
+                "hidden": false,
+                "parent": "ZX3nRPQNA8",
+                "nodes": [],
+                "linkedNodes": {}
+              },
+              "yMihhHOnFg": {
+                "type": {
+                  "resolvedName": "Container"
+                },
+                "displayName": "Container",
+                "isCanvas": true,
+                "props": {
+                  "flexDirection": "column",
+                  "alignItems": "flex-start",
+                  "justifyContent": "flex-start",
+                  "width": "100%",
+                  "height": "auto",
+                  "padding": [16, 16, 16, 16],
+                  "minWidth": "80px",
+                  "minHeight": "unset",
+                  "maxWidth": "unset",
+                  "maxHeight": "unset",
+                  "gap": 4,
+                  "background": {
+                    "r": 0,
+                    "g": 0,
+                    "b": 0,
+                    "a": 0
+                  },
+                  "color": "inherit",
+                  "mobileBehavior": "column",
+                  "emphasis": "none",
+                  "tone": "neutral",
+                  "customStyles": {}
+                },
+                "custom": {},
+                "hidden": false,
+                "parent": "ZX3nRPQNA8",
+                "nodes": ["Te1HgKlGMo", "LWEfUwWh7F"],
+                "linkedNodes": {}
+              },
+              "Te1HgKlGMo": {
+                "type": {
+                  "resolvedName": "DynamicWidget"
+                },
+                "displayName": "DynamicWidget",
+                "isCanvas": false,
+                "props": {
+                  "flexDirection": "column",
+                  "alignItems": "stretch",
+                  "justifyContent": "flex-start",
+                  "padding": [0, 0, 0, 0],
+                  "background": {
+                    "r": 0,
+                    "g": 0,
+                    "b": 0,
+                    "a": 0
+                  },
+                  "color": "inherit",
+                  "width": "100%",
+                  "height": "auto",
+                  "minWidth": "48px",
+                  "minHeight": "24px",
+                  "maxWidth": "unset",
+                  "maxHeight": "unset",
+                  "showLabel": false,
+                  "collapsible": false,
+                  "collapsedByDefault": false,
+                  "id": "NODE_ac-title",
+                  "index": 0
+                },
+                "custom": {},
+                "hidden": false,
+                "parent": "yMihhHOnFg",
+                "nodes": [],
+                "linkedNodes": {}
+              },
+              "LWEfUwWh7F": {
+                "type": {
+                  "resolvedName": "DynamicWidget"
+                },
+                "displayName": "DynamicWidget",
+                "isCanvas": false,
+                "props": {
+                  "flexDirection": "column",
+                  "alignItems": "stretch",
+                  "justifyContent": "flex-start",
+                  "padding": [0, 0, 0, 0],
+                  "background": {
+                    "r": 0,
+                    "g": 0,
+                    "b": 0,
+                    "a": 0
+                  },
+                  "color": "inherit",
+                  "width": "100%",
+                  "height": "auto",
+                  "minWidth": "48px",
+                  "minHeight": "24px",
+                  "maxWidth": "unset",
+                  "maxHeight": "unset",
+                  "showLabel": false,
+                  "collapsible": false,
+                  "collapsedByDefault": false,
+                  "id": "NODE_ac-description",
+                  "index": 0
+                },
+                "custom": {},
+                "hidden": false,
+                "parent": "yMihhHOnFg",
+                "nodes": [],
+                "linkedNodes": {}
+              }
+            }
+          },
+          "visible": false
+        },
+        {
+          "socketType": "in",
+          "name": "Route",
+          "dataType": "{\"class\":\"StringType\"}",
+          "data": "",
+          "visible": false
+        },
+        {
+          "socketType": "in",
+          "name": "Radio Group",
+          "dataType": "{\"class\":\"StringType\"}",
+          "data": "",
+          "visible": false
+        },
+        {
+          "socketType": "in",
+          "name": "Layout",
+          "dataType": "{\"class\":\"WidgetLayoutType\"}",
+          "data": {
+            "flexDirection": "column",
+            "alignItems": "flex-start",
+            "justifyContent": "flex-start",
+            "width": "100%",
+            "height": "auto",
+            "padding": [0, 0, 0, 0],
+            "minWidth": "80px",
+            "minHeight": "80px",
+            "maxWidth": "unset",
+            "maxHeight": "unset",
+            "gap": 0,
+            "background": {
+              "r": 35.999999999999986,
+              "g": 50.399999999999885,
+              "b": 102.6,
+              "a": 0.2
+            },
+            "color": "inherit",
+            "mobileBehavior": "row",
+            "customStyles": {}
+          }
+        },
+        {
+          "socketType": "in",
+          "name": "Image",
+          "dataType": "{\"class\":\"DeferredReactType\"}"
+        },
+        {
+          "socketType": "in",
+          "name": "Image visible",
+          "dataType": "{\"class\":\"BooleanType\"}",
+          "data": true,
+          "visible": false,
+          "dependentSocketName": "Image"
+        },
+        {
+          "socketType": "in",
+          "name": "Image layout",
+          "dataType": "{\"class\":\"WidgetLayoutType\"}",
+          "data": {
+            "flexDirection": "column",
+            "alignItems": "flex-start",
+            "justifyContent": "flex-start",
+            "width": "100%",
+            "height": "auto",
+            "padding": [0, 0, 0, 0],
+            "minWidth": "80px",
+            "minHeight": "80px",
+            "maxWidth": "unset",
+            "maxHeight": "unset",
+            "gap": 0,
+            "background": {
+              "r": 35.999999999999986,
+              "g": 50.399999999999885,
+              "b": 102.6,
+              "a": 0.2
+            },
+            "color": "inherit",
+            "mobileBehavior": "row",
+            "customStyles": {}
+          },
+          "visible": false,
+          "dependentSocketName": "Image"
+        },
+        {
+          "socketType": "in",
+          "name": "Dynamic text",
+          "dataType": "{\"class\":\"DeferredReactType\"}"
+        },
+        {
+          "socketType": "in",
+          "name": "Dynamic text visible",
+          "dataType": "{\"class\":\"BooleanType\"}",
+          "data": true,
+          "visible": false,
+          "dependentSocketName": "Dynamic text"
+        },
+        {
+          "socketType": "in",
+          "name": "Dynamic text layout",
+          "dataType": "{\"class\":\"WidgetLayoutType\"}",
+          "data": {
+            "flexDirection": "column",
+            "alignItems": "flex-start",
+            "justifyContent": "flex-start",
+            "width": "100%",
+            "height": "auto",
+            "padding": [0, 0, 0, 0],
+            "minWidth": "80px",
+            "minHeight": "80px",
+            "maxWidth": "unset",
+            "maxHeight": "unset",
+            "gap": 0,
+            "background": {
+              "r": 35.999999999999986,
+              "g": 50.399999999999885,
+              "b": 102.6,
+              "a": 0.2
+            },
+            "color": "inherit",
+            "mobileBehavior": "row",
+            "customStyles": {}
+          },
+          "visible": false,
+          "dependentSocketName": "Dynamic text"
+        },
+        {
+          "socketType": "in",
+          "name": "Dynamic text 2",
+          "dataType": "{\"class\":\"DeferredReactType\"}"
+        },
+        {
+          "socketType": "in",
+          "name": "Dynamic text 2 visible",
+          "dataType": "{\"class\":\"BooleanType\"}",
+          "data": true,
+          "visible": false,
+          "dependentSocketName": "Dynamic text 2"
+        },
+        {
+          "socketType": "in",
+          "name": "Dynamic text 2 layout",
+          "dataType": "{\"class\":\"WidgetLayoutType\"}",
+          "data": {
+            "flexDirection": "column",
+            "alignItems": "flex-start",
+            "justifyContent": "flex-start",
+            "width": "100%",
+            "height": "auto",
+            "padding": [0, 0, 0, 0],
+            "minWidth": "80px",
+            "minHeight": "80px",
+            "maxWidth": "unset",
+            "maxHeight": "unset",
+            "gap": 0,
+            "background": {
+              "r": 35.999999999999986,
+              "g": 50.399999999999885,
+              "b": 102.6,
+              "a": 0.2
+            },
+            "color": "inherit",
+            "mobileBehavior": "row",
+            "customStyles": {}
+          },
+          "visible": false,
+          "dependentSocketName": "Dynamic text 2"
+        },
+        {
+          "socketType": "out",
+          "name": "ReactUI",
+          "dataType": "{\"class\":\"DeferredReactType\"}"
+        }
+      ],
+      "updateBehaviour": {
+        "load": true,
+        "update": true,
+        "interval": false
+      }
+    },
+    {
+      "id": "ac-image",
+      "name": "Picture",
+      "type": "image",
+      "x": 220,
+      "y": 126,
+      "width": 320,
+      "height": 320,
+      "socketArray": [
+        {
+          "socketType": "in",
+          "name": "Image",
+          "dataType": "{\"class\":\"ImageType\"}"
+        },
+        {
+          "socketType": "in",
+          "name": "Object fit",
+          "dataType": "{\"class\":\"EnumType\",\"type\":{\"options\":[{\"text\":\"contain\"},{\"text\":\"cover\"},{\"text\":\"fill\"},{\"text\":\"scale-down\"},{\"text\":\"none\"}],\"showAsButtons\":true}}",
+          "data": "cover",
+          "visible": false
+        },
+        {
+          "socketType": "in",
+          "name": "Reset size",
+          "dataType": "{\"class\":\"TriggerType\",\"type\":{\"triggerType\":\"positiveFlank\",\"customFunctionString\":\"resetNodeSize\",\"showDetails\":false}}",
+          "data": 0,
+          "visible": false
+        },
+        {
+          "socketType": "in",
+          "name": "Save image",
+          "dataType": "{\"class\":\"TriggerType\",\"type\":{\"triggerType\":\"positiveFlank\",\"customFunctionString\":\"saveImage\",\"showDetails\":false}}",
+          "data": 0,
+          "visible": false
+        },
+        {
+          "socketType": "out",
+          "name": "Image",
+          "dataType": "{\"class\":\"ImageType\"}"
+        },
+        {
+          "socketType": "out",
+          "name": "Details",
+          "dataType": "{\"class\":\"JSONType\"}",
+          "visible": false
+        },
+        {
+          "socketType": "out",
+          "name": "ReactUI",
+          "dataType": "{\"class\":\"DeferredReactType\"}"
+        }
+      ],
+      "updateBehaviour": {
+        "load": true,
+        "update": true,
+        "interval": false
+      }
+    },
+    {
+      "id": "ac-title",
+      "name": "Title",
+      "type": "text",
+      "x": 220,
+      "y": 486,
+      "width": 240,
+      "height": 80,
+      "socketArray": [
+        {
+          "socketType": "in",
+          "name": "Content",
+          "dataType": "{\"class\":\"StringType\"}"
+        },
+        {
+          "socketType": "in",
+          "name": "Variant",
+          "dataType": "{\"class\":\"EnumType\",\"type\":{\"options\":[{\"text\":\"display\",\"value\":\"display\"},{\"text\":\"h1\",\"value\":\"h1\"},{\"text\":\"h2\",\"value\":\"h2\"},{\"text\":\"h3\",\"value\":\"h3\"},{\"text\":\"body\",\"value\":\"body\"},{\"text\":\"caption\",\"value\":\"caption\"},{\"text\":\"label\",\"value\":\"label\"},{\"text\":\"stat\",\"value\":\"stat\"}],\"showAsButtons\":false}}",
+          "data": "h3",
+          "visible": false
+        },
+        {
+          "socketType": "in",
+          "name": "Tone",
+          "dataType": "{\"class\":\"EnumType\",\"type\":{\"options\":[{\"text\":\"default\",\"value\":\"default\"},{\"text\":\"muted\",\"value\":\"muted\"},{\"text\":\"primary\",\"value\":\"primary\"},{\"text\":\"secondary\",\"value\":\"secondary\"},{\"text\":\"success\",\"value\":\"success\"},{\"text\":\"warning\",\"value\":\"warning\"},{\"text\":\"error\",\"value\":\"error\"}],\"showAsButtons\":false}}",
+          "data": "default",
+          "visible": false
+        },
+        {
+          "socketType": "in",
+          "name": "Alignment",
+          "dataType": "{\"class\":\"EnumType\",\"type\":{\"options\":[{\"text\":\"left\",\"value\":\"left\"},{\"text\":\"center\",\"value\":\"center\"},{\"text\":\"right\",\"value\":\"right\"},{\"text\":\"justify\",\"value\":\"justify\"}],\"showAsButtons\":true}}",
+          "data": "left",
+          "visible": false
+        },
+        {
+          "socketType": "in",
+          "name": "Custom styles",
+          "dataType": "{\"class\":\"JSONType\"}",
+          "data": {},
+          "visible": false
+        },
+        {
+          "socketType": "out",
+          "name": "Output",
+          "dataType": "{\"class\":\"StringType\"}"
+        },
+        {
+          "socketType": "out",
+          "name": "ReactUI",
+          "dataType": "{\"class\":\"DeferredReactType\"}"
+        }
+      ],
+      "updateBehaviour": {
+        "load": true,
+        "update": true,
+        "interval": false
+      }
+    },
+    {
+      "id": "ac-description",
+      "name": "Description",
+      "type": "text",
+      "x": 220,
+      "y": 606,
+      "width": 240,
+      "height": 80,
+      "socketArray": [
+        {
+          "socketType": "in",
+          "name": "Content",
+          "dataType": "{\"class\":\"StringType\"}"
+        },
+        {
+          "socketType": "in",
+          "name": "Variant",
+          "dataType": "{\"class\":\"EnumType\",\"type\":{\"options\":[{\"text\":\"display\",\"value\":\"display\"},{\"text\":\"h1\",\"value\":\"h1\"},{\"text\":\"h2\",\"value\":\"h2\"},{\"text\":\"h3\",\"value\":\"h3\"},{\"text\":\"body\",\"value\":\"body\"},{\"text\":\"caption\",\"value\":\"caption\"},{\"text\":\"label\",\"value\":\"label\"},{\"text\":\"stat\",\"value\":\"stat\"}],\"showAsButtons\":false}}",
+          "data": "body",
+          "visible": false
+        },
+        {
+          "socketType": "in",
+          "name": "Tone",
+          "dataType": "{\"class\":\"EnumType\",\"type\":{\"options\":[{\"text\":\"default\",\"value\":\"default\"},{\"text\":\"muted\",\"value\":\"muted\"},{\"text\":\"primary\",\"value\":\"primary\"},{\"text\":\"secondary\",\"value\":\"secondary\"},{\"text\":\"success\",\"value\":\"success\"},{\"text\":\"warning\",\"value\":\"warning\"},{\"text\":\"error\",\"value\":\"error\"}],\"showAsButtons\":false}}",
+          "data": "muted",
+          "visible": false
+        },
+        {
+          "socketType": "in",
+          "name": "Alignment",
+          "dataType": "{\"class\":\"EnumType\",\"type\":{\"options\":[{\"text\":\"left\",\"value\":\"left\"},{\"text\":\"center\",\"value\":\"center\"},{\"text\":\"right\",\"value\":\"right\"},{\"text\":\"justify\",\"value\":\"justify\"}],\"showAsButtons\":true}}",
+          "data": "left",
+          "visible": false
+        },
+        {
+          "socketType": "in",
+          "name": "Custom styles",
+          "dataType": "{\"class\":\"JSONType\"}",
+          "data": {},
+          "visible": false
+        },
+        {
+          "socketType": "out",
+          "name": "Output",
+          "dataType": "{\"class\":\"StringType\"}"
+        },
+        {
+          "socketType": "out",
+          "name": "ReactUI",
+          "dataType": "{\"class\":\"DeferredReactType\"}"
+        }
+      ],
+      "updateBehaviour": {
+        "load": true,
+        "update": true,
+        "interval": false
+      }
+    },
+    {
+      "id": "ac-sample",
+      "name": "Apps",
+      "type": "constant",
+      "x": 220,
+      "y": 1292,
+      "width": 160,
+      "height": 88,
+      "socketArray": [
+        {
+          "socketType": "in",
+          "name": "In",
+          "dataType": "{\"class\":\"ArrayType\"}",
+          "data": [
+            {
+              "title": "Mood journal",
+              "description": "Log how you feel each day and see the patterns over time.",
+              "image": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NDAiIGhlaWdodD0iMzYwIj48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9ImciIHgxPSIwIiB5MT0iMCIgeDI9IjEiIHkyPSIxIj48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiM2ZDVkZmMiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMyNWMyYTAiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48cmVjdCB3aWR0aD0iNjQwIiBoZWlnaHQ9IjM2MCIgZmlsbD0idXJsKCNnKSIvPjwvc3ZnPg=="
+            },
+            {
+              "title": "Simple weather",
+              "description": "The forecast for any city, one glance per day.",
+              "image": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NDAiIGhlaWdodD0iMzYwIj48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9ImciIHgxPSIwIiB5MT0iMCIgeDI9IjEiIHkyPSIxIj48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiMyZjgwZWQiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiM1NmNjZjIiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48cmVjdCB3aWR0aD0iNjQwIiBoZWlnaHQ9IjM2MCIgZmlsbD0idXJsKCNnKSIvPjwvc3ZnPg=="
+            },
+            {
+              "title": "Secret Santa",
+              "description": "Draw names for a gift exchange and tell everyone theirs.",
+              "image": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NDAiIGhlaWdodD0iMzYwIj48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9ImciIHgxPSIwIiB5MT0iMCIgeDI9IjEiIHkyPSIxIj48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiNlYjU3NTciLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiNmMmM5NGMiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48cmVjdCB3aWR0aD0iNjQwIiBoZWlnaHQ9IjM2MCIgZmlsbD0idXJsKCNnKSIvPjwvc3ZnPg=="
+            }
+          ]
+        },
+        {
+          "socketType": "out",
+          "name": "Out",
+          "dataType": "{\"class\":\"ArrayType\"}"
+        }
+      ],
+      "updateBehaviour": {
+        "load": true,
+        "update": true,
+        "interval": false
+      }
+    },
+    {
+      "id": "ac-list",
+      "name": "App cards",
+      "type": "repeattemplate",
+      "x": 500,
+      "y": 1186,
+      "width": 300,
+      "height": 300,
+      "socketArray": [
+        {
+          "socketType": "in",
+          "name": "Template",
+          "dataType": "{\"class\":\"DynamicEnumType\"}",
+          "data": "App card"
+        },
+        {
+          "socketType": "in",
+          "name": "Items",
+          "dataType": "{\"class\":\"JSONType\"}"
+        },
+        {
+          "socketType": "in",
+          "name": "Direction",
+          "dataType": "{\"class\":\"EnumType\",\"type\":{\"options\":[{\"text\":\"column\"},{\"text\":\"row\"}],\"showAsButtons\":false}}",
+          "data": "column",
+          "visible": false
+        },
+        {
+          "socketType": "in",
+          "name": "Columns",
+          "dataType": "{\"class\":\"NumberType\",\"type\":{\"round\":true,\"minValue\":1,\"maxValue\":12,\"stepSize\":0.01,\"showDetails\":false,\"presetValues\":[]}}",
+          "data": 3,
+          "visible": false
+        },
+        {
+          "socketType": "in",
+          "name": "Gap",
+          "dataType": "{\"class\":\"NumberType\",\"type\":{\"round\":true,\"minValue\":0,\"maxValue\":64,\"stepSize\":0.01,\"showDetails\":false,\"presetValues\":[]}}",
+          "data": 24,
+          "visible": false
+        },
+        {
+          "socketType": "in",
+          "name": "Min column width",
+          "dataType": "{\"class\":\"NumberType\",\"type\":{\"round\":true,\"minValue\":0,\"maxValue\":800,\"stepSize\":0.01,\"showDetails\":false,\"presetValues\":[]}}",
+          "data": 260,
+          "visible": false
+        },
+        {
+          "socketType": "in",
+          "name": "Expand nested",
+          "dataType": "{\"class\":\"BooleanType\"}",
+          "data": false,
+          "visible": false
+        },
+        {
+          "socketType": "in",
+          "name": "Indent",
+          "dataType": "{\"class\":\"NumberType\",\"type\":{\"round\":true,\"minValue\":0,\"maxValue\":64,\"stepSize\":0.01,\"showDetails\":false,\"presetValues\":[]}}",
+          "data": 16,
+          "visible": false
+        },
+        {
+          "socketType": "in",
+          "name": "Collapsible groups",
+          "dataType": "{\"class\":\"BooleanType\"}",
+          "data": true,
+          "visible": false
+        },
+        {
+          "socketType": "in",
+          "name": "Collapsed",
+          "dataType": "{\"class\":\"JSONType\"}",
+          "data": [],
+          "visible": false
+        },
+        {
+          "socketType": "in",
+          "name": "Key field",
+          "dataType": "{\"class\":\"StringType\"}",
+          "data": "title",
+          "visible": false
+        },
+        {
+          "socketType": "in",
+          "name": "Max items",
+          "dataType": "{\"class\":\"NumberType\",\"type\":{\"round\":true,\"minValue\":1,\"maxValue\":500,\"stepSize\":0.01,\"showDetails\":false,\"presetValues\":[]}}",
+          "data": 50,
+          "visible": false
+        },
+        {
+          "socketType": "in",
+          "name": "Empty text",
+          "dataType": "{\"class\":\"StringType\"}",
+          "data": "Connect a list of apps to Items to get a card per app.",
+          "visible": false
+        },
+        {
+          "socketType": "in",
+          "name": "Edits",
+          "dataType": "{\"class\":\"JSONType\"}",
+          "data": {},
+          "visible": false
+        },
+        {
+          "socketType": "in",
+          "name": "Parameter 1 from",
+          "dataType": "{\"class\":\"StringType\"}",
+          "data": "image",
+          "visible": false
+        },
+        {
+          "socketType": "in",
+          "name": "Parameter 2 from",
+          "dataType": "{\"class\":\"StringType\"}",
+          "data": "title",
+          "visible": false
+        },
+        {
+          "socketType": "in",
+          "name": "Parameter 3 from",
+          "dataType": "{\"class\":\"StringType\"}",
+          "data": "description",
+          "visible": false
+        },
+        {
+          "socketType": "trigger",
+          "name": "Clear edits",
+          "dataType": "{\"class\":\"TriggerType\",\"type\":{\"triggerType\":\"positiveFlank\",\"customFunctionString\":\"clearEdits\",\"showDetails\":false}}",
+          "data": 0
+        },
+        {
+          "socketType": "out",
+          "name": "Output",
+          "dataType": "{\"class\":\"JSONType\"}"
+        },
+        {
+          "socketType": "out",
+          "name": "ReactUI",
+          "dataType": "{\"class\":\"DeferredReactType\"}"
+        }
+      ],
+      "updateBehaviour": {
+        "load": true,
+        "update": true,
+        "interval": false
+      }
+    },
+    {
+      "id": "ac-page",
+      "name": "App gallery",
+      "type": "uisurfacenode",
+      "x": 920,
+      "y": 1186,
+      "width": 300,
+      "height": 300,
+      "socketArray": [
+        {
+          "socketType": "in",
+          "name": "Layout JSON",
+          "dataType": "{\"class\":\"JSONType\"}",
+          "data": {
+            "version": 1,
+            "tree": {
+              "ROOT": {
+                "type": {
+                  "resolvedName": "Container"
+                },
+                "displayName": "Container",
+                "isCanvas": true,
+                "props": {
+                  "flexDirection": "column",
+                  "alignItems": "flex-start",
+                  "justifyContent": "flex-start",
+                  "background": {
+                    "r": 0,
+                    "g": 0,
+                    "b": 0,
+                    "a": 0
+                  },
+                  "color": "inherit",
+                  "width": "100%",
+                  "height": "auto",
+                  "padding": [24, 24, 24, 24],
+                  "minWidth": "80px",
+                  "minHeight": "50dvh",
+                  "maxWidth": "lg",
+                  "maxHeight": "unset",
+                  "gap": 16,
+                  "mobileBehavior": "row",
+                  "emphasis": "none",
+                  "tone": "neutral",
+                  "customStyles": {
+                    "@media (min-width: 601px) and (max-width: 900px)": {
+                      "padding": "0px 16px"
+                    },
+                    "@media (max-width: 600px)": {
+                      "padding": "0px 8px"
+                    }
+                  }
+                },
+                "custom": {},
+                "hidden": false,
+                "nodes": ["ReLsCEUL6w", "oGqmIAamMP"],
+                "linkedNodes": {}
+              },
+              "ReLsCEUL6w": {
+                "type": {
+                  "resolvedName": "Text"
+                },
+                "displayName": "Text",
+                "isCanvas": false,
+                "props": {
+                  "content": "Apps",
+                  "variant": "h1",
+                  "tone": "default",
+                  "alignment": "left",
+                  "customStyles": {}
+                },
+                "custom": {},
+                "hidden": false,
+                "parent": "ROOT",
+                "nodes": [],
+                "linkedNodes": {}
+              },
+              "oGqmIAamMP": {
+                "type": {
+                  "resolvedName": "DynamicWidget"
+                },
+                "displayName": "DynamicWidget",
+                "isCanvas": false,
+                "props": {
+                  "flexDirection": "column",
+                  "alignItems": "stretch",
+                  "justifyContent": "flex-start",
+                  "padding": [0, 0, 0, 0],
+                  "background": {
+                    "r": 245,
+                    "g": 245,
+                    "b": 245,
+                    "a": 0
+                  },
+                  "color": "inherit",
+                  "width": "100%",
+                  "height": "auto",
+                  "minWidth": "48px",
+                  "minHeight": "48px",
+                  "maxWidth": "unset",
+                  "maxHeight": "unset",
+                  "showLabel": false,
+                  "collapsible": false,
+                  "collapsedByDefault": false,
+                  "disabled": false,
+                  "id": "NODE_ac-list",
+                  "index": 0
+                },
+                "custom": {},
+                "hidden": false,
+                "parent": "ROOT",
+                "nodes": [],
+                "linkedNodes": {}
+              }
+            }
+          },
+          "visible": false
+        },
+        {
+          "socketType": "in",
+          "name": "Route",
+          "dataType": "{\"class\":\"StringType\"}",
+          "data": "",
+          "visible": false
+        },
+        {
+          "socketType": "in",
+          "name": "Radio Group",
+          "dataType": "{\"class\":\"StringType\"}",
+          "data": "",
+          "visible": false
+        },
+        {
+          "socketType": "in",
+          "name": "Layout",
+          "dataType": "{\"class\":\"WidgetLayoutType\"}",
+          "data": {
+            "flexDirection": "column",
+            "alignItems": "flex-start",
+            "justifyContent": "flex-start",
+            "width": "100%",
+            "height": "auto",
+            "padding": [0, 0, 0, 0],
+            "minWidth": "80px",
+            "minHeight": "80px",
+            "maxWidth": "unset",
+            "maxHeight": "unset",
+            "gap": 0,
+            "background": {
+              "r": 35.999999999999986,
+              "g": 50.399999999999885,
+              "b": 102.6,
+              "a": 0.2
+            },
+            "color": "inherit",
+            "mobileBehavior": "row",
+            "customStyles": {}
+          }
+        },
+        {
+          "socketType": "in",
+          "name": "UI template list",
+          "dataType": "{\"class\":\"DeferredReactType\"}"
+        },
+        {
+          "socketType": "in",
+          "name": "UI template list visible",
+          "dataType": "{\"class\":\"BooleanType\"}",
+          "data": true,
+          "visible": false,
+          "dependentSocketName": "UI template list"
+        },
+        {
+          "socketType": "in",
+          "name": "UI template list layout",
+          "dataType": "{\"class\":\"WidgetLayoutType\"}",
+          "data": {
+            "flexDirection": "column",
+            "alignItems": "flex-start",
+            "justifyContent": "flex-start",
+            "width": "100%",
+            "height": "auto",
+            "padding": [0, 0, 0, 0],
+            "minWidth": "80px",
+            "minHeight": "80px",
+            "maxWidth": "unset",
+            "maxHeight": "unset",
+            "gap": 0,
+            "background": {
+              "r": 35.999999999999986,
+              "g": 50.399999999999885,
+              "b": 102.6,
+              "a": 0.2
+            },
+            "color": "inherit",
+            "mobileBehavior": "row",
+            "customStyles": {}
+          },
+          "visible": false,
+          "dependentSocketName": "UI template list"
+        },
+        {
+          "socketType": "out",
+          "name": "ReactUI",
+          "dataType": "{\"class\":\"DeferredReactType\"}"
+        }
+      ],
+      "updateBehaviour": {
+        "load": true,
+        "update": true,
+        "interval": false
+      }
+    }
+  ],
+  "links": [
+    {
+      "sourceNodeId": "ac-body",
+      "sourceSocketName": "ReactUI",
+      "targetNodeId": "ac-template",
+      "targetSocketName": "UI"
+    },
+    {
+      "sourceNodeId": "ac-image",
+      "sourceSocketName": "ReactUI",
+      "targetNodeId": "ac-body",
+      "targetSocketName": "Image"
+    },
+    {
+      "sourceNodeId": "ac-title",
+      "sourceSocketName": "ReactUI",
+      "targetNodeId": "ac-body",
+      "targetSocketName": "Dynamic text"
+    },
+    {
+      "sourceNodeId": "ac-description",
+      "sourceSocketName": "ReactUI",
+      "targetNodeId": "ac-body",
+      "targetSocketName": "Dynamic text 2"
+    },
+    {
+      "sourceNodeId": "ac-template",
+      "sourceSocketName": "Parameter 1",
+      "targetNodeId": "ac-image",
+      "targetSocketName": "Image"
+    },
+    {
+      "sourceNodeId": "ac-template",
+      "sourceSocketName": "Parameter 2",
+      "targetNodeId": "ac-title",
+      "targetSocketName": "Content"
+    },
+    {
+      "sourceNodeId": "ac-template",
+      "sourceSocketName": "Parameter 3",
+      "targetNodeId": "ac-description",
+      "targetSocketName": "Content"
+    },
+    {
+      "sourceNodeId": "ac-sample",
+      "sourceSocketName": "Out",
+      "targetNodeId": "ac-list",
+      "targetSocketName": "Items"
+    },
+    {
+      "sourceNodeId": "ac-list",
+      "sourceSocketName": "ReactUI",
+      "targetNodeId": "ac-page",
+      "targetSocketName": "UI template list"
+    }
+  ],
+  "groups": [
+    {
+      "id": "ac-group",
+      "name": "App cards",
+      "color": "#FFA48D",
+      "nodeIds": [
+        "ac-template",
+        "ac-body",
+        "ac-image",
+        "ac-title",
+        "ac-description",
+        "ac-sample",
+        "ac-list",
+        "ac-page"
+      ]
+    }
+  ]
+}

@@ -46,6 +46,7 @@ const itemsSocketName = 'Items';
 const directionSocketName = 'Direction';
 const columnsSocketName = 'Columns';
 const gapSocketName = 'Gap';
+const minColumnWidthSocketName = 'Min column width';
 const maxItemsSocketName = 'Max items';
 const keyFieldSocketName = 'Key field';
 const emptyTextSocketName = 'Empty text';
@@ -61,6 +62,18 @@ const DIRECTION_OPTIONS: EnumStructure = [{ text: 'column' }, { text: 'row' }];
 // Parameter names the repeater fills itself, whatever the entry looks like.
 // Anything else is matched against the entry's own fields by name.
 const ENTRY_PARAMETER_NAMES = ['entry', 'item', 'value'];
+/**
+ * Up to `columns` columns, but none narrower than `minWidth` px: a narrower
+ * page wraps the rows onto fewer columns, a phone onto one.
+ */
+export const responsiveColumns = (
+  columns: number,
+  gap: number,
+  minWidth: number,
+): string =>
+  `repeat(auto-fill, minmax(max(min(100%, ${minWidth}px), ` +
+  `calc((100% - ${(columns - 1) * gap}px) / ${columns})), 1fr))`;
+
 const FIELD_SOCKET_SUFFIX = ' from';
 const fieldSocketNameFor = (parameterName: string): string =>
   `${parameterName}${FIELD_SOCKET_SUFFIX}`;
@@ -173,6 +186,10 @@ export const RepeatTemplateWidget: React.FunctionComponent<
     Math.round(Number(props[columnsSocketName]) || 1),
   );
   const gap = Math.max(0, Number(props[gapSocketName]) || 0);
+  const minColumnWidth = Math.max(
+    0,
+    Number(props[minColumnWidthSocketName]) || 0,
+  );
   const indent = Math.max(0, Number(props[indentSocketName]) || 0);
   const interactive = Boolean(props.inDashboard) && !props.disabled;
   // a fold toggle only where there are groups, and only for this node's own
@@ -198,7 +215,9 @@ export const RepeatTemplateWidget: React.FunctionComponent<
         gridTemplateColumns:
           direction === 'row' && columns === 1
             ? `repeat(${shownRows.length}, minmax(0, 1fr))`
-            : `repeat(${columns}, minmax(0, 1fr))`,
+            : minColumnWidth > 0
+              ? responsiveColumns(columns, gap, minColumnWidth)
+              : `repeat(${columns}, minmax(0, 1fr))`,
       }}
     >
       {shownRows.map((row) => {
@@ -340,7 +359,10 @@ input to a field name, "key" or "entry".
 
 "${keyFieldSocketName}" names the field that identifies a row, so rows survive a
 reorder. "${maxItemsSocketName}" caps the rows; each one runs the template once.
-"${directionSocketName}" and "${columnsSocketName}" set the layout.
+"${directionSocketName}" and "${columnsSocketName}" set the layout. With
+"${minColumnWidthSocketName}" above 0, "${columnsSocketName}" is the most there
+are: a narrower page gets fewer, so no column is narrower than that, as cards
+in a grid want.
 
 "${expandSocketName}" shows nested JSON as one row per value at any depth, as
 a settings form does. A nested object or list gets a row of its own before its
@@ -399,6 +421,13 @@ with inspect_ui.`;
         gapSocketName,
         new NumberType(true, 0, 64),
         8,
+        false,
+      ),
+      new PPSocket(
+        SOCKET_TYPE.IN,
+        minColumnWidthSocketName,
+        new NumberType(true, 0, 800),
+        0,
         false,
       ),
       new PPSocket(

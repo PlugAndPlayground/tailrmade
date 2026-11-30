@@ -2,14 +2,18 @@
 // spread out so every node can be changed. Kept free of graph code so it can be
 // tested on its own; GraphClass.insertPreset puts one into the graph.
 //
-// A preset's data is a node selection as the app copies it. settingsForm.json
-// comes from the "Settings form" draft app in tailrmade-library, its ids renamed
-// to short sf-* ones that are never part of each other. To change it, edit the
-// nodes in the app, copy them and replace the file, keeping those ids; the
-// jest test checks the ids, links and graph version.
+// A preset's data is a node selection as the app copies it, its ids renamed to
+// short ones that are never part of each other. settingsForm.json comes from
+// the "Settings form" draft app in tailrmade-library: to change it, edit the
+// nodes in the app, copy them and replace the file, keeping those ids. The
+// card presets are built by tests/frontend/cypress/e2e/parallelizable/
+// buildPresets.cy.ts, which says how to run it. The jest test checks the ids,
+// links, layout and graph version of every preset.
 import type { SerializedSelection } from '../utils/interfaces';
 import { templateSocketName } from '../utils/constants_shared';
 import settingsFormData from './settingsForm.json';
+import appCardData from './appCard.json';
+import statCardData from './statCard.json';
 
 export interface PresetSocketRef {
   nodeId: string;
@@ -54,6 +58,30 @@ export const PRESETS: Preset[] = [
     sampleNodeIds: ['sf-sample'],
     pageNodeId: 'sf-page',
     namedNodeIds: ['sf-template'],
+  },
+  {
+    key: `${PRESET_KEY_PREFIX}appcard`,
+    name: 'App cards',
+    description:
+      'A grid of cards with a picture, a title and a description, one per item, for showcasing apps or anything else',
+    tags: ['Preset', 'Layout', 'Template', 'Card', 'Gallery', 'Image'],
+    data: appCardData as unknown as SerializedSelection,
+    input: { nodeId: 'ac-list', socket: 'Items' },
+    sampleNodeIds: ['ac-sample'],
+    pageNodeId: 'ac-page',
+    namedNodeIds: ['ac-template'],
+  },
+  {
+    key: `${PRESET_KEY_PREFIX}statcard`,
+    name: 'Stat cards',
+    description:
+      'A row of dashboard cards with a large number, a label, a caption and an optional progress bar, one per item',
+    tags: ['Preset', 'Layout', 'Template', 'Card', 'Dashboard', 'Stats'],
+    data: statCardData as unknown as SerializedSelection,
+    input: { nodeId: 'st-list', socket: 'Items' },
+    sampleNodeIds: ['st-sample'],
+    pageNodeId: 'st-page',
+    namedNodeIds: ['st-template'],
   },
 ];
 

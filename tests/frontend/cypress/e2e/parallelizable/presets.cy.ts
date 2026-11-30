@@ -24,6 +24,13 @@ const insert = async (tc: any, x = 0, fromSocket?: any) => {
   await tc.waitForPendingExecution();
   return added;
 };
+const insertPreset = async (tc: any, key: string) => {
+  const added = await tc
+    .getGraph()
+    .insertPreset(getPreset(key)!, { x: 0, y: 0 });
+  await tc.waitForPendingExecution();
+  return added;
+};
 const findIn = (nodes: any[], name: string) =>
   nodes.find((node: any) => node.nodeName === name);
 // a list fills a moment after the paste, once its template has run
@@ -143,6 +150,47 @@ describe('presets', () => {
       await tc.undo();
       expect(tc.getNodes().map((node: any) => node.id)).to.have.members(first);
     });
+  });
+
+  it('shows a card per app, each with its picture', () => {
+    let listId = '';
+    doWithTestController(async (tc: any) => {
+      const added = await insertPreset(tc, 'preset:appcard');
+      listId = findIn(added, 'App cards').id;
+      added.forEach((node: any) =>
+        expect(tc.doesNodeHaveError(node.id), node.nodeName).to.equal(false),
+      );
+      expect(tc.getGraph().defaultUISurfaceNodeId).to.equal(
+        findIn(added, 'App gallery').id,
+      );
+    });
+    cy.then(() =>
+      cy
+        .get(`[data-cy="repeat-template of ${listId}"]`)
+        .should('contain.text', 'Mood journal')
+        .and('contain.text', 'Secret Santa')
+        .find('img')
+        .should('have.length', 3),
+    );
+  });
+
+  it('shows a stat card per value, with a bar only where there is progress', () => {
+    let listId = '';
+    doWithTestController(async (tc: any) => {
+      const added = await insertPreset(tc, 'preset:statcard');
+      listId = findIn(added, 'Stat cards').id;
+      added.forEach((node: any) =>
+        expect(tc.doesNodeHaveError(node.id), node.nodeName).to.equal(false),
+      );
+    });
+    cy.then(() =>
+      cy
+        .get(`[data-cy="repeat-template of ${listId}"]`)
+        .should('contain.text', '99.98%')
+        .and('contain.text', 'of 50 GB')
+        .find('[data-cy="progress-bar"]')
+        .should('have.length', 2),
+    );
   });
 
   it('takes its data from a wire dragged out of an output', () => {

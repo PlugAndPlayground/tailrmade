@@ -1,5 +1,5 @@
 import React from 'react';
-import { Box, Typography } from '@mui/material';
+import { Box, LinearProgress, Typography } from '@mui/material';
 import {
   WidgetHybridBase,
   WidgetPaper,
@@ -15,11 +15,14 @@ import {
 import Socket from '../../classes/SocketClass';
 import { BooleanType } from '../datatypes/booleanType';
 import { ColorType } from '../datatypes/colorType';
+import { EnumType } from '../datatypes/enumType';
+import { NumberType } from '../datatypes/numberType';
 import { StringType } from '../datatypes/stringType';
 import { SOCKET_TYPE } from '../../utils/constants';
 import { TRgba } from '../../utils/color';
 import { WidgetContentProps } from '../../utils/interfaces';
 import { BackPropagation } from '../../interfaces';
+import { progressPercent } from './progressPercent';
 
 // Socket names
 const diodeInputName = 'Diode Input';
@@ -189,6 +192,192 @@ export class WidgetDiode extends WidgetHybridBase {
                 {props[labelName]}
               </Typography>
             )}
+          </Box>
+        )}
+      </WidgetPaper>
+    );
+  }
+}
+
+// Socket names
+const progressValueName = 'Value';
+const progressMaxName = 'Max';
+const progressShowValueName = 'Show value';
+const progressToneName = 'Tone';
+// theme palette roles, so the bar follows light and dark
+const PROGRESS_TONES = [
+  'primary',
+  'secondary',
+  'success',
+  'info',
+  'warning',
+  'error',
+] as const;
+type ProgressTone = (typeof PROGRESS_TONES)[number];
+
+export class WidgetProgressBar extends WidgetHybridBase {
+  public getName(): string {
+    return 'Progress bar';
+  }
+
+  public getDescription(): string {
+    return 'A bar that shows how far a value is towards its maximum';
+  }
+
+  public getDocs(): string {
+    return `Fills to "${progressValueName}" out of "${progressMaxName}" (100 by default, so
+a percentage needs no maximum). Values outside 0 and "${progressMaxName}" show
+an empty or a full bar. "${progressShowValueName}" adds the percentage beside it,
+and "${progressToneName}" picks its theme color.`;
+  }
+
+  public getTags(): string[] {
+    return ['Indicator'].concat(super.getTags());
+  }
+
+  protected getDefaultIO(): Socket[] {
+    return [
+      new Socket(
+        SOCKET_TYPE.IN,
+        progressValueName,
+        new NumberType(false, 0, 100),
+        50,
+        true,
+      ),
+      new Socket(
+        SOCKET_TYPE.IN,
+        progressMaxName,
+        new NumberType(false, 1, 1000),
+        100,
+        false,
+      ),
+      new Socket(
+        SOCKET_TYPE.IN,
+        labelName,
+        new StringType(),
+        'Progress',
+        false,
+      ),
+      new Socket(
+        SOCKET_TYPE.IN,
+        progressShowValueName,
+        new BooleanType(),
+        true,
+        false,
+      ),
+      new Socket(
+        SOCKET_TYPE.IN,
+        progressToneName,
+        new EnumType(PROGRESS_TONES.map((tone) => ({ text: tone }))),
+        'primary',
+        false,
+      ),
+      getLabelPositionSocket(),
+      getSizeSocket(),
+    ];
+  }
+
+  public getDefaultNodeWidth(): number {
+    return 240;
+  }
+
+  public getDefaultNodeHeight(): number {
+    return 104;
+  }
+
+  protected getBackPropagationTargets(): BackPropagation {
+    return {
+      SocketToGetValue: this.getInputSocketByName(progressValueName),
+      SocketToTakeName: this.getInputSocketByName(labelName),
+    };
+  }
+
+  getWidgetContent(props: WidgetContentProps): React.ReactElement {
+    const node = props.node;
+    const percent = progressPercent(
+      props[progressValueName],
+      props[progressMaxName],
+    );
+    const tone: ProgressTone = PROGRESS_TONES.includes(props[progressToneName])
+      ? props[progressToneName]
+      : 'primary';
+    const widgetSize = useWidgetSize(props[sizeName]);
+    const tokens = useSizeTokens(widgetSize);
+    const fontSize = props.inDashboard
+      ? tokens.helperFontSize
+      : (node.nodeHeight / 8) * tokens.scale;
+    const position = getLabelPosition(props);
+    const framed = position !== 'Default';
+    const { labelId } = useWidgetLabelIds();
+    const label = props[labelName];
+    const percentText = `${Math.round(percent)}%`;
+
+    const bar = (
+      <Box
+        sx={{ display: 'flex', alignItems: 'center', gap: 1, width: '100%' }}
+      >
+        <LinearProgress
+          data-cy="progress-bar"
+          variant="determinate"
+          value={percent}
+          color={tone}
+          aria-label={framed || !label ? undefined : String(label)}
+          {...(framed && label && { 'aria-labelledby': labelId })}
+          sx={{
+            flex: 1,
+            height: Math.max(4, Math.round(tokens.controlHeight / 6)),
+            borderRadius: 999,
+          }}
+        />
+        {props[progressShowValueName] && (
+          <Typography
+            component="span"
+            color="text.secondary"
+            sx={{ fontSize: `${fontSize}px`, minWidth: '3.5ch' }}
+          >
+            {percentText}
+          </Typography>
+        )}
+      </Box>
+    );
+
+    return (
+      <WidgetPaper
+        node={node as WidgetProgressBar}
+        inDashboard={props.inDashboard}
+        hasBackground={false}
+      >
+        {framed ? (
+          <WidgetLabelFrame
+            position={position}
+            label={label}
+            labelId={labelId}
+            tokens={tokens}
+            rowHeight={tokens.controlHeight}
+          >
+            {bar}
+          </WidgetLabelFrame>
+        ) : (
+          <Box
+            sx={{
+              display: 'flex',
+              flexDirection: 'column',
+              justifyContent: 'center',
+              gap: 0.5,
+              width: '100%',
+              height: '100%',
+              px: props.inDashboard ? 0 : 2,
+            }}
+          >
+            {label && (
+              <Typography
+                color="text.secondary"
+                sx={{ fontSize: `${fontSize}px` }}
+              >
+                {label}
+              </Typography>
+            )}
+            {bar}
           </Box>
         )}
       </WidgetPaper>

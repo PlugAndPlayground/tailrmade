@@ -16,6 +16,20 @@ The nodes that make this work:
 | `Place template`  | Shows the template once, with its own values   |
 | `Repeat template` | Shows the template once per entry of your data |
 
+## Start from a preset
+
+Search the node search for one of these presets. Each adds a template, a list showing it, sample data and a page, all as ordinary nodes you can change:
+
+| Preset          | What it shows                                                                                                |
+| :-------------- | :----------------------------------------------------------------------------------------------------------- |
+| `App cards`     | A card per entry with a picture, a title and a description, for showcasing apps or anything else             |
+| `Stat cards`    | A dashboard card per entry with a label, a large number, a caption and a progress bar when there's progress  |
+| `Settings form` | A field per value of any JSON, see [Build a form](/help/docs/build-form#start-from-the-settings-form-preset) |
+
+The sample data shows which fields each card reads. `App cards` reads `title`, `description` and `image`, an image URL or data. `Stat cards` reads `label`, `value`, `caption` and `progress`, a number out of 100. Connect your own data to the list's `Items` instead, or drag a wire out of the output that holds it and pick the preset. One undo removes the whole preset again.
+
+The page becomes your app's page if the app has none yet.
+
 ## Build a template
 
 1. Add a "UI template" node from the node search
@@ -80,6 +94,7 @@ When the name doesn't match, use the `"<parameter>" from` input on the node. Ent
 | :------------------- | :-------------------------------------------------------------------------------------------------------- |
 | `Direction`          | `column` for a list, `row` to put all entries side by side                                                |
 | `Columns`            | With more than one, entries wrap into a grid                                                              |
+| `Min column width`   | With a grid, the narrowest a column gets: a narrower page shows fewer columns, a phone one                |
 | `Gap`                | The space between entries                                                                                 |
 | `Key field`          | The field that identifies an entry, so edits stay with the right entry when the data reorders             |
 | `Max items`          | The most entries to show, 50 by default                                                                   |
