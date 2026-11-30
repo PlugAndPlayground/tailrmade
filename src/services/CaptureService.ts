@@ -112,7 +112,7 @@ export const blobToDataURL = (blob: Blob): Promise<string> =>
  * Resolves once the video element holds a frame that was produced after the
  * call.
  */
-const nextVideoFrame = (video: HTMLVideoElement): Promise<void> => {
+export const nextVideoFrame = (video: HTMLVideoElement): Promise<void> => {
   const withFrameCallback = video as HTMLVideoElement & {
     requestVideoFrameCallback?: (callback: () => void) => number;
   };
