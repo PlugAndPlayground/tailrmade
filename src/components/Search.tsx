@@ -20,7 +20,8 @@ import * as styles from '../utils/style.module.css';
 import { getAllNodeTypes, getAllTagNames } from '../nodes/allNodes';
 import { TagChip } from './TagChip';
 import { INodeSearch } from '../utils/interfaces';
-import { PRESETS } from '../presets/presets';
+import { getPresetTagNames, PRESETS } from '../presets/presets';
+
 import { getLoadNodeExampleURL } from '../utils/utils';
 import { MAIN_COLOR } from '../utils/constants';
 import {
@@ -28,10 +29,15 @@ import {
   getNodeGroup,
   mapExecuteMacroPrefix,
 } from './nodeSearchConstants';
+
 export {
   executeMacroPrefix,
   mapExecuteMacroPrefix,
 } from './nodeSearchConstants';
+
+// the tags of node types and presets alike, each once
+const getSearchTagNames = (): string[] =>
+  [...new Set([...getAllTagNames(), ...getPresetTagNames()])].sort();
 
 export enum NodeListOptionType {
   NODE,
@@ -345,7 +351,7 @@ export const filterOptionsNode = (
 
     // Find only tags that start with the input
     const tagSet = new Set(
-      getAllTagNames().filter((tag) =>
+      getSearchTagNames().filter((tag) =>
         tag.toLowerCase().startsWith(inputValue.toLowerCase()),
       ),
     );
@@ -564,7 +570,7 @@ export const ResultsWithHeader = memo<ResultsWithHeaderProps>(
   ({ children, nodeSearchCount, onTagClick, selectedTags = [], ...other }) => {
     // Get unique tags from all nodes
     const allTags = useMemo(() => {
-      return getAllTagNames();
+      return getSearchTagNames();
     }, []);
 
     const searchableNodeCount = useMemo(

@@ -11,17 +11,6 @@
       "height": 812,
       "socketArray": [
         {
-          "socketType": "in",
-          "name": "UI",
-          "dataType": "{\"class\":\"DeferredReactType\"}"
-        },
-        {
-          "socketType": "in",
-          "name": "Output 1",
-          "dataType": "{\"class\":\"AnyType\"}",
-          "data": 0
-        },
-        {
           "socketType": "out",
           "name": "Parameter 1",
           "dataType": "{\"class\":\"ImageType\"}"
@@ -103,10 +92,10 @@
                 },
                 "custom": {},
                 "hidden": false,
-                "nodes": ["Gzi3JzYPrK"],
+                "nodes": ["ftyeX58ySb"],
                 "linkedNodes": {}
               },
-              "Gzi3JzYPrK": {
+              "ftyeX58ySb": {
                 "type": {
                   "resolvedName": "Container"
                 },
@@ -132,17 +121,17 @@
                   },
                   "color": "inherit",
                   "mobileBehavior": "column",
-                  "emphasis": "strong",
+                  "emphasis": "subtle",
                   "tone": "neutral",
                   "customStyles": {}
                 },
                 "custom": {},
                 "hidden": false,
                 "parent": "ROOT",
-                "nodes": ["52VRyfhVCp", "itI981M2Lb"],
+                "nodes": ["WLcJZVemUr", "1crvyWcsdH"],
                 "linkedNodes": {}
               },
-              "52VRyfhVCp": {
+              "WLcJZVemUr": {
                 "type": {
                   "resolvedName": "DynamicWidget"
                 },
@@ -174,11 +163,11 @@
                 },
                 "custom": {},
                 "hidden": false,
-                "parent": "Gzi3JzYPrK",
+                "parent": "ftyeX58ySb",
                 "nodes": [],
                 "linkedNodes": {}
               },
-              "itI981M2Lb": {
+              "1crvyWcsdH": {
                 "type": {
                   "resolvedName": "Container"
                 },
@@ -210,11 +199,11 @@
                 },
                 "custom": {},
                 "hidden": false,
-                "parent": "Gzi3JzYPrK",
-                "nodes": ["9jgVzBhjq0", "yFQAK4OPXZ"],
+                "parent": "ftyeX58ySb",
+                "nodes": ["ktLrWb73Ml", "brgGhgLHc0"],
                 "linkedNodes": {}
               },
-              "9jgVzBhjq0": {
+              "ktLrWb73Ml": {
                 "type": {
                   "resolvedName": "DynamicWidget"
                 },
@@ -246,11 +235,11 @@
                 },
                 "custom": {},
                 "hidden": false,
-                "parent": "itI981M2Lb",
+                "parent": "1crvyWcsdH",
                 "nodes": [],
                 "linkedNodes": {}
               },
-              "yFQAK4OPXZ": {
+              "brgGhgLHc0": {
                 "type": {
                   "resolvedName": "DynamicWidget"
                 },
@@ -282,54 +271,13 @@
                 },
                 "custom": {},
                 "hidden": false,
-                "parent": "itI981M2Lb",
+                "parent": "1crvyWcsdH",
                 "nodes": [],
                 "linkedNodes": {}
               }
             }
           },
           "visible": false
-        },
-        {
-          "socketType": "in",
-          "name": "Route",
-          "dataType": "{\"class\":\"StringType\"}",
-          "data": "",
-          "visible": false
-        },
-        {
-          "socketType": "in",
-          "name": "Radio Group",
-          "dataType": "{\"class\":\"StringType\"}",
-          "data": "",
-          "visible": false
-        },
-        {
-          "socketType": "in",
-          "name": "Layout",
-          "dataType": "{\"class\":\"WidgetLayoutType\"}",
-          "data": {
-            "flexDirection": "column",
-            "alignItems": "flex-start",
-            "justifyContent": "flex-start",
-            "width": "100%",
-            "height": "auto",
-            "padding": [0, 0, 0, 0],
-            "minWidth": "80px",
-            "minHeight": "80px",
-            "maxWidth": "unset",
-            "maxHeight": "unset",
-            "gap": 0,
-            "background": {
-              "r": 35.999999999999986,
-              "g": 50.399999999999885,
-              "b": 102.6,
-              "a": 0.2
-            },
-            "color": "inherit",
-            "mobileBehavior": "row",
-            "customStyles": {}
-          }
         },
         {
           "socketType": "in",
@@ -456,11 +404,6 @@
           },
           "visible": false,
           "dependentSocketName": "Dynamic text 2"
-        },
-        {
-          "socketType": "out",
-          "name": "ReactUI",
-          "dataType": "{\"class\":\"DeferredReactType\"}"
         }
       ],
       "updateBehaviour": {
@@ -477,50 +420,7 @@
       "y": 126,
       "width": 320,
       "height": 320,
-      "socketArray": [
-        {
-          "socketType": "in",
-          "name": "Image",
-          "dataType": "{\"class\":\"ImageType\"}"
-        },
-        {
-          "socketType": "in",
-          "name": "Object fit",
-          "dataType": "{\"class\":\"EnumType\",\"type\":{\"options\":[{\"text\":\"contain\"},{\"text\":\"cover\"},{\"text\":\"fill\"},{\"text\":\"scale-down\"},{\"text\":\"none\"}],\"showAsButtons\":true}}",
-          "data": "cover",
-          "visible": false
-        },
-        {
-          "socketType": "in",
-          "name": "Reset size",
-          "dataType": "{\"class\":\"TriggerType\",\"type\":{\"triggerType\":\"positiveFlank\",\"customFunctionString\":\"resetNodeSize\",\"showDetails\":false}}",
-          "data": 0,
-          "visible": false
-        },
-        {
-          "socketType": "in",
-          "name": "Save image",
-          "dataType": "{\"class\":\"TriggerType\",\"type\":{\"triggerType\":\"positiveFlank\",\"customFunctionString\":\"saveImage\",\"showDetails\":false}}",
-          "data": 0,
-          "visible": false
-        },
-        {
-          "socketType": "out",
-          "name": "Image",
-          "dataType": "{\"class\":\"ImageType\"}"
-        },
-        {
-          "socketType": "out",
-          "name": "Details",
-          "dataType": "{\"class\":\"JSONType\"}",
-          "visible": false
-        },
-        {
-          "socketType": "out",
-          "name": "ReactUI",
-          "dataType": "{\"class\":\"DeferredReactType\"}"
-        }
-      ],
+      "socketArray": [],
       "updateBehaviour": {
         "load": true,
         "update": true,
@@ -547,37 +447,6 @@
           "dataType": "{\"class\":\"EnumType\",\"type\":{\"options\":[{\"text\":\"display\",\"value\":\"display\"},{\"text\":\"h1\",\"value\":\"h1\"},{\"text\":\"h2\",\"value\":\"h2\"},{\"text\":\"h3\",\"value\":\"h3\"},{\"text\":\"body\",\"value\":\"body\"},{\"text\":\"caption\",\"value\":\"caption\"},{\"text\":\"label\",\"value\":\"label\"},{\"text\":\"stat\",\"value\":\"stat\"}],\"showAsButtons\":false}}",
           "data": "h3",
           "visible": false
-        },
-        {
-          "socketType": "in",
-          "name": "Tone",
-          "dataType": "{\"class\":\"EnumType\",\"type\":{\"options\":[{\"text\":\"default\",\"value\":\"default\"},{\"text\":\"muted\",\"value\":\"muted\"},{\"text\":\"primary\",\"value\":\"primary\"},{\"text\":\"secondary\",\"value\":\"secondary\"},{\"text\":\"success\",\"value\":\"success\"},{\"text\":\"warning\",\"value\":\"warning\"},{\"text\":\"error\",\"value\":\"error\"}],\"showAsButtons\":false}}",
-          "data": "default",
-          "visible": false
-        },
-        {
-          "socketType": "in",
-          "name": "Alignment",
-          "dataType": "{\"class\":\"EnumType\",\"type\":{\"options\":[{\"text\":\"left\",\"value\":\"left\"},{\"text\":\"center\",\"value\":\"center\"},{\"text\":\"right\",\"value\":\"right\"},{\"text\":\"justify\",\"value\":\"justify\"}],\"showAsButtons\":true}}",
-          "data": "left",
-          "visible": false
-        },
-        {
-          "socketType": "in",
-          "name": "Custom styles",
-          "dataType": "{\"class\":\"JSONType\"}",
-          "data": {},
-          "visible": false
-        },
-        {
-          "socketType": "out",
-          "name": "Output",
-          "dataType": "{\"class\":\"StringType\"}"
-        },
-        {
-          "socketType": "out",
-          "name": "ReactUI",
-          "dataType": "{\"class\":\"DeferredReactType\"}"
         }
       ],
       "updateBehaviour": {
@@ -602,41 +471,10 @@
         },
         {
           "socketType": "in",
-          "name": "Variant",
-          "dataType": "{\"class\":\"EnumType\",\"type\":{\"options\":[{\"text\":\"display\",\"value\":\"display\"},{\"text\":\"h1\",\"value\":\"h1\"},{\"text\":\"h2\",\"value\":\"h2\"},{\"text\":\"h3\",\"value\":\"h3\"},{\"text\":\"body\",\"value\":\"body\"},{\"text\":\"caption\",\"value\":\"caption\"},{\"text\":\"label\",\"value\":\"label\"},{\"text\":\"stat\",\"value\":\"stat\"}],\"showAsButtons\":false}}",
-          "data": "body",
-          "visible": false
-        },
-        {
-          "socketType": "in",
           "name": "Tone",
           "dataType": "{\"class\":\"EnumType\",\"type\":{\"options\":[{\"text\":\"default\",\"value\":\"default\"},{\"text\":\"muted\",\"value\":\"muted\"},{\"text\":\"primary\",\"value\":\"primary\"},{\"text\":\"secondary\",\"value\":\"secondary\"},{\"text\":\"success\",\"value\":\"success\"},{\"text\":\"warning\",\"value\":\"warning\"},{\"text\":\"error\",\"value\":\"error\"}],\"showAsButtons\":false}}",
           "data": "muted",
           "visible": false
-        },
-        {
-          "socketType": "in",
-          "name": "Alignment",
-          "dataType": "{\"class\":\"EnumType\",\"type\":{\"options\":[{\"text\":\"left\",\"value\":\"left\"},{\"text\":\"center\",\"value\":\"center\"},{\"text\":\"right\",\"value\":\"right\"},{\"text\":\"justify\",\"value\":\"justify\"}],\"showAsButtons\":true}}",
-          "data": "left",
-          "visible": false
-        },
-        {
-          "socketType": "in",
-          "name": "Custom styles",
-          "dataType": "{\"class\":\"JSONType\"}",
-          "data": {},
-          "visible": false
-        },
-        {
-          "socketType": "out",
-          "name": "Output",
-          "dataType": "{\"class\":\"StringType\"}"
-        },
-        {
-          "socketType": "out",
-          "name": "ReactUI",
-          "dataType": "{\"class\":\"DeferredReactType\"}"
         }
       ],
       "updateBehaviour": {
@@ -705,18 +543,6 @@
         },
         {
           "socketType": "in",
-          "name": "Items",
-          "dataType": "{\"class\":\"JSONType\"}"
-        },
-        {
-          "socketType": "in",
-          "name": "Direction",
-          "dataType": "{\"class\":\"EnumType\",\"type\":{\"options\":[{\"text\":\"column\"},{\"text\":\"row\"}],\"showAsButtons\":false}}",
-          "data": "column",
-          "visible": false
-        },
-        {
-          "socketType": "in",
           "name": "Columns",
           "dataType": "{\"class\":\"NumberType\",\"type\":{\"round\":true,\"minValue\":1,\"maxValue\":12,\"stepSize\":0.01,\"showDetails\":false,\"presetValues\":[]}}",
           "data": 3,
@@ -738,34 +564,6 @@
         },
         {
           "socketType": "in",
-          "name": "Expand nested",
-          "dataType": "{\"class\":\"BooleanType\"}",
-          "data": false,
-          "visible": false
-        },
-        {
-          "socketType": "in",
-          "name": "Indent",
-          "dataType": "{\"class\":\"NumberType\",\"type\":{\"round\":true,\"minValue\":0,\"maxValue\":64,\"stepSize\":0.01,\"showDetails\":false,\"presetValues\":[]}}",
-          "data": 16,
-          "visible": false
-        },
-        {
-          "socketType": "in",
-          "name": "Collapsible groups",
-          "dataType": "{\"class\":\"BooleanType\"}",
-          "data": true,
-          "visible": false
-        },
-        {
-          "socketType": "in",
-          "name": "Collapsed",
-          "dataType": "{\"class\":\"JSONType\"}",
-          "data": [],
-          "visible": false
-        },
-        {
-          "socketType": "in",
           "name": "Key field",
           "dataType": "{\"class\":\"StringType\"}",
           "data": "title",
@@ -773,23 +571,9 @@
         },
         {
           "socketType": "in",
-          "name": "Max items",
-          "dataType": "{\"class\":\"NumberType\",\"type\":{\"round\":true,\"minValue\":1,\"maxValue\":500,\"stepSize\":0.01,\"showDetails\":false,\"presetValues\":[]}}",
-          "data": 50,
-          "visible": false
-        },
-        {
-          "socketType": "in",
           "name": "Empty text",
           "dataType": "{\"class\":\"StringType\"}",
           "data": "Connect a list of apps to Items to get a card per app.",
-          "visible": false
-        },
-        {
-          "socketType": "in",
-          "name": "Edits",
-          "dataType": "{\"class\":\"JSONType\"}",
-          "data": {},
           "visible": false
         },
         {
@@ -812,22 +596,6 @@
           "dataType": "{\"class\":\"StringType\"}",
           "data": "description",
           "visible": false
-        },
-        {
-          "socketType": "trigger",
-          "name": "Clear edits",
-          "dataType": "{\"class\":\"TriggerType\",\"type\":{\"triggerType\":\"positiveFlank\",\"customFunctionString\":\"clearEdits\",\"showDetails\":false}}",
-          "data": 0
-        },
-        {
-          "socketType": "out",
-          "name": "Output",
-          "dataType": "{\"class\":\"JSONType\"}"
-        },
-        {
-          "socketType": "out",
-          "name": "ReactUI",
-          "dataType": "{\"class\":\"DeferredReactType\"}"
         }
       ],
       "updateBehaviour": {
@@ -891,10 +659,10 @@
                 },
                 "custom": {},
                 "hidden": false,
-                "nodes": ["LMTGe4nGM7", "tj92QCkXpC"],
+                "nodes": ["Bm6B9XOJRn", "WvKIlk2iQV"],
                 "linkedNodes": {}
               },
-              "LMTGe4nGM7": {
+              "Bm6B9XOJRn": {
                 "type": {
                   "resolvedName": "Text"
                 },
@@ -913,7 +681,7 @@
                 "nodes": [],
                 "linkedNodes": {}
               },
-              "tj92QCkXpC": {
+              "WvKIlk2iQV": {
                 "type": {
                   "resolvedName": "DynamicWidget"
                 },
@@ -956,47 +724,6 @@
         },
         {
           "socketType": "in",
-          "name": "Route",
-          "dataType": "{\"class\":\"StringType\"}",
-          "data": "",
-          "visible": false
-        },
-        {
-          "socketType": "in",
-          "name": "Radio Group",
-          "dataType": "{\"class\":\"StringType\"}",
-          "data": "",
-          "visible": false
-        },
-        {
-          "socketType": "in",
-          "name": "Layout",
-          "dataType": "{\"class\":\"WidgetLayoutType\"}",
-          "data": {
-            "flexDirection": "column",
-            "alignItems": "flex-start",
-            "justifyContent": "flex-start",
-            "width": "100%",
-            "height": "auto",
-            "padding": [0, 0, 0, 0],
-            "minWidth": "80px",
-            "minHeight": "80px",
-            "maxWidth": "unset",
-            "maxHeight": "unset",
-            "gap": 0,
-            "background": {
-              "r": 35.999999999999986,
-              "g": 50.399999999999885,
-              "b": 102.6,
-              "a": 0.2
-            },
-            "color": "inherit",
-            "mobileBehavior": "row",
-            "customStyles": {}
-          }
-        },
-        {
-          "socketType": "in",
           "name": "UI template list",
           "dataType": "{\"class\":\"DeferredReactType\"}"
         },
@@ -1036,11 +763,6 @@
           },
           "visible": false,
           "dependentSocketName": "UI template list"
-        },
-        {
-          "socketType": "out",
-          "name": "ReactUI",
-          "dataType": "{\"class\":\"DeferredReactType\"}"
         }
       ],
       "updateBehaviour": {

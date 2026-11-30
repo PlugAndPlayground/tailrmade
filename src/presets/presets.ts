@@ -61,7 +61,7 @@ export const PRESETS: Preset[] = [
   },
   {
     key: `${PRESET_KEY_PREFIX}appcard`,
-    name: 'App cards',
+    name: 'App card',
     description:
       'A grid of cards with a picture, a title and a description, one per item, for showcasing apps or anything else',
     tags: ['Preset', 'Layout', 'Template', 'Card', 'Gallery', 'Image'],
@@ -73,7 +73,7 @@ export const PRESETS: Preset[] = [
   },
   {
     key: `${PRESET_KEY_PREFIX}statcard`,
-    name: 'Stat cards',
+    name: 'Stat card',
     description:
       'A row of dashboard cards with a large number, a label, a caption and an optional progress bar, one per item',
     tags: ['Preset', 'Layout', 'Template', 'Card', 'Dashboard', 'Stats'],
@@ -185,3 +185,8 @@ export function preparePreset(
   });
   return { data, ids };
 }
+
+/** Tags of every preset, so node search can filter on them. */
+export const getPresetTagNames = (): string[] => [
+  ...new Set(PRESETS.flatMap((preset) => preset.tags)),
+];

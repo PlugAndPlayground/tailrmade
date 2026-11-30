@@ -1,6 +1,7 @@
 import { GRAPH_DATA_VERSION } from '../../../src/utils/graphMigrations';
 import {
   getPreset,
+  getPresetTagNames,
   preparePreset,
   PRESETS,
 } from '../../../src/presets/presets';
@@ -161,5 +162,13 @@ describe('settings form preset', () => {
     data.groups?.forEach((group) =>
       expect(group.nodeIds.every(Boolean)).toBe(true),
     );
+  });
+});
+
+describe('preset tags', () => {
+  it('can be filtered on in node search, each once', () => {
+    const tags = getPresetTagNames();
+    expect(tags).toContain('Preset');
+    expect(new Set(tags).size).toBe(tags.length);
   });
 });

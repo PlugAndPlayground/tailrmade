@@ -1,6 +1,8 @@
-// Builds the card presets' data files (src/presets/*.json) in the real app,
-// with the tools the AI builds apps with, so every node, surface layout and
-// link is one the app made itself. Run it after a change that needs the
+// Builds the presets' data files (src/presets/*.json) in the real app. The
+// card presets are built with the tools the AI builds apps with, so every
+// node, surface layout and link is one the app made itself; the Settings form
+// is taken as it is. Each keeps only what differs from a node just added, and
+// is loaded back to check it makes the same nodes. Run it after a change that needs the
 // presets re-exported, such as a new graph version:
 //
 //   CYPRESS_buildPresets=1 yarn cypress run --config-file tests/frontend/cypress/cypress.config.ts \
@@ -8,11 +10,12 @@
 //
 // then `yarn prettier --write src/presets` and check the jest preset tests.
 // Without buildPresets it is skipped, so test runs never rewrite the presets.
+import { getPreset } from '../../../../../src/presets/presets';
 import { clearGraph, doWithTestController, openNewGraph } from '../helpers';
 
 type Step = [tool: string, input: Record<string, unknown>];
 
-interface PresetBuild {
+interface StepsBuild {
   file: string;
   // the preset id of each node, in the order they are added
   nodes: Record<string, string>;
@@ -21,6 +24,14 @@ interface PresetBuild {
     visibleSocketOf: (bodyId: string, widgetId: string) => string,
   ) => (Step | (() => Step))[];
 }
+
+// an existing preset, made sparse as it is
+interface SourceBuild {
+  file: string;
+  source: string;
+}
+
+type PresetBuild = StepsBuild | SourceBuild;
 
 // a picture to show without a network: a diagonal gradient
 const gradient = (from: string, to: string): string =>
@@ -37,7 +48,7 @@ const text = (id: string, variant: string, tone = 'default'): Step[] => [
   ['set_socket_value', { node_id: id, socket_name: 'Tone', value: tone }],
 ];
 
-const APP_CARD: PresetBuild = {
+const APP_CARD: StepsBuild = {
   file: 'appCard.json',
   nodes: {
     template: 'ac-template',
@@ -74,7 +85,7 @@ const APP_CARD: PresetBuild = {
           children: [
             {
               direction: 'column',
-              emphasis: 'strong',
+              emphasis: 'subtle',
               padding: 0,
               gap: 0,
               height: '100%',
@@ -220,7 +231,7 @@ const APP_CARD: PresetBuild = {
   ],
 };
 
-const STAT_CARD: PresetBuild = {
+const STAT_CARD: StepsBuild = {
   file: 'statCard.json',
   nodes: {
     template: 'st-template',
@@ -268,7 +279,7 @@ const STAT_CARD: PresetBuild = {
           children: [
             {
               direction: 'column',
-              emphasis: 'strong',
+              emphasis: 'subtle',
               padding: 20,
               gap: 4,
               height: '100%',
@@ -409,7 +420,11 @@ const STAT_CARD: PresetBuild = {
   ],
 };
 
-const BUILDS = [APP_CARD, STAT_CARD];
+const BUILDS: PresetBuild[] = [
+  APP_CARD,
+  STAT_CARD,
+  { file: 'settingsForm.json', source: 'preset:settingsform' },
+];
 
 // the ids in a tool call's input, swapped for the ones the app was given
 const withIds = (value: unknown, ids: Record<string, string>): unknown => {
@@ -429,8 +444,122 @@ const withIds = (value: unknown, ids: Record<string, string>): unknown => {
   return value;
 };
 
+// a socket as it would load: the parts configure applies
+const socketKey = (socket: any) => `${socket.socketType}:${socket.name}`;
+const socketState = (socket: any, withData: boolean) =>
+  JSON.stringify({
+    data: withData && socket.socketType !== 'out' ? socket.data : undefined,
+    dataType: socket.dataType,
+    visible: socket.visible ?? true,
+    dependentSocketName: socket.dependentSocketName || '',
+  });
+const linkedInputs = (data: any) =>
+  new Set(
+    data.links.map(
+      (link: any) => `${link.targetNodeId}|in:${link.targetSocketName}`,
+    ),
+  );
+
+/**
+ * Only what differs from a node just added: sockets the node made while it was
+ * used (a page's widget slots, a template's parameters), and values that are
+ * not the default. A wired input gets its value over the wire. Whatever is
+ * left out loads as the node's default, so a preset follows a changed default.
+ */
+const sparse = (data: any, defaults: Record<string, any>) => {
+  const linked = linkedInputs(data);
+  return {
+    ...data,
+    nodes: data.nodes.map((node: any) => {
+      const fresh = new Map<string, any>(
+        defaults[node.type].socketArray.map((socket: any) => [
+          socketKey(socket),
+          socket,
+        ]),
+      );
+      return {
+        ...node,
+        socketArray: node.socketArray.filter((socket: any) => {
+          const own = fresh.get(socketKey(socket));
+          if (!own) return true;
+          const wired = linked.has(`${node.id}|${socketKey(socket)}`);
+          return socketState(socket, !wired) !== socketState(own, !wired);
+        }),
+      };
+    }),
+  };
+};
+
+// every difference between two copies of a preset that would change the app
+const differences = (full: any, loaded: any): string[] => {
+  const found: string[] = [];
+  const linked = linkedInputs(full);
+  full.nodes.forEach((node: any) => {
+    const other = loaded.nodes.find((n: any) => n.id === node.id);
+    if (!other) {
+      found.push(`${node.name}: missing`);
+      return;
+    }
+    ['type', 'name', 'width', 'height'].forEach((field) => {
+      if (node[field] !== other[field]) found.push(`${node.name}: ${field}`);
+    });
+    const theirs = new Map<string, any>(
+      other.socketArray.map((socket: any) => [socketKey(socket), socket]),
+    );
+    node.socketArray.forEach((socket: any) => {
+      const key = socketKey(socket);
+      const wired = linked.has(`${node.id}|${key}`);
+      if (!theirs.has(key)) {
+        found.push(`${node.name}: socket ${key} missing`);
+      } else if (
+        socketState(socket, !wired) !== socketState(theirs.get(key), !wired)
+      ) {
+        found.push(`${node.name}: socket ${key} differs`);
+      }
+    });
+    if (theirs.size !== node.socketArray.length) {
+      found.push(`${node.name}: socket count`);
+    }
+  });
+  return found;
+};
+
+// a serialized selection with the app's ids swapped for the preset's
+const withPresetIds = (data: unknown, ids: Record<string, string>) => {
+  let text = JSON.stringify(data);
+  Object.keys(ids)
+    .sort((a, b) => b.length - a.length)
+    .forEach((id) => {
+      text = text.replace(
+        new RegExp(`${id.replace(/[-]/g, '\\-')}(?![\\w-])`, 'g'),
+        ids[id],
+      );
+    });
+  const { groups: _groups, ...withoutGroups } = JSON.parse(text);
+  return withoutGroups;
+};
+
+// what a node of each type holds when it is just added
+const defaultsFor = async (tc: any, types: string[]) => {
+  const graph = tc.getGraph();
+  const defaults: Record<string, any> = {};
+  for (const [index, type] of [...new Set(types)].entries()) {
+    const node = await tc.addNode(type, `default-${index}`, 20000, 20000);
+    await tc.waitForPendingExecution();
+    defaults[type] = node.serialize(false);
+    graph.removeNode(node);
+  }
+  return defaults;
+};
+
+const repoFile = (file: string) =>
+  `${String(Cypress.config('projectRoot')).replace(
+    /\/tests\/frontend\/cypress\/?$/,
+    '',
+  )}/src/presets/${file}`;
+
 (Cypress.expose('buildPresets') ? describe : describe.skip)(
-  'build the card presets',
+  'build the presets',
   () => {
     before(() => {
       openNewGraph();
@@ -439,42 +568,61 @@ const withIds = (value: unknown, ids: Record<string, string>): unknown => {
     BUILDS.forEach((build) => {
       it(`builds ${build.file}`, () => {
         clearGraph();
-        let data: unknown;
+        let full: any;
+        let data: any;
         doWithTestController(async (tc: any) => {
           const graph = tc.getGraph();
-          // the AI's ids, by role, in the order the nodes are added
+          let nodes: any[];
+          // app id -> preset id
           const ids: Record<string, string> = {};
-          Object.keys(build.nodes).forEach(
-            (role, index) => (ids[role] = `ai-node-${index + 1}`),
-          );
-          const visibleSocketOf = (bodyRole: string, widgetRole: string) => {
-            const body = tc.getNodeByID(ids[bodyRole]);
-            const element = body.inputSocketArray.find((socket: any) =>
-              socket.links.some(
-                (link: any) =>
-                  link.getSource().getNode().id === ids[widgetRole],
-              ),
-            );
-            return `${element.name} visible`;
-          };
-          for (const entry of build.steps(visibleSocketOf)) {
-            const [tool, input] = typeof entry === 'function' ? entry() : entry;
-            const result = await tc.callAITool(tool, withIds(input, ids));
-            if (result.is_error) {
-              throw new Error(`${tool}: ${result.content}`);
+          if ('source' in build) {
+            // an existing preset, as it is now
+            nodes = await graph.insertPreset(getPreset(build.source)!, {
+              x: 0,
+              y: 0,
+            });
+            await tc.waitForPendingExecution();
+            getPreset(build.source)!.data.nodes.forEach((presetNode) => {
+              ids[nodes.find((n) => n.nodeName === presetNode.name).id] =
+                presetNode.id;
+            });
+          } else {
+            // the AI's ids, by role, in the order the nodes are added
+            const aiIds: Record<string, string> = {};
+            Object.keys(build.nodes).forEach((role, index) => {
+              aiIds[role] = `ai-node-${index + 1}`;
+              ids[aiIds[role]] = build.nodes[role];
+            });
+            const visibleSocketOf = (bodyRole: string, widgetRole: string) => {
+              const body = tc.getNodeByID(aiIds[bodyRole]);
+              const element = body.inputSocketArray.find((socket: any) =>
+                socket.links.some(
+                  (link: any) =>
+                    link.getSource().getNode().id === aiIds[widgetRole],
+                ),
+              );
+              return `${element.name} visible`;
+            };
+            for (const entry of build.steps(visibleSocketOf)) {
+              const [tool, input] =
+                typeof entry === 'function' ? entry() : entry;
+              const result = await tc.callAITool(tool, withIds(input, aiIds));
+              if (result.is_error) {
+                throw new Error(`${tool}: ${result.content}`);
+              }
             }
+            await tc.waitForPendingExecution();
+            nodes = Object.values(aiIds).map((id) => tc.getNodeByID(id));
+            // laid out the way auto layout would
+            await graph.selection.autoAlignNodes(nodes);
+            await new Promise((resolve) => setTimeout(resolve, 1500));
           }
-          await tc.waitForPendingExecution();
-
-          const nodes = Object.values(ids).map((id) => tc.getNodeByID(id));
           nodes.forEach((node: any) => {
             if (tc.doesNodeHaveError(node.id)) {
               throw new Error(`${node.nodeName} has an error`);
             }
           });
-          // laid out the way auto layout would, from the top left
-          await graph.selection.autoAlignNodes(nodes);
-          await new Promise((resolve) => setTimeout(resolve, 1500));
+          // from the top left
           const left = Math.min(...nodes.map((node: any) => node.x));
           const top = Math.min(...nodes.map((node: any) => node.y));
           nodes.forEach((node: any) =>
@@ -483,29 +631,44 @@ const withIds = (value: unknown, ids: Record<string, string>): unknown => {
               Math.round(node.y - top),
             ),
           );
-
-          // the preset ids for the AI's: "ai-node-1" is never part of
-          // "ai-node-10", as only digits could follow it
-          let textOut = JSON.stringify(graph.serializeNodes(nodes, false));
-          Object.entries(ids)
-            .sort(([, a], [, b]) => b.length - a.length)
-            .forEach(([role, id]) => {
-              textOut = textOut.replace(
-                new RegExp(`${id}(?!\\d)`, 'g'),
-                build.nodes[role],
-              );
-            });
-          // presets come without a group, so their nodes can join the app's
-          const { groups: _groups, ...withoutGroups } = JSON.parse(textOut);
-          data = withoutGroups;
-        }).then(() => {
-          // the repository, wherever cypress counts paths from
-          const root = String(Cypress.config('projectRoot')).replace(
-            /\/tests\/frontend\/cypress\/?$/,
-            '',
+          full = withPresetIds(graph.serializeNodes(nodes, false), ids);
+          const defaults = await defaultsFor(
+            tc,
+            full.nodes.map((node: any) => node.type),
           );
-          cy.writeFile(`${root}/src/presets/${build.file}`, data);
+          data = sparse(full, defaults);
         });
+
+        // loaded back, the sparse preset makes the same nodes as the full one
+        clearGraph();
+        doWithTestController(async (tc: any) => {
+          const preset = {
+            key: 'build',
+            name: '',
+            description: '',
+            tags: [],
+            data,
+          };
+          const added = await tc
+            .getGraph()
+            .insertPreset(preset, { x: 0, y: 0 });
+          await tc.waitForPendingExecution();
+          const ids: Record<string, string> = {};
+          data.nodes.forEach((presetNode: any) => {
+            ids[added.find((n: any) => n.nodeName === presetNode.name).id] =
+              presetNode.id;
+          });
+          const loaded = withPresetIds(
+            tc.getGraph().serializeNodes(added, false),
+            ids,
+          );
+          const found = differences(full, loaded);
+          if (found.length > 0) {
+            throw new Error(
+              `The sparse preset loads differently:\n${found.join('\n')}`,
+            );
+          }
+        }).then(() => cy.writeFile(repoFile(build.file), data));
       });
     });
   },
