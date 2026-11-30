@@ -11,6 +11,7 @@ import {
   getLabelPositionSocket,
   useWidgetLabelIds,
   WidgetLabelFrame,
+  INPUT_LINE_HEIGHT_EM,
 } from './abstract';
 import Socket from '../../classes/SocketClass';
 import { BooleanType } from '../datatypes/booleanType';
@@ -22,7 +23,7 @@ import { SOCKET_TYPE } from '../../utils/constants';
 import { TRgba } from '../../utils/color';
 import { WidgetContentProps } from '../../utils/interfaces';
 import { BackPropagation } from '../../interfaces';
-import { progressPercent } from './progressPercent';
+import { progressPercent, progressText } from './progressPercent';
 
 // Socket names
 const diodeInputName = 'Diode Input';
@@ -202,7 +203,7 @@ export class WidgetDiode extends WidgetHybridBase {
 // Socket names
 const progressValueName = 'Value';
 const progressMaxName = 'Max';
-const progressShowValueName = 'Show value';
+const progressValueTextName = 'Value text';
 const progressToneName = 'Tone';
 // theme palette roles, so the bar follows light and dark
 const PROGRESS_TONES = [
@@ -227,8 +228,10 @@ export class WidgetProgressBar extends WidgetHybridBase {
   public getDocs(): string {
     return `Fills to "${progressValueName}" out of "${progressMaxName}" (100 by default, so
 a percentage needs no maximum). Values outside 0 and "${progressMaxName}" show
-an empty or a full bar. "${progressShowValueName}" adds the percentage beside it,
-and "${progressToneName}" picks its theme color.`;
+an empty or a full bar. "${progressValueTextName}" is the text beside the bar:
+{{value}} and {{max}} stand for the two numbers, as in "{{value}}%" or
+"{{value}} / {{max}} GB". Leave it empty to show the bar alone.
+"${progressToneName}" picks its theme color.`;
   }
 
   public getTags(): string[] {
@@ -260,9 +263,9 @@ and "${progressToneName}" picks its theme color.`;
       ),
       new Socket(
         SOCKET_TYPE.IN,
-        progressShowValueName,
-        new BooleanType(),
-        true,
+        progressValueTextName,
+        new StringType(),
+        '{{value}}%',
         false,
       ),
       new Socket(
@@ -310,11 +313,23 @@ and "${progressToneName}" picks its theme color.`;
     const framed = position !== 'Default';
     const { labelId } = useWidgetLabelIds();
     const label = props[labelName];
-    const percentText = `${Math.round(percent)}%`;
+    const valueText = progressText(
+      props[progressValueTextName],
+      props[progressValueName],
+      props[progressMaxName],
+    );
+    // one line of text tall, so a Left label centres on the bar beside it
+    const rowHeight = Math.round(tokens.fontSize * INPUT_LINE_HEIGHT_EM);
 
     const bar = (
       <Box
-        sx={{ display: 'flex', alignItems: 'center', gap: 1, width: '100%' }}
+        sx={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 1,
+          width: '100%',
+          minHeight: framed ? rowHeight : undefined,
+        }}
       >
         <LinearProgress
           data-cy="progress-bar"
@@ -329,13 +344,17 @@ and "${progressToneName}" picks its theme color.`;
             borderRadius: 999,
           }}
         />
-        {props[progressShowValueName] && (
+        {valueText !== '' && (
           <Typography
             component="span"
             color="text.secondary"
-            sx={{ fontSize: `${fontSize}px`, minWidth: '3.5ch' }}
+            sx={{
+              fontSize: `${fontSize}px`,
+              lineHeight: INPUT_LINE_HEIGHT_EM,
+              whiteSpace: 'nowrap',
+            }}
           >
-            {percentText}
+            {valueText}
           </Typography>
         )}
       </Box>
@@ -353,7 +372,7 @@ and "${progressToneName}" picks its theme color.`;
             label={label}
             labelId={labelId}
             tokens={tokens}
-            rowHeight={tokens.controlHeight}
+            rowHeight={rowHeight}
           >
             {bar}
           </WidgetLabelFrame>

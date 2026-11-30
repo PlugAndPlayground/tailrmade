@@ -9,3 +9,21 @@ export const progressPercent = (value: unknown, max: unknown): number => {
   }
   return Math.min(100, Math.max(0, (amount / total) * 100));
 };
+
+// a number as text, without the long tail floats get
+const asText = (value: unknown): string => {
+  const number = Number(value);
+  return Number.isFinite(number)
+    ? String(Math.round(number * 100) / 100)
+    : String(value ?? '');
+};
+
+/** The text beside a bar: {{value}} and {{max}} filled in. */
+export const progressText = (
+  template: unknown,
+  value: unknown,
+  max: unknown,
+): string =>
+  String(template ?? '')
+    .replaceAll('{{value}}', asText(value))
+    .replaceAll('{{max}}', asText(max));

@@ -25,6 +25,12 @@ describe.each(PRESETS.map((preset) => [preset.name, preset] as const))(
       expect(preset.data.version).toBe(GRAPH_DATA_VERSION);
     });
 
+    it('comes without a group', () => {
+      // a node is in one group at most, so a preset's group would keep its
+      // nodes out of the app's own groups
+      expect(preset.data.groups ?? []).toEqual([]);
+    });
+
     it('only refers to its own nodes and sockets', () => {
       const ids = new Set(preset.data.nodes.map((node) => node.id));
       preset.data.links.forEach((link) => {

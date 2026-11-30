@@ -14,14 +14,12 @@ type Step = [tool: string, input: Record<string, unknown>];
 
 interface PresetBuild {
   file: string;
-  groupName: string;
   // the preset id of each node, in the order they are added
   nodes: Record<string, string>;
   // tool calls, with nodes named by their preset id
-  steps: (visibleSocketOf: (bodyId: string, widgetId: string) => string) => (
-    | Step
-    | (() => Step)
-  )[];
+  steps: (
+    visibleSocketOf: (bodyId: string, widgetId: string) => string,
+  ) => (Step | (() => Step))[];
 }
 
 // a picture to show without a network: a diagonal gradient
@@ -41,7 +39,6 @@ const text = (id: string, variant: string, tone = 'default'): Step[] => [
 
 const APP_CARD: PresetBuild = {
   file: 'appCard.json',
-  groupName: 'App cards',
   nodes: {
     template: 'ac-template',
     body: 'ac-body',
@@ -153,7 +150,8 @@ const APP_CARD: PresetBuild = {
           },
           {
             title: 'Secret Santa',
-            description: 'Draw names for a gift exchange and tell everyone theirs.',
+            description:
+              'Draw names for a gift exchange and tell everyone theirs.',
             image: gradient('#eb5757', '#f2c94c'),
           },
         ],
@@ -171,12 +169,10 @@ const APP_CARD: PresetBuild = {
         ['Parameter 2', 'title'],
         ['Parameter 3', 'description'],
       ] as const
-    ).map(
-      ([parameter, field]): Step => [
-        'set_socket_value',
-        { node_id: 'list', socket_name: `${parameter} from`, value: field },
-      ],
-    ),
+    ).map(([parameter, field]): Step => [
+      'set_socket_value',
+      { node_id: 'list', socket_name: `${parameter} from`, value: field },
+    ]),
     ['set_socket_value', { node_id: 'list', socket_name: 'Columns', value: 3 }],
     [
       'set_socket_value',
@@ -226,7 +222,6 @@ const APP_CARD: PresetBuild = {
 
 const STAT_CARD: PresetBuild = {
   file: 'statCard.json',
-  groupName: 'Stat cards',
   nodes: {
     template: 'st-template',
     body: 'st-body',
@@ -255,7 +250,10 @@ const STAT_CARD: PresetBuild = {
     ...text('caption', 'caption', 'muted'),
     ['add_node', { node_type: 'widgetprogressbar', node_id: 'progress' }],
     ['set_node_name', { node_id: 'progress', name: 'Stat progress' }],
-    ['set_socket_value', { node_id: 'progress', socket_name: 'Label', value: '' }],
+    [
+      'set_socket_value',
+      { node_id: 'progress', socket_name: 'Label', value: '' },
+    ],
     ['add_node', { node_type: 'typeof', node_id: 'kind' }],
     ['set_node_name', { node_id: 'kind', name: 'Has progress' }],
     [
@@ -302,17 +300,15 @@ const STAT_CARD: PresetBuild = {
         ['Parameter 4', 'progress', 'Value'],
         ['Parameter 4', 'kind', 'Value'],
       ] as const
-    ).map(
-      ([parameter, node, socket]): Step => [
-        'connect_sockets',
-        {
-          from_node: 'template',
-          from_socket: parameter,
-          to_node: node,
-          to_socket: socket,
-        },
-      ],
-    ),
+    ).map(([parameter, node, socket]): Step => [
+      'connect_sockets',
+      {
+        from_node: 'template',
+        from_socket: parameter,
+        to_node: node,
+        to_socket: socket,
+      },
+    ]),
     // a card without a progress value has no bar
     () => [
       'connect_sockets',
@@ -362,12 +358,10 @@ const STAT_CARD: PresetBuild = {
         ['Parameter 3', 'caption'],
         ['Parameter 4', 'progress'],
       ] as const
-    ).map(
-      ([parameter, field]): Step => [
-        'set_socket_value',
-        { node_id: 'list', socket_name: `${parameter} from`, value: field },
-      ],
-    ),
+    ).map(([parameter, field]): Step => [
+      'set_socket_value',
+      { node_id: 'list', socket_name: `${parameter} from`, value: field },
+    ]),
     ['set_socket_value', { node_id: 'list', socket_name: 'Columns', value: 4 }],
     [
       'set_socket_value',
@@ -457,7 +451,8 @@ const withIds = (value: unknown, ids: Record<string, string>): unknown => {
             const body = tc.getNodeByID(ids[bodyRole]);
             const element = body.inputSocketArray.find((socket: any) =>
               socket.links.some(
-                (link: any) => link.getSource().getNode().id === ids[widgetRole],
+                (link: any) =>
+                  link.getSource().getNode().id === ids[widgetRole],
               ),
             );
             return `${element.name} visible`;
@@ -488,12 +483,6 @@ const withIds = (value: unknown, ids: Record<string, string>): unknown => {
               Math.round(node.y - top),
             ),
           );
-          const groupId = `${build.nodes.template.split('-')[0]}-group`;
-          await tc.callAITool('group_nodes', {
-            node_ids: Object.values(ids),
-            name: build.groupName,
-            group_id: groupId,
-          });
 
           // the preset ids for the AI's: "ai-node-1" is never part of
           // "ai-node-10", as only digits could follow it
@@ -506,7 +495,9 @@ const withIds = (value: unknown, ids: Record<string, string>): unknown => {
                 build.nodes[role],
               );
             });
-          data = JSON.parse(textOut);
+          // presets come without a group, so their nodes can join the app's
+          const { groups: _groups, ...withoutGroups } = JSON.parse(textOut);
+          data = withoutGroups;
         }).then(() => {
           // the repository, wherever cypress counts paths from
           const root = String(Cypress.config('projectRoot')).replace(

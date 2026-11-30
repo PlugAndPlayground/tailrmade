@@ -1919,27 +1919,5 @@
       "targetNodeId": "sf-list",
       "targetSocketName": "Items"
     }
-  ],
-  "groups": [
-    {
-      "id": "sf-group",
-      "name": "Settings form",
-      "color": "#E2ABFF",
-      "nodeIds": [
-        "sf-template",
-        "sf-body",
-        "sf-heading",
-        "sf-text",
-        "sf-number",
-        "sf-switch",
-        "sf-empty",
-        "sf-kind",
-        "sf-pick",
-        "sf-sample",
-        "sf-list",
-        "sf-reset",
-        "sf-page"
-      ]
-    }
   ]
 }

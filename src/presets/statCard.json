@@ -108,10 +108,10 @@
                 },
                 "custom": {},
                 "hidden": false,
-                "nodes": ["nf9AcGfSB7"],
+                "nodes": ["8ryG4QHTWr"],
                 "linkedNodes": {}
               },
-              "nf9AcGfSB7": {
+              "8ryG4QHTWr": {
                 "type": {
                   "resolvedName": "Container"
                 },
@@ -145,14 +145,14 @@
                 "hidden": false,
                 "parent": "ROOT",
                 "nodes": [
-                  "sIYLXhndF7",
-                  "yxME4sm7kn",
-                  "rfrNru3j6j",
-                  "MsRKOl4wm3"
+                  "jTrcQ3vS0R",
+                  "X9qPbJFQWf",
+                  "cEVBXj8gH0",
+                  "kGfngkeUJG"
                 ],
                 "linkedNodes": {}
               },
-              "sIYLXhndF7": {
+              "jTrcQ3vS0R": {
                 "type": {
                   "resolvedName": "DynamicWidget"
                 },
@@ -184,11 +184,11 @@
                 },
                 "custom": {},
                 "hidden": false,
-                "parent": "nf9AcGfSB7",
+                "parent": "8ryG4QHTWr",
                 "nodes": [],
                 "linkedNodes": {}
               },
-              "yxME4sm7kn": {
+              "X9qPbJFQWf": {
                 "type": {
                   "resolvedName": "DynamicWidget"
                 },
@@ -220,11 +220,11 @@
                 },
                 "custom": {},
                 "hidden": false,
-                "parent": "nf9AcGfSB7",
+                "parent": "8ryG4QHTWr",
                 "nodes": [],
                 "linkedNodes": {}
               },
-              "rfrNru3j6j": {
+              "cEVBXj8gH0": {
                 "type": {
                   "resolvedName": "DynamicWidget"
                 },
@@ -256,11 +256,11 @@
                 },
                 "custom": {},
                 "hidden": false,
-                "parent": "nf9AcGfSB7",
+                "parent": "8ryG4QHTWr",
                 "nodes": [],
                 "linkedNodes": {}
               },
-              "MsRKOl4wm3": {
+              "kGfngkeUJG": {
                 "type": {
                   "resolvedName": "DynamicWidget"
                 },
@@ -293,7 +293,7 @@
                 },
                 "custom": {},
                 "hidden": false,
-                "parent": "nf9AcGfSB7",
+                "parent": "8ryG4QHTWr",
                 "nodes": [],
                 "linkedNodes": {}
               }
@@ -727,9 +727,9 @@
         },
         {
           "socketType": "in",
-          "name": "Show value",
-          "dataType": "{\"class\":\"BooleanType\"}",
-          "data": true,
+          "name": "Value text",
+          "dataType": "{\"class\":\"StringType\"}",
+          "data": "{{value}}%",
           "visible": false
         },
         {
@@ -1099,10 +1099,10 @@
                 },
                 "custom": {},
                 "hidden": false,
-                "nodes": ["UyUk3hjF4S", "jf7RvGxWK1"],
+                "nodes": ["cHymXsM9zP", "x2xub2ZEOR"],
                 "linkedNodes": {}
               },
-              "UyUk3hjF4S": {
+              "cHymXsM9zP": {
                 "type": {
                   "resolvedName": "Text"
                 },
@@ -1121,7 +1121,7 @@
                 "nodes": [],
                 "linkedNodes": {}
               },
-              "jf7RvGxWK1": {
+              "x2xub2ZEOR": {
                 "type": {
                   "resolvedName": "DynamicWidget"
                 },
@@ -1336,25 +1336,6 @@
       "sourceSocketName": "ReactUI",
       "targetNodeId": "st-page",
       "targetSocketName": "UI template list"
-    }
-  ],
-  "groups": [
-    {
-      "id": "st-group",
-      "name": "Stat cards",
-      "color": "#FFA48D",
-      "nodeIds": [
-        "st-template",
-        "st-body",
-        "st-label",
-        "st-value",
-        "st-caption",
-        "st-progress",
-        "st-kind",
-        "st-sample",
-        "st-list",
-        "st-page"
-      ]
     }
   ]
 }

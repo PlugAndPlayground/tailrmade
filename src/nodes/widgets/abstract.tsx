@@ -272,7 +272,7 @@ export const getWidgetFontSize = (
     : `${Math.max(MIN_CANVAS_FONT_SIZE, nodeHeight / divisor) * tokens.scale}px`;
 
 // Autocomplete component needs special handling
-const INPUT_LINE_HEIGHT_EM = 1.4375;
+export const INPUT_LINE_HEIGHT_EM = 1.4375;
 const AUTOCOMPLETE_INPUT_PADDING_Y = { small: 2.5, medium: 7 };
 const AUTOCOMPLETE_ROOT_PADDING_BOTTOM = { small: 1, medium: 0 };
 const getAutocompleteRootPaddingTop = (t: SizeTokens): number =>

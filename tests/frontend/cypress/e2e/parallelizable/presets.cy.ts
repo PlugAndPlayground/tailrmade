@@ -59,10 +59,8 @@ describe('presets', () => {
       ids = added.map((node: any) => node.id);
       expect(added).to.have.length(preset.data.nodes.length);
       expect(tc.getNodes()).to.have.length(preset.data.nodes.length);
-      // one group around them, as the preset has
-      expect(tc.getGroups().map((group: any) => group.name)).to.deep.equal([
-        'Settings form',
-      ]);
+      // loose nodes, free to go in a group of the app's own
+      expect(tc.getGroups()).to.have.length(0);
       expect(findIn(added, 'Settings form').getInputData('Template')).to.equal(
         'Settings field',
       );

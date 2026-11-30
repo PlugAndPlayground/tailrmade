@@ -103,10 +103,10 @@
                 },
                 "custom": {},
                 "hidden": false,
-                "nodes": ["ZX3nRPQNA8"],
+                "nodes": ["Gzi3JzYPrK"],
                 "linkedNodes": {}
               },
-              "ZX3nRPQNA8": {
+              "Gzi3JzYPrK": {
                 "type": {
                   "resolvedName": "Container"
                 },
@@ -139,10 +139,10 @@
                 "custom": {},
                 "hidden": false,
                 "parent": "ROOT",
-                "nodes": ["gmK6X7IIrq", "yMihhHOnFg"],
+                "nodes": ["52VRyfhVCp", "itI981M2Lb"],
                 "linkedNodes": {}
               },
-              "gmK6X7IIrq": {
+              "52VRyfhVCp": {
                 "type": {
                   "resolvedName": "DynamicWidget"
                 },
@@ -174,11 +174,11 @@
                 },
                 "custom": {},
                 "hidden": false,
-                "parent": "ZX3nRPQNA8",
+                "parent": "Gzi3JzYPrK",
                 "nodes": [],
                 "linkedNodes": {}
               },
-              "yMihhHOnFg": {
+              "itI981M2Lb": {
                 "type": {
                   "resolvedName": "Container"
                 },
@@ -210,11 +210,11 @@
                 },
                 "custom": {},
                 "hidden": false,
-                "parent": "ZX3nRPQNA8",
-                "nodes": ["Te1HgKlGMo", "LWEfUwWh7F"],
+                "parent": "Gzi3JzYPrK",
+                "nodes": ["9jgVzBhjq0", "yFQAK4OPXZ"],
                 "linkedNodes": {}
               },
-              "Te1HgKlGMo": {
+              "9jgVzBhjq0": {
                 "type": {
                   "resolvedName": "DynamicWidget"
                 },
@@ -246,11 +246,11 @@
                 },
                 "custom": {},
                 "hidden": false,
-                "parent": "yMihhHOnFg",
+                "parent": "itI981M2Lb",
                 "nodes": [],
                 "linkedNodes": {}
               },
-              "LWEfUwWh7F": {
+              "yFQAK4OPXZ": {
                 "type": {
                   "resolvedName": "DynamicWidget"
                 },
@@ -282,7 +282,7 @@
                 },
                 "custom": {},
                 "hidden": false,
-                "parent": "yMihhHOnFg",
+                "parent": "itI981M2Lb",
                 "nodes": [],
                 "linkedNodes": {}
               }
@@ -891,10 +891,10 @@
                 },
                 "custom": {},
                 "hidden": false,
-                "nodes": ["ReLsCEUL6w", "oGqmIAamMP"],
+                "nodes": ["LMTGe4nGM7", "tj92QCkXpC"],
                 "linkedNodes": {}
               },
-              "ReLsCEUL6w": {
+              "LMTGe4nGM7": {
                 "type": {
                   "resolvedName": "Text"
                 },
@@ -913,7 +913,7 @@
                 "nodes": [],
                 "linkedNodes": {}
               },
-              "oGqmIAamMP": {
+              "tj92QCkXpC": {
                 "type": {
                   "resolvedName": "DynamicWidget"
                 },
@@ -1104,23 +1104,6 @@
       "sourceSocketName": "ReactUI",
       "targetNodeId": "ac-page",
       "targetSocketName": "UI template list"
-    }
-  ],
-  "groups": [
-    {
-      "id": "ac-group",
-      "name": "App cards",
-      "color": "#FFA48D",
-      "nodeIds": [
-        "ac-template",
-        "ac-body",
-        "ac-image",
-        "ac-title",
-        "ac-description",
-        "ac-sample",
-        "ac-list",
-        "ac-page"
-      ]
     }
   ]
 }
