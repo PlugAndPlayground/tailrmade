@@ -275,11 +275,7 @@ export class ActionHandler {
       return fn();
     }
     let parts = await this.collect(fn);
-    const undoParts = async () => {
-      for (const part of [...parts.actions].reverse()) {
-        await part.serializableAction.undoAction(part.undoArgs);
-      }
-    };
+    const undoParts = () => this.undoParts(parts.actions);
     if (parts.actions.length > 0) {
       await this.performRawAction(
         new BakedAction(
@@ -312,12 +308,24 @@ export class ActionHandler {
       return { actions, result };
     } catch (error) {
       this.grouped = undefined;
-      for (const part of [...actions].reverse()) {
-        await part.serializableAction.undoAction(part.undoArgs);
-      }
+      await this.undoParts(actions);
       throw error;
     } finally {
       this.grouped = undefined;
+    }
+  }
+
+  // undoes the parts last first; one that can no longer be undone, e.g. as its
+  // node was removed meanwhile, is skipped so the others still are
+  private static async undoParts(actions: BakedAction[]): Promise<void> {
+    for (const part of [...actions].reverse()) {
+      try {
+        await part.serializableAction.undoAction(part.undoArgs);
+      } catch (error) {
+        console.warn(
+          `Could not undo ${part.serializableAction.name}: ${error}`,
+        );
+      }
     }
   }
 
