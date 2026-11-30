@@ -26,6 +26,7 @@ const getNodeCategories = () => ({
   database: require('./utility/database'),
   dataFunctions: require('./data/dataFunctions'),
   statistics: require('./data/statistics'),
+  transformers: require('./transformers/transformersNodes'),
   plotlyChart: require('./draw/graph/plotlyChart'),
   draw: require('./draw/draw'),
   drawCombine: require('./draw/drawCombine'),

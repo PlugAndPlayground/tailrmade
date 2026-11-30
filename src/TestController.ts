@@ -33,6 +33,7 @@ import { AIBackend } from './services/AIBackend';
 import { createTokenInput } from './text/nodeInputs';
 import PPGroup from './classes/groups/GroupClass';
 import { pendingAppRun } from './services/appExecution';
+import { TransformersWorkerClient } from './nodes/transformers/TransformersWorkerClient';
 import {
   GetReplaySettings,
   ReplayProgress,
@@ -63,6 +64,16 @@ export default class TestController {
 
   isSharedNode(node: PPNode): boolean {
     return isSharedNode(node);
+  }
+
+  // Makes the Transformers.js worker report no WebGPU adapter, as headless
+  // Chrome does on CI, also on machines that have a GPU.
+  simulateMissingWebGPU(reason = 'simulated: no graphics adapter') {
+    return TransformersWorkerClient.get().simulateWebGPU({
+      available: false,
+      adapter: '',
+      reason,
+    });
   }
 
   isLoadedAppRunning(): boolean {
