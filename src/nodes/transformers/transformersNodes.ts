@@ -447,7 +447,9 @@ through State is not loaded this way: press Load on the model node.
 
 ## One at a time
 A model generates one answer at a time. Pressing Generate while it is busy
-is ignored (Status.phase "ignored"), not queued.`;
+is ignored (Status.phase "ignored"), not queued. So there is no need to
+disable the button that triggers Generate: wiring "Busy" back into that
+button's "Disabled" makes a loop, and nodes after this one then never run.`;
   }
 
   protected getDefaultIO(): Socket[] {
