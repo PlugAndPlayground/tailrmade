@@ -1,7 +1,7 @@
 # Companion model store
 
 The Companion lives in `magnificus/pnp-companion-2`. This is the contract the
-Transformers.js model node expects from it when its `Storage` input is set to
+"Load Transformers.js model" node expects from it when its `Storage` input is set to
 `Companion folder`. It is not implemented in the Companion yet. Until it is,
 the node stores models in the browser and says so in `Status.message`.
 

@@ -148,18 +148,18 @@ export class TransformersModel extends TransformersNodeBase {
   private loadedOnOpen = false;
 
   public getName(): string {
-    return 'Transformers.js model';
+    return 'Load Transformers.js model';
   }
 
   public getDescription(): string {
-    return 'Downloads and loads a Hugging Face model to run in this browser. Load it once, then wire its handle to Transformers.js generate nodes.';
+    return 'Downloads and loads a Hugging Face model to run in this browser. Load it once, then wire its handle to "Generate text with Transformers.js" nodes.';
   }
 
   public getDocs(): string {
     return `Loads a Transformers.js model in a background worker, so the page
 never freezes. The "Model" output is a small handle
 ({ id, model, task, dtype, device }), not the model: wire it to any number
-of "Transformers.js generate" nodes, or keep it in State. Loading the same
+of "Generate text with Transformers.js" nodes, or keep it in State. Loading the same
 model, dtype and device again returns the same handle and never loads twice.
 
 ## Loading
@@ -398,15 +398,15 @@ export class TransformersGenerate extends TransformersNodeBase {
   private busy = false;
 
   public getName(): string {
-    return 'Transformers.js generate';
+    return 'Generate text with Transformers.js';
   }
 
   public getDescription(): string {
-    return 'Generates text with a model loaded by a Transformers.js model node, streaming it while it writes. Supports chat, tool calls and JSON output.';
+    return 'Generates text with a model loaded by a "Load Transformers.js model" node, streaming it while it writes. Supports chat, tool calls and JSON output.';
   }
 
   public getDocs(): string {
-    return `Wire "Model" from a "Transformers.js model" node and press "Generate"
+    return `Wire "Model" from a "Load Transformers.js model" node and press "Generate"
 (a trigger). Generation runs in a background worker and streams: "Text"
 updates while the model writes and runs downstream nodes, then holds the
 final answer. "Stop" ends it early.
@@ -588,7 +588,7 @@ is ignored (Status.phase "ignored"), not queued.`;
       throw new Error(
         status?.phase === 'error'
           ? `The model did not load: ${status.error}`
-          : 'Connect "Model" to the Model output of a Transformers.js model node.',
+          : 'Connect "Model" to the Model output of a "Load Transformers.js model" node.',
       );
     }
     return handle;

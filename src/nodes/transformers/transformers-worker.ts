@@ -338,7 +338,7 @@ async function generate(
   if (entry && !entry.pipeline) await entry.promise.catch(() => undefined);
   if (!entry?.pipeline) {
     throw new Error(
-      'This model is not loaded in this session. Press Load on its Transformers.js model node first.',
+      'This model is not loaded in this session. Press Load on its "Load Transformers.js model" node first.',
     );
   }
   if (entry.busy) {
