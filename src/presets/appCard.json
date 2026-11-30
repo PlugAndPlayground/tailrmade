@@ -3,7 +3,7 @@
   "id": "appcard",
   "name": "App card",
   "description": "A grid of cards with a picture, a title and a description, one per item, for showcasing apps or anything else",
-  "tags": ["Preset", "Layout", "Template", "Card", "Gallery", "Image"],
+  "tags": ["Preset", "Gallery"],
   "input": {
     "nodeId": "ac-list",
     "socket": "Items"

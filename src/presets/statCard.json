@@ -3,7 +3,7 @@
   "id": "statcard",
   "name": "Stat card",
   "description": "A row of dashboard cards with a large number, a label, a caption and an optional progress bar, one per item",
-  "tags": ["Preset", "Layout", "Template", "Card", "Dashboard", "Stats"],
+  "tags": ["Preset", "Dashboard"],
   "input": {
     "nodeId": "st-list",
     "socket": "Items"

@@ -3,7 +3,7 @@
   "id": "settingsform",
   "name": "Settings form",
   "description": "A form for any JSON: a field per value that suits its type, headings for nested groups, and the edited JSON out",
-  "tags": ["Preset", "Layout", "Template", "Form", "Settings", "Properties"],
+  "tags": ["Preset", "Form", "Settings", "Properties"],
   "input": {
     "nodeId": "sf-list",
     "socket": "Items"
