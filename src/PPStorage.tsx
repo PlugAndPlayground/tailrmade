@@ -201,6 +201,7 @@ export default class PPStorage {
     removeUrlParameter(constants.URL_PARAMETER_NAME.LOADLOCALGRAPH);
     removeUrlParameter(constants.URL_PARAMETER_NAME.LOADREMOTEGRAPH);
     removeUrlParameter(constants.URL_PARAMETER_NAME.NEW);
+    removeUrlParameter(constants.URL_PARAMETER_NAME.APPVIEW);
 
     ActionHandler.setUnsavedChange(false);
     return graphId;
@@ -563,10 +564,20 @@ export default class PPStorage {
     }
   }
 
-  updateLocalURL = (storedGraph: StoredGraph) => {
+  updateLocalURL = (storedGraph: StoredGraph, appView = false) => {
     const urlObj = new URL(window.location.href);
     urlObj.searchParams.delete(constants.URL_PARAMETER_NAME.LOADLOCALGRAPH);
     urlObj.searchParams.delete(constants.URL_PARAMETER_NAME.LOADREMOTEGRAPH);
+    // Kept while it applies to the graph in the URL, so a reload stays in app
+    // view, and dropped once another graph opens.
+    if (!appView) {
+      urlObj.searchParams.delete(constants.URL_PARAMETER_NAME.APPVIEW);
+      const hashParams = new URLSearchParams(urlObj.hash.slice(1));
+      if (hashParams.has(constants.URL_PARAMETER_NAME.APPVIEW)) {
+        hashParams.delete(constants.URL_PARAMETER_NAME.APPVIEW);
+        urlObj.hash = hashParams.toString();
+      }
+    }
     if (storedGraph.isRemote) {
       urlObj.searchParams.set(
         constants.URL_PARAMETER_NAME.LOADREMOTEGRAPH,

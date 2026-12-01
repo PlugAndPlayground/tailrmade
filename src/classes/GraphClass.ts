@@ -1702,7 +1702,7 @@ export default class PPGraph {
     InterfaceController.showSpinner(CONFIGURE_GRAPH_SPINNER_MESSAGE);
 
     console.time('graph_configure');
-    PPStorage.getInstance().updateLocalURL(storedGraph);
+    PPStorage.getInstance().updateLocalURL(storedGraph, options.appView);
     this.setBaselineMetadata(storedGraph);
     this.selection.deselectAllNodesAndResetSelection();
 
@@ -1729,6 +1729,7 @@ export default class PPGraph {
         ...DASHBOARD_DEFAULT,
         ...storedDashboard,
         maximized: storedDashboard?.maximized ?? false,
+        ...(options.appView && { fullscreen: true }),
       },
       [DrawerSide.LEFT]: currentOverlayState.leftSide,
       [DrawerSide.RIGHT]: currentOverlayState.rightSide,
@@ -1737,7 +1738,8 @@ export default class PPGraph {
     InterfaceController.updateOverlayState(overlayWithCurrentDrawerState);
     if (
       isStackLayout() &&
-      (storedDashboard?.visible || storedDashboard?.fullscreen)
+      (storedDashboard?.visible ||
+        overlayWithCurrentDrawerState[DrawerSide.DASHBOARD].fullscreen)
     ) {
       setStackView('ui');
     }

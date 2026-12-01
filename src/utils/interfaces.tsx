@@ -76,6 +76,8 @@ export type InputOverride = {
 
 export type GraphLoadOptions = {
   inputOverrides?: InputOverride[];
+  // Open in app view whatever dashboard mode the graph was saved with.
+  appView?: boolean;
 };
 
 export type SerializedGraph = {

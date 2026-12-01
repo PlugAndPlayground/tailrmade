@@ -1376,7 +1376,12 @@ export const loadGraph = async (urlParams: URLSearchParams) => {
   const createEmptyGraph = urlParams.get(URL_PARAMETER_NAME.NEW); // Create empty graph (REMOVED after load)
   const setSocketData = urlParams.get(URL_PARAMETER_NAME.SETSOCKETDATA); // Set socket data on nodes
   const inputOverrides = parseInputOverrides(setSocketData);
-  const loadOptions: GraphLoadOptions = { inputOverrides };
+  // Any value but 0 or false, including an empty one (?appView), forces app view.
+  const appView = urlParams.get(URL_PARAMETER_NAME.APPVIEW);
+  const loadOptions: GraphLoadOptions = {
+    inputOverrides,
+    appView: appView !== null && !/^(0|false)$/i.test(appView),
+  };
 
   // Debug/settings:
   const toastEverything = urlParams.get(URL_PARAMETER_NAME.TOASTEVERYTHING); // Show all toast notifications
