@@ -111,18 +111,16 @@ people.
 
 ## Connect a custom AI endpoint
 
-1. Open **Settings** from the Companion tray menu and find **Custom AI endpoint**.
-2. Enter your OpenAI-compatible API URL and save. For Ollama, use `http://localhost:11434/v1` and leave the API key blank. For OpenRouter, use `https://openrouter.ai/api/v1` and enter your OpenRouter API key.
-3. In a Tailrmade **AI** node, choose **Custom** as the provider and type the model ID exactly as it appears on your server, such as `qwen3:14b` or `qwen/qwen3-coder`.
-
-If you use the hosted editor with the local Companion, set **AI location** to **Local**.
-
-For headless setups, configure the same endpoint in `.env` and restart the Companion.
+Set the API URL and optional key in the Companion's `.env` file. For a local Ollama server, use the following settings.
 
 ```text
 CUSTOM_AI_URL=http://localhost:11434/v1/chat/completions
 CUSTOM_AI_API_KEY=
 ```
+
+For OpenRouter, use `https://openrouter.ai/api/v1/chat/completions` and set `CUSTOM_AI_API_KEY` to your OpenRouter API key.
+
+Restart the Companion. In a Tailrmade **AI** node, choose **Custom** and type your model ID, such as `qwen3:14b` or `qwen/qwen3-coder`. If you use the hosted editor with the local Companion, set **AI location** to **Local**.
 
 ## Update tailrmade
 
