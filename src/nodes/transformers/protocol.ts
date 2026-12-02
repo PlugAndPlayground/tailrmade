@@ -18,11 +18,9 @@ export const DTYPES = [
   'auto',
 ] as const;
 export const DEVICES = ['auto', 'webgpu', 'wasm'] as const;
-export const STORAGES = ['Browser', 'Companion folder'] as const;
 
 export type ModelDevice = (typeof DEVICES)[number];
 export type ResolvedDevice = Exclude<ModelDevice, 'auto'>;
-export type ModelStorage = (typeof STORAGES)[number];
 
 // What the graph holds instead of the model. It can sit in State, be saved in
 // the file and be wired to many nodes; the worker keeps the model itself.
@@ -73,8 +71,8 @@ export type ModelPhase =
   | 'deleting'
   | 'error';
 
+// The browser's Cache Storage, where Transformers.js keeps model files.
 export interface StorageInfo {
-  mode: 'browser' | 'companion';
   usage?: number;
   quota?: number;
   persisted?: boolean;
@@ -88,7 +86,7 @@ export interface ModelStatus {
   cached: boolean;
   error: string;
   device?: ResolvedDevice;
-  // Plain-language notes, e.g. a fallback from WebGPU or from the Companion.
+  // Plain-language notes, e.g. a fallback from WebGPU to the CPU.
   message: string;
   storage?: StorageInfo;
 }
@@ -169,9 +167,7 @@ export interface GenerateResult {
   stats: GenerateStats;
 }
 
-export interface LoadRequest extends ModelKeyInput {
-  storage: ModelStorage;
-}
+export type LoadRequest = ModelKeyInput;
 
 export interface LoadResult {
   handle: ModelHandle;
@@ -195,11 +191,6 @@ export type WorkerRequest =
   | { id: number; type: 'generate'; request: GenerateRequest }
   | { id: number; type: 'stop'; handleId: string }
   | { id: number; type: 'delete'; request: LoadRequest };
-
-export type WorkerReply =
-  | { id: number; kind: 'progress'; progress: unknown }
-  | { id: number; kind: 'result'; result: unknown }
-  | { id: number; kind: 'error'; error: string };
 
 export const IDLE_STATUS: ModelStatus = {
   phase: 'idle',

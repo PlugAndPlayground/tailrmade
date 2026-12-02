@@ -13,7 +13,6 @@ import type {
   ResolvedDevice,
   StorageInfo,
   WebGPUInfo,
-  WorkerReply,
   WorkerRequest,
 } from './protocol';
 import { EMPTY_STATS, IDLE_STATUS, modelKey } from './protocol';
@@ -27,15 +26,12 @@ import {
 } from './status';
 import { parseToolCalls } from './toolCalls';
 import { HandleRegistry, RegistryEntry } from './handleRegistry';
-import {
-  checkCompanionModelStore,
-  createCompanionModelCache,
-} from './companionModelCache';
+import type { WorkerRpcReply } from '../data/worker/WorkerRpcClient';
 
 type TF = typeof import('@huggingface/transformers');
 
 const scope = self as unknown as {
-  postMessage: (message: WorkerReply) => void;
+  postMessage: (message: WorkerRpcReply) => void;
   onmessage: ((event: MessageEvent<WorkerRequest>) => void) | null;
   navigator: Navigator & { gpu?: any };
 };
@@ -124,50 +120,9 @@ function checkWebGPU(): Promise<WebGPUInfo> {
   return webgpuPromise;
 }
 
-// `env` is global to the library, so anything touching the cache runs one at
-// a time with the store it chose.
-let cacheChain: Promise<unknown> = Promise.resolve();
-function withCache<T>(task: () => Promise<T>): Promise<T> {
-  const run = cacheChain.then(task, task);
-  cacheChain = run.catch(() => undefined);
-  return run;
-}
-
-const companionCache = createCompanionModelCache();
-
-async function useStore(
-  tf: TF,
-  storage: LoadRequest['storage'],
-): Promise<{ mode: StorageInfo['mode']; message: string }> {
-  if (storage === 'Companion folder') {
-    const companion = await checkCompanionModelStore();
-    if (companion.available) {
-      tf.env.useCustomCache = true;
-      tf.env.customCache = companionCache;
-      return {
-        mode: 'companion',
-        message: companion.folder
-          ? `Stored in the Companion folder ${companion.folder}.`
-          : '',
-      };
-    }
-    tf.env.useCustomCache = false;
-    tf.env.customCache = null;
-    tf.env.useBrowserCache = true;
-    return {
-      mode: 'browser',
-      message: `Stored in this browser instead of the Companion folder, because ${companion.reason}.`,
-    };
-  }
-  tf.env.useCustomCache = false;
-  tf.env.customCache = null;
-  tf.env.useBrowserCache = true;
-  return { mode: 'browser', message: '' };
-}
-
-async function storageInfo(mode: StorageInfo['mode']): Promise<StorageInfo> {
-  const info: StorageInfo = { mode };
-  if (mode !== 'browser') return info;
+// Transformers.js keeps model files in the browser's Cache Storage.
+async function storageInfo(): Promise<StorageInfo> {
+  const info: StorageInfo = {};
   try {
     const estimate = await scope.navigator.storage?.estimate?.();
     info.usage = estimate?.usage;
@@ -179,11 +134,7 @@ async function storageInfo(mode: StorageInfo['mode']): Promise<StorageInfo> {
   return info;
 }
 
-const joinMessages = (...parts: string[]) => parts.filter(Boolean).join(' ');
-
-const registry = new HandleRegistry((entry, request, emit) =>
-  withCache(() => loadModel(entry, request, emit)),
-);
+const registry = new HandleRegistry(loadModel);
 
 async function inspectDownload(
   tf: TF,
@@ -229,14 +180,8 @@ async function loadModel(
   entry.webgpu = await checkWebGPU();
   emit({ ...entry.status, phase: 'checking' });
 
-  const store = await useStore(tf, request.storage);
   let { device, message } = resolveDevice(request.device, entry.webgpu);
-  emit({
-    ...entry.status,
-    message: joinMessages(store.message, message),
-    storage: await storageInfo(store.mode),
-    device,
-  });
+  emit({ ...entry.status, message, storage: await storageInfo(), device });
 
   emit(
     statusAfterInspection(
@@ -258,7 +203,7 @@ async function loadModel(
         entry.status,
         await inspectDownload(tf, request, device),
       ),
-      message: joinMessages(store.message, message),
+      message,
       device,
     });
     pipeline = await createPipeline(tf, entry, request, device, emit);
@@ -272,10 +217,7 @@ async function loadModel(
     dtype: request.dtype,
     device,
   };
-  emit({
-    ...readyStatus(entry.status, device),
-    storage: await storageInfo(store.mode),
-  });
+  emit({ ...readyStatus(entry.status, device), storage: await storageInfo() });
   return { handle: entry.handle, status: entry.status, webgpu: entry.webgpu };
 }
 
@@ -287,43 +229,35 @@ async function deleteModel(request: LoadRequest): Promise<DeleteResult> {
       'This model is generating. Stop it before deleting the model.',
     );
   }
-  return withCache(async () => {
-    const tf = await loadTransformers();
-    if (entry) {
-      registry.delete(key);
-      try {
-        await entry.pipeline?.dispose?.();
-      } catch {
-        // Disposing frees GPU memory early; failing to is not fatal.
-      }
+  const tf = await loadTransformers();
+  if (entry) {
+    registry.delete(key);
+    try {
+      await entry.pipeline?.dispose?.();
+    } catch {
+      // Disposing frees GPU memory early; failing to is not fatal.
     }
-    const store = await useStore(tf, request.storage);
-    const webgpu = await checkWebGPU();
-    const device =
-      entry?.handle?.device ??
-      (request.device === 'wasm' || !webgpu.available ? 'wasm' : 'webgpu');
-    const result = await tf.ModelRegistry.clear_pipeline_cache(
-      request.task,
-      request.model,
-      { device, dtype: request.dtype as any },
-    );
-    const where =
-      store.mode === 'companion' ? 'the Companion folder' : 'this browser';
-    return {
-      filesDeleted: result.filesDeleted,
-      filesCached: result.filesCached,
-      status: {
-        ...IDLE_STATUS,
-        message: joinMessages(
-          store.message,
-          result.filesDeleted
-            ? `Deleted ${result.filesDeleted} model files from ${where}.`
-            : `No files of this model were stored in ${where}.`,
-        ),
-        storage: await storageInfo(store.mode),
-      },
-    };
-  });
+  }
+  const webgpu = await checkWebGPU();
+  const device =
+    entry?.handle?.device ??
+    (request.device === 'wasm' || !webgpu.available ? 'wasm' : 'webgpu');
+  const result = await tf.ModelRegistry.clear_pipeline_cache(
+    request.task,
+    request.model,
+    { device, dtype: request.dtype as any },
+  );
+  return {
+    filesDeleted: result.filesDeleted,
+    filesCached: result.filesCached,
+    status: {
+      ...IDLE_STATUS,
+      message: result.filesDeleted
+        ? `Deleted ${result.filesDeleted} model files from this browser.`
+        : 'No files of this model were stored in this browser.',
+      storage: await storageInfo(),
+    },
+  };
 }
 
 function removeSpecialTokens(text: string, tokenizer: any): string {
@@ -465,7 +399,7 @@ function stop(handleId: string): { stopped: boolean } {
 scope.onmessage = async ({ data }) => {
   const { id } = data;
   const progress = (value: unknown) =>
-    scope.postMessage({ id, kind: 'progress', progress: value });
+    scope.postMessage({ id, progress: value });
   try {
     let result: unknown;
     switch (data.type) {
@@ -489,11 +423,10 @@ scope.onmessage = async ({ data }) => {
         result = await deleteModel(data.request);
         break;
     }
-    scope.postMessage({ id, kind: 'result', result });
+    scope.postMessage({ id, result });
   } catch (error) {
     scope.postMessage({
       id,
-      kind: 'error',
       error: error instanceof Error ? error.message : String(error),
     });
   }

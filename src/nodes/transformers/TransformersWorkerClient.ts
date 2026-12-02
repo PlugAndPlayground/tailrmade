@@ -1,3 +1,4 @@
+import { WorkerRpcClient } from '../data/worker/WorkerRpcClient';
 import type {
   DeleteResult,
   GenerateProgress,
@@ -7,15 +8,8 @@ import type {
   LoadResult,
   ModelStatus,
   WebGPUInfo,
-  WorkerReply,
   WorkerRequest,
 } from './protocol';
-
-type Pending = {
-  resolve: (value: any) => void;
-  reject: (error: Error) => void;
-  onProgress?: (progress: any) => void;
-};
 
 type DistributiveOmit<T, K extends keyof any> = T extends unknown
   ? Omit<T, K>
@@ -24,14 +18,17 @@ type DistributiveOmit<T, K extends keyof any> = T extends unknown
 // One worker for every Transformers.js node, because the models live in its
 // registry: a model loaded by one node is used by all the nodes wired to it.
 // Unlike the Statistics worker it is never terminated when a node is removed,
-// and there is no timeout, since a first download can take many minutes.
+// and there is no timeout, since a first download can take many minutes. A
+// crashed worker takes its models with it; the next request starts a new one.
 export class TransformersWorkerClient {
   private static instance: TransformersWorkerClient | undefined;
-  private worker?: Worker;
-  private nextId = 0;
-  private pending = new Map<number, Pending>();
+  private rpc: WorkerRpcClient;
 
-  constructor(private createWorker: () => Worker) {}
+  constructor(createWorker: () => Worker) {
+    this.rpc = new WorkerRpcClient(createWorker, {
+      name: 'Transformers.js worker',
+    });
+  }
 
   static get(): TransformersWorkerClient {
     TransformersWorkerClient.instance ??= new TransformersWorkerClient(
@@ -44,47 +41,11 @@ export class TransformersWorkerClient {
     return TransformersWorkerClient.instance;
   }
 
-  private ensureWorker(): Worker {
-    if (this.worker) return this.worker;
-    const worker = this.createWorker();
-    this.worker = worker;
-    worker.onmessage = ({ data }: MessageEvent<WorkerReply>) => {
-      const request = this.pending.get(data.id);
-      if (!request) return;
-      if (data.kind === 'progress') {
-        request.onProgress?.(data.progress);
-        return;
-      }
-      this.pending.delete(data.id);
-      if (data.kind === 'error') request.reject(new Error(data.error));
-      else request.resolve(data.result);
-    };
-    worker.onerror = (event) => {
-      event.preventDefault?.();
-      this.reset(
-        new Error(event.message || 'The Transformers.js worker stopped.'),
-      );
-    };
-    worker.onmessageerror = () =>
-      this.reset(new Error('Could not read the Transformers.js worker reply.'));
-    return worker;
-  }
-
   private send<T>(
     message: DistributiveOmit<WorkerRequest, 'id'>,
     onProgress?: (progress: any) => void,
-    worker: Worker = this.ensureWorker(),
   ): Promise<T> {
-    return new Promise<T>((resolve, reject) => {
-      const id = ++this.nextId;
-      this.pending.set(id, { resolve, reject, onProgress });
-      try {
-        worker.postMessage({ ...message, id });
-      } catch (error) {
-        this.pending.delete(id);
-        reject(error);
-      }
-    });
+    return this.rpc.request(message, onProgress);
   }
 
   checkWebGPU(): Promise<WebGPUInfo> {
@@ -116,13 +77,5 @@ export class TransformersWorkerClient {
 
   deleteModel(request: LoadRequest): Promise<DeleteResult> {
     return this.send({ type: 'delete', request });
-  }
-
-  // A crashed worker takes its models with it; the next request starts a new one.
-  private reset(error: Error): void {
-    this.worker?.terminate();
-    this.worker = undefined;
-    for (const request of this.pending.values()) request.reject(error);
-    this.pending.clear();
   }
 }

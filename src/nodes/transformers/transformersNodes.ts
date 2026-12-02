@@ -5,11 +5,7 @@ import {
   NodeExecutionWarning,
   PNPCustomStatus,
 } from '../../classes/ErrorClass';
-import {
-  CompanionRisk,
-  ModelDownloadRisk,
-  NodeRisk,
-} from '../../classes/NodeRisk';
+import { ModelDownloadRisk, NodeRisk } from '../../classes/NodeRisk';
 import InterfaceController, { ListenEvent } from '../../InterfaceController';
 import {
   isNodeExecutionAllowed,
@@ -43,8 +39,6 @@ import {
   ModelDevice,
   ModelHandle,
   ModelStatus,
-  ModelStorage,
-  STORAGES,
   TASKS,
   WebGPUInfo,
   isModelHandle,
@@ -135,7 +129,6 @@ export const modelInputName = 'Model';
 const taskName = 'Task';
 const dtypeName = 'Dtype';
 const deviceName = 'Device';
-const storageName = 'Storage';
 const loadName = 'Load';
 const deleteName = 'Delete model';
 const loadOnOpenName = 'Load on open';
@@ -181,18 +174,15 @@ reason } from a check that downloads nothing. WebGPU needs a recent Chrome or
 Edge with a graphics card. Gemma 4 E2B q4f16 is about 3.1 GB.
 
 ## Storage
-"Browser" keeps the files in this site's browser storage, shared by every
-app on this site; Status.storage shows usage and quota. "Companion folder"
-keeps them in a folder the tailrmade Companion manages, so they survive
-clearing site data and can be copied to other machines; when the Companion
-is not running it uses the browser and Status.message says so.
-"Delete model" removes this model's files from the chosen storage.`;
+Model files are kept in this site's browser storage, shared by every app on
+this site, so a model downloads once. Status.storage shows usage and quota.
+"Delete model" removes this model's files.`;
   }
 
   public getRisks(): NodeRisk[] {
     const model = this.getStaticInputData(modelInputName);
     const size = Number(this.getInputData(knownSizeName)) || 0;
-    const risks: NodeRisk[] = [
+    return [
       new ModelDownloadRisk(
         model.known && typeof model.value === 'string'
           ? model.value
@@ -200,11 +190,6 @@ is not running it uses the browser and Status.message says so.
         size > 0 ? formatBytes(size) : undefined,
       ),
     ];
-    const storage = this.getStaticInputData(storageName);
-    if (!storage.known || storage.value === 'Companion folder') {
-      risks.push(new CompanionRisk('model folder'));
-    }
-    return risks;
   }
 
   protected getDefaultIO(): Socket[] {
@@ -232,12 +217,6 @@ is not running it uses the browser and Status.message says so.
         deviceName,
         new EnumType(options(DEVICES), undefined, true),
         'auto',
-      ),
-      new Socket(
-        SOCKET_TYPE.IN,
-        storageName,
-        new EnumType(options(STORAGES), undefined, true),
-        'Browser',
       ),
       new Socket(
         SOCKET_TYPE.IN,
@@ -293,7 +272,6 @@ is not running it uses the browser and Status.message says so.
       task: this.getInputData(taskName) || DEFAULT_TASK,
       dtype: this.getInputData(dtypeName) || DEFAULT_DTYPE,
       device: (this.getInputData(deviceName) || 'auto') as ModelDevice,
-      storage: (this.getInputData(storageName) || 'Browser') as ModelStorage,
     };
   }
 
@@ -330,14 +308,12 @@ is not running it uses the browser and Status.message says so.
         this.setOutputData(modelInputName, null);
       }
       await this.pusher.flush();
-      if (request.storage === 'Browser') {
-        // Ask before the first big download, so Chrome does not evict the
-        // model under storage pressure. persist() only exists on the page.
-        try {
-          await navigator.storage?.persist?.();
-        } catch {
-          // Not granted; the files are still cached, just evictable.
-        }
+      // Ask before the first big download, so Chrome does not evict the
+      // model under storage pressure. persist() only exists on the page.
+      try {
+        await navigator.storage?.persist?.();
+      } catch {
+        // Not granted; the files are still cached, just evictable.
       }
       try {
         const result = await TransformersWorkerClient.get().load(

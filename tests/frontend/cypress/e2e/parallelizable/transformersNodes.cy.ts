@@ -120,7 +120,7 @@ describe('Transformers.js nodes', () => {
       expect(status.phase, status.error).to.eq('ready');
       expect(status.device).to.eq('wasm');
       expect(status.totalBytes).to.be.greaterThan(1000);
-      expect(status.storage.mode).to.eq('browser');
+      expect(status.storage).to.be.an('object');
       expect(testController.getNodeOutputValue('TJM1', 'Ready')).to.eq(true);
       const handle = testController.getNodeOutputValue('TJM1', 'Model');
       expect(handle).to.include({
@@ -197,20 +197,16 @@ describe('Transformers.js nodes', () => {
       });
   });
 
-  it('falls back on auto, and from Companion folder to the browser', () => {
+  it('falls back to the CPU on auto and says so', () => {
     doWithTestController(async (testController) => {
       await testController.simulateMissingWebGPU('no adapter in this test');
       await testController.addNode('TransformersModel', 'TJC');
       setModelInputs(testController, 'TJC', 'auto');
-      testController.setNodeInputValue('TJC', 'Storage', 'Companion folder');
       const kinds = testController
         .getNodeByID('TJC')
         .getRisks()
         .map((risk) => risk.kind);
-      expect(kinds).to.deep.eq(['model-download', 'companion']);
-    });
-    cy.intercept('GET', 'http://localhost:6655/models', {
-      forceNetworkError: true,
+      expect(kinds).to.deep.eq(['model-download']);
     });
     cy.window()
       .its('testController')
@@ -218,8 +214,6 @@ describe('Transformers.js nodes', () => {
         await testController.getNodeByID('TJC').loadModel();
         const status = testController.getNodeOutputValue('TJC', 'Status');
         expect(status.phase, status.error).to.eq('ready');
-        expect(status.storage.mode).to.eq('browser');
-        expect(status.message).to.contain('instead of the Companion folder');
         // auto says it fell back to the CPU.
         expect(status.device).to.eq('wasm');
         expect(status.message).to.contain(

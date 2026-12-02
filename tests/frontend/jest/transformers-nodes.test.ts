@@ -1,5 +1,6 @@
 import { parseToolCalls } from '../../../src/nodes/transformers/toolCalls';
 import { HandleRegistry } from '../../../src/nodes/transformers/handleRegistry';
+import { WorkerRpcClient } from '../../../src/nodes/data/worker/WorkerRpcClient';
 import {
   IDLE_STATUS,
   isModelHandle,
@@ -21,12 +22,6 @@ import {
   toolNames,
 } from '../../../src/nodes/transformers/status';
 import {
-  checkCompanionModelStore,
-  companionModelUrl,
-  createCompanionModelCache,
-} from '../../../src/nodes/transformers/companionModelCache';
-import {
-  CompanionRisk,
   ModelDownloadRisk,
   getRiskLevel,
   requiresAppRiskReview,
@@ -136,10 +131,9 @@ describe('model handles', () => {
     task: 'text-generation',
     dtype: 'q4f16',
     device: 'auto',
-    storage: 'Browser',
   };
 
-  it('keys on model, task, dtype and device, not storage', () => {
+  it('keys on model, task, dtype and device', () => {
     expect(modelKey(request)).toBe(
       modelKey({ ...request, model: ` ${request.model} ` }),
     );
@@ -171,10 +165,7 @@ describe('model handles', () => {
     const second = jest.fn();
     const a = registry.load(request, first);
     // Same key while loading joins the load and sees its current progress.
-    const b = registry.load(
-      { ...request, storage: 'Companion folder' },
-      second,
-    );
+    const b = registry.load({ ...request, model: ` ${request.model}` }, second);
     expect(second).toHaveBeenCalledWith(
       expect.objectContaining({
         status: expect.objectContaining({ phase: 'downloading', progress: 40 }),
@@ -344,56 +335,6 @@ describe('generate inputs', () => {
   });
 });
 
-describe('Companion model store', () => {
-  const key =
-    'https://huggingface.co/onnx-community/gemma-4-E2B-it-ONNX/resolve/main/config.json';
-
-  it('falls back with a reason when the Companion is missing or old', async () => {
-    const down = jest.fn().mockRejectedValue(new TypeError('Failed to fetch'));
-    expect(await checkCompanionModelStore('http://c', down)).toEqual({
-      available: false,
-      reason: 'the Companion is not running at http://c',
-    });
-    const old = jest.fn().mockResolvedValue(new Response('', { status: 404 }));
-    expect((await checkCompanionModelStore('http://c', old)).reason).toContain(
-      'too old',
-    );
-    const ok = jest
-      .fn()
-      .mockResolvedValue(
-        new Response(JSON.stringify({ folder: '/models', writable: true })),
-      );
-    expect(await checkCompanionModelStore('http://c', ok)).toEqual({
-      available: true,
-      folder: '/models',
-    });
-  });
-
-  it('maps match, put and delete onto the Companion endpoints', async () => {
-    const calls: Array<[string, RequestInit | undefined]> = [];
-    const fetchImpl = jest.fn(async (url: string, init?: RequestInit) => {
-      calls.push([url, init]);
-      if (!init?.method) return new Response('{}', { status: 200 });
-      return new Response(null, { status: 204 });
-    });
-    const cache = createCompanionModelCache('http://c', fetchImpl as any);
-    expect(await cache.match('/models/local/config.json')).toBeUndefined();
-    expect(await cache.match(key)).toBeInstanceOf(Response);
-    await cache.put(
-      key,
-      new Response('abc', { headers: { 'content-type': 'application/json' } }),
-    );
-    expect(await cache.delete(key)).toBe(true);
-    const url = companionModelUrl(key, 'http://c');
-    expect(url).toBe(`http://c/models/${encodeURIComponent(key)}`);
-    expect(calls.map(([u, init]) => [u, init?.method])).toEqual([
-      [url, undefined],
-      [url, 'PUT'],
-      [url, 'DELETE'],
-    ]);
-  });
-});
-
 describe('model risks', () => {
   it('names Hugging Face, the model and its size, without needing review', () => {
     const risk = new ModelDownloadRisk(
@@ -407,13 +348,26 @@ describe('model risks', () => {
     expect(requiresAppRiskReview([{ risk, nodes: [] }])).toBe(false);
   });
 
-  it('needs review when the model is chosen while running or uses the Companion', () => {
-    const dynamic = new ModelDownloadRisk();
-    expect(getRiskLevel(dynamic)).toBe('dynamic');
-    expect(
-      requiresAppRiskReview([
-        { risk: new CompanionRisk('model folder'), nodes: [] },
-      ]),
-    ).toBe(true);
+  it('is dynamic when the model is chosen while running', () => {
+    expect(getRiskLevel(new ModelDownloadRisk())).toBe('dynamic');
+  });
+});
+
+describe('shared worker client', () => {
+  it('passes progress on before the result, with no timeout by default', async () => {
+    jest.useFakeTimers();
+    const worker: any = { postMessage: jest.fn(), terminate: jest.fn() };
+    const rpc = new WorkerRpcClient(() => worker as Worker, { name: 'Test' });
+    const onProgress = jest.fn();
+    const done = rpc.request({ type: 'load' }, onProgress);
+    expect(worker.postMessage).toHaveBeenCalledWith({ type: 'load', id: 1 });
+    jest.advanceTimersByTime(60 * 60 * 1000);
+    worker.onmessage({ data: { id: 1, progress: 40 } });
+    worker.onmessage({ data: { id: 1, progress: 80 } });
+    worker.onmessage({ data: { id: 1, result: 'ready' } });
+    await expect(done).resolves.toBe('ready');
+    expect(onProgress.mock.calls).toEqual([[40], [80]]);
+    expect(worker.terminate).not.toHaveBeenCalled();
+    jest.useRealTimers();
   });
 });
