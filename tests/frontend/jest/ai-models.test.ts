@@ -1,9 +1,11 @@
 import {
+  AI_AGENT_PROVIDERS,
   AI_PROVIDERS,
   DEFAULT_MODEL,
   getAIAgentModelsForProvider,
   getAIAgentProvider,
   getAIModelsForProvider,
+  getAIResponseText,
   normalizeAIAgentModel,
   normalizeAIModel,
   type AIProvider,
@@ -89,13 +91,44 @@ describe('current AI models', () => {
       provider.models.map((model) => model.value),
     );
     expect(new Set(ids).size).toBe(ids.length);
-    for (const provider of AI_PROVIDERS) {
+    for (const provider of AI_AGENT_PROVIDERS) {
       expect(
         getAIAgentModelsForProvider(provider.value).some(
           (model) => model.value === provider.defaultModel,
         ),
       ).toBe(true);
     }
+  });
+
+  it('sends a manually entered custom model using Chat Completions', () => {
+    expect(getAIModelsForProvider('custom')).toEqual([]);
+    expect(normalizeAIModel('custom')).toBe('');
+    expect(normalizeAIModel('custom', 'kimi-k2.6')).toBe('kimi-k2.6');
+    const model = normalizeAIModel('custom', ' test/model:latest ');
+    const prepared = prepareAIProviderTurn({
+      provider: 'custom',
+      model,
+      message: 'Hello',
+      maxTokens: 64,
+      options: { stream: true, max_completion_tokens: 999 },
+    });
+    expect(prepared.body).toEqual({
+      model: 'test/model:latest',
+      messages: [{ role: 'user', content: 'Hello' }],
+      max_tokens: 64,
+    });
+    const response = {
+      choices: [
+        {
+          message: { role: 'assistant', content: 'Hello back' },
+          finish_reason: 'stop',
+        },
+      ],
+    };
+    expect(parseAIProviderTurn('custom', response, prepared.state).text).toBe(
+      'Hello back',
+    );
+    expect(getAIResponseText('custom', response)).toBe('Hello back');
   });
 
   it.each<[AIProvider, string, string]>([
