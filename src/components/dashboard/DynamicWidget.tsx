@@ -35,6 +35,7 @@ import { DATA_DASHBOARD_WIDGET } from '../../utils/constants';
 import { DynamicWidgetName } from '../../utils/constants_shared';
 import { dynamicWidgetDefaultProps } from '../../utils/surfaceTree';
 import { TemplateInstanceContext } from './templateInstance';
+import { isTemplatePlacement } from '../../utils/templateOwner';
 import { ColorSetting, colorSettingToCss } from '../../utils/themeColors';
 
 export type DynamicWidgetBaseProps = {
@@ -276,21 +277,27 @@ export const DynamicWidget = (props: Partial<DynamicWidgetProps>) => {
 
   const parentDirection = useParentDirection(parent);
 
-  // double-clicking an embedded UI page in edit mode dives into it
-  // (makes it the edited surface; the breadcrumb navigates back up)
+  // double-clicking an embedded UI page, or a UI template placement, in edit
+  // mode dives into that page (or the template's body page): it becomes the
+  // edited surface and the breadcrumb navigates back up
   const layoutableElement = props.id
     ? getLayoutableElement(props.id)
     : undefined;
+  const relatedNode = layoutableElement?.getRelatedNode();
+  const placement = isTemplatePlacement(relatedNode) ? relatedNode : undefined;
+  const diveTarget = layoutableElement?.isSurface()
+    ? relatedNode
+    : placement?.getTemplateBodySurface();
   const handleDive =
-    isEditMode && layoutableElement?.isSurface()
+    isEditMode && diveTarget
       ? (event: React.MouseEvent) => {
           event.stopPropagation();
-          InterfaceController.showSurface(
-            layoutableElement.getRelatedNode().id,
-            'dive',
-          );
+          InterfaceController.showSurface(diveTarget.id, 'dive');
         }
       : undefined;
+  const diveTitle = placement
+    ? 'Double-click to edit this UI template'
+    : 'Double-click to edit this UI page';
 
   return (
     <DynamicWidgetView
@@ -303,7 +310,7 @@ export const DynamicWidget = (props: Partial<DynamicWidgetProps>) => {
       parentDirection={parentDirection}
       innerRef={(ref) => ref && connect(drag(ref))}
       onDoubleClick={handleDive}
-      title={handleDive ? 'Double-click to edit this UI page' : undefined}
+      title={handleDive ? diveTitle : undefined}
     />
   );
 };
