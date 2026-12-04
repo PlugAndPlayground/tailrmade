@@ -36,6 +36,7 @@ import {
 import { findEmbeddingsOf } from './nodes/layout/surfaceSync';
 import {
   extractSelectionToMacro,
+  extractSelectionToUITemplate,
   groupSelection,
   ungroupSelection,
 } from './actions/graphActions';
@@ -499,6 +500,13 @@ export default class InterfaceController {
           case 'KeyU':
             void combineSelectedLayoutablesIntoSurface();
             break;
+          case 'KeyT': {
+            const selectedNodes = PPGraph.currentGraph.selection.selectedNodes;
+            if (selectedNodes.length > 0) {
+              void extractSelectionToUITemplate(selectedNodes);
+            }
+            break;
+          }
           case 'KeyM': {
             const selectedNodes = PPGraph.currentGraph.selection.selectedNodes;
             if (selectedNodes.length > 0) {
