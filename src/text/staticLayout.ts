@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react';
 import { TRgba } from '../utils/color';
 import { getBasicLayoutStyles } from '../utils/layoutableHelpers';
 import { colorSettingToCss } from '../utils/themeColors';
+import { staticTextWidth } from './model';
 
 const TEXT_PROP_KEYS = new Set([
   'content',
@@ -9,6 +10,8 @@ const TEXT_PROP_KEYS = new Set([
   'tone',
   'alignment',
   'customStyles',
+  // static Text's own sizing - not a placement prop, see staticTextWidth
+  'width',
   'id',
   'index',
 ]);
@@ -35,13 +38,22 @@ export function resolveStaticTextFrameStyle(
   props: Record<string, unknown>,
   parentDirection: 'row' | 'column',
 ): CSSProperties {
-  // Keep ordinary static Text exactly as it was. A layout frame is only
-  // needed when a converted widget actually brought placement props along.
+  const width = staticTextWidth(props);
+  // ordinary static Text only sizes its width; a full layout frame is only
+  // needed when a converted widget actually brought placement props along
   if (Object.keys(getStaticTextPlacementProps(props)).length === 0) {
-    return { width: '100%' };
+    const {
+      width: cssWidth,
+      flexGrow,
+      flexShrink,
+      flexBasis,
+      minWidth,
+    } = getBasicLayoutStyles(width, 'auto', parentDirection, {
+      wrapsWhenHugging: true,
+    });
+    return { width: cssWidth, flexGrow, flexShrink, flexBasis, minWidth };
   }
 
-  const width = typeof props.width === 'string' ? props.width : '100%';
   const height = typeof props.height === 'string' ? props.height : 'auto';
   const background =
     typeof props.background === 'object' && props.background !== null
@@ -52,7 +64,9 @@ export function resolveStaticTextFrameStyle(
     : undefined;
 
   return {
-    ...getBasicLayoutStyles(width, height, parentDirection),
+    ...getBasicLayoutStyles(width, height, parentDirection, {
+      wrapsWhenHugging: true,
+    }),
     flexDirection:
       props.flexDirection === 'row' || props.flexDirection === 'column'
         ? props.flexDirection

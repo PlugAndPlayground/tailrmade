@@ -27,6 +27,7 @@ import {
 } from '../../utils/layoutableHelpers';
 import InterfaceController from '../../InterfaceController';
 import {
+  textEditOutlineSx,
   useHoverEvents,
   useIsGraphOnScreen,
   useParentDirection,
@@ -35,6 +36,7 @@ import { DATA_DASHBOARD_WIDGET } from '../../utils/constants';
 import { DynamicWidgetName } from '../../utils/constants_shared';
 import { dynamicWidgetDefaultProps } from '../../utils/surfaceTree';
 import { TemplateInstanceContext } from './templateInstance';
+import { isTemplatePlacement } from '../../utils/templateOwner';
 import { ColorSetting, colorSettingToCss } from '../../utils/themeColors';
 
 export type DynamicWidgetBaseProps = {
@@ -153,7 +155,10 @@ export const DynamicWidgetView = (viewProps: DynamicWidgetViewProps) => {
   const handleSelectNode = handleNodeSelection(layoutableElement);
   const showButton = graphOnScreen && !isEditMode && !isSurfacePreview;
 
-  const style = getBasicLayoutStyles(width, height, parentDirection);
+  const isText = layoutableElement.isTextWidget?.() ?? false;
+  const style = getBasicLayoutStyles(width, height, parentDirection, {
+    wrapsWhenHugging: isText,
+  });
 
   // In a placement the widget renders from that placement's snapshot, through
   // the channel a linked ReactUI output already uses. An inner node that has not
@@ -225,6 +230,7 @@ export const DynamicWidgetView = (viewProps: DynamicWidgetViewProps) => {
         padding: `${padding[0]}px ${padding[1]}px ${padding[2]}px ${padding[3]}px`,
         minWidth,
         ...style,
+        ...(isEditMode && isText ? textEditOutlineSx : {}),
       }}
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
@@ -276,21 +282,27 @@ export const DynamicWidget = (props: Partial<DynamicWidgetProps>) => {
 
   const parentDirection = useParentDirection(parent);
 
-  // double-clicking an embedded UI page in edit mode dives into it
-  // (makes it the edited surface; the breadcrumb navigates back up)
+  // double-clicking an embedded UI page, or a UI template placement, in edit
+  // mode dives into that page (or the template's body page): it becomes the
+  // edited surface and the breadcrumb navigates back up
   const layoutableElement = props.id
     ? getLayoutableElement(props.id)
     : undefined;
+  const relatedNode = layoutableElement?.getRelatedNode();
+  const placement = isTemplatePlacement(relatedNode) ? relatedNode : undefined;
+  const diveTarget = layoutableElement?.isSurface()
+    ? relatedNode
+    : placement?.getTemplateBodySurface();
   const handleDive =
-    isEditMode && layoutableElement?.isSurface()
+    isEditMode && diveTarget
       ? (event: React.MouseEvent) => {
           event.stopPropagation();
-          InterfaceController.showSurface(
-            layoutableElement.getRelatedNode().id,
-            'dive',
-          );
+          InterfaceController.showSurface(diveTarget.id, 'dive');
         }
       : undefined;
+  const diveTitle = placement
+    ? 'Double-click to edit this UI template'
+    : 'Double-click to edit this UI page';
 
   return (
     <DynamicWidgetView
@@ -303,7 +315,7 @@ export const DynamicWidget = (props: Partial<DynamicWidgetProps>) => {
       parentDirection={parentDirection}
       innerRef={(ref) => ref && connect(drag(ref))}
       onDoubleClick={handleDive}
-      title={handleDive ? 'Double-click to edit this UI page' : undefined}
+      title={handleDive ? diveTitle : undefined}
     />
   );
 };

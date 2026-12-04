@@ -218,6 +218,10 @@ appended.
     return true;
   }
 
+  public isTextWidget(): boolean {
+    return true;
+  }
+
   public getWidgetProps(): WidgetProps {
     return {
       // both defer to the app theme, like static text

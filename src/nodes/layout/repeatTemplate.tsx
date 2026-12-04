@@ -202,6 +202,12 @@ export const RepeatTemplateWidget: React.FunctionComponent<
   const shownRows = rows.filter(
     (row) => !row.place || !isInsideCollapsed(row.place.path, collapsed),
   );
+  // one column is a list, several is a grid, and a row direction with one
+  // column lays every row out side by side - all the same node
+  const tracks =
+    direction === 'row' && columns === 1
+      ? Math.max(1, shownRows.length)
+      : columns;
 
   return (
     <Box
@@ -210,14 +216,12 @@ export const RepeatTemplateWidget: React.FunctionComponent<
         display: 'grid',
         gap: `${gap}px`,
         width: '100%',
-        // one column is a list, several is a grid, and a row direction with one
-        // column lays every row out side by side - all the same node
+        // with a min column width a page too narrow for every track wraps
+        // them, so a row of tiles becomes a grid and a phone shows one column
         gridTemplateColumns:
-          direction === 'row' && columns === 1
-            ? `repeat(${shownRows.length}, minmax(0, 1fr))`
-            : minColumnWidth > 0
-              ? responsiveColumns(columns, gap, minColumnWidth)
-              : `repeat(${columns}, minmax(0, 1fr))`,
+          minColumnWidth > 0
+            ? responsiveColumns(tracks, gap, minColumnWidth)
+            : `repeat(${tracks}, minmax(0, 1fr))`,
       }}
     >
       {shownRows.map((row) => {
@@ -362,7 +366,10 @@ reorder. "${maxItemsSocketName}" caps the rows; each one runs the template once.
 "${directionSocketName}" and "${columnsSocketName}" set the layout. With
 "${minColumnWidthSocketName}" above 0, "${columnsSocketName}" is the most there
 are: a narrower page gets fewer, so no column is narrower than that, as cards
-in a grid want.
+in a grid want. A "row" with one column puts every entry side by side and wraps
+them the same way. To give tiles or cards a width, set
+"${minColumnWidthSocketName}" here, not a fixed width on a widget inside the
+template: a fixed width cannot wrap, so a phone cuts it off.
 
 "${expandSocketName}" shows nested JSON as one row per value at any depth, as
 a settings form does. A nested object or list gets a row of its own before its

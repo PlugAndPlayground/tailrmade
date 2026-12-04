@@ -14,6 +14,7 @@ export const URL_PARAMETER_NAME = {
   LOADLOCALGRAPH: 'loadLocalGraph',
   LOADREMOTEGRAPH: 'loadRemoteGraph',
   SETSOCKETDATA: 'setSocketData',
+  APPVIEW: 'appView',
 };
 
 export const GET_STARTED_GRAPH = 'Welcome to Tailrmade';

@@ -525,12 +525,14 @@ export const Toolbox: React.FC<ToolboxProps> = ({ addToDashboard }) => {
                 left: 0,
                 height: '100%',
                 zIndex: TOOLBOX_Z_INDEX,
+                pointerEvents: 'none',
               }
             : {},
         },
         paper: {
           sx: {
             position: 'relative',
+            pointerEvents: 'auto',
             width: TOOLBOX_WIDTH,
             border: 'none',
             overflowX: 'hidden',

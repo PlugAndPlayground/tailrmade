@@ -76,6 +76,8 @@ export type InputOverride = {
 
 export type GraphLoadOptions = {
   inputOverrides?: InputOverride[];
+  // Open in app view whatever dashboard mode the graph was saved with.
+  appView?: boolean;
 };
 
 export type SerializedGraph = {
@@ -249,6 +251,9 @@ export interface Layoutable {
   // widget-specific controls for the dashboard inspector
   getDashboardSettings?(): React.ReactNode;
   isEditableInSurfaceEditMode?(): boolean;
+  // true for text widgets: they wrap rather than overflow when hugging in a
+  // row (see getBasicLayoutStyles) and get the text edit outline
+  isTextWidget?(): boolean;
   getRelatedNode(): PPNode;
   isContainer(): boolean;
   isModalDialog?(): boolean;
