@@ -48,6 +48,7 @@ import DeleteIcon from '@mui/icons-material/Delete';
 import AddIcon from '@mui/icons-material/Add';
 import {
   extractSelectionToMacro,
+  extractSelectionToUITemplate,
   groupSelection,
   ungroupSelection,
 } from '../../actions/graphActions';
@@ -303,6 +304,19 @@ export const NodeContextMenu = (props) => {
             <ListItemText>Combine into UI page</ListItemText>
             <Typography variant="body2" color="text.secondary">
               {'Shift+U'}
+            </Typography>
+          </MenuItem>
+        )}
+        {areLayoutableNodesSelected && (
+          <MenuItem
+            onClick={() => void extractSelectionToUITemplate(selectedNodes)}
+          >
+            <ListItemIcon>
+              <AddIcon fontSize="small" />
+            </ListItemIcon>
+            <ListItemText>Extract to UI template</ListItemText>
+            <Typography variant="body2" color="text.secondary">
+              {'Shift+T'}
             </Typography>
           </MenuItem>
         )}

@@ -18,6 +18,17 @@ The nodes that make this work:
 
 ## Build a template
 
+### Extract from existing widgets
+
+1. Select the widgets, or the UI page holding them, that should become the template
+2. Right-click and select "Extract to UI template" or press `Shift` + `T`
+
+- The selected nodes are framed by a new UI template. Loose widgets are combined on a new UI page, which becomes the template's body
+- Values coming in from outside the selection become parameters, and values going out become outputs
+- A "Place template" node shows the template where the selection was shown before
+
+### Build one from scratch
+
 1. Add a "UI template" node from the node search
 2. Optionally - Give it a name in the node inspector. Placements refer to the template by this name.
 3. Add the widgets you need inside the frame, and set the values every copy should start from
