@@ -154,7 +154,9 @@ export const DynamicWidgetView = (viewProps: DynamicWidgetViewProps) => {
   const handleSelectNode = handleNodeSelection(layoutableElement);
   const showButton = graphOnScreen && !isEditMode && !isSurfacePreview;
 
-  const style = getBasicLayoutStyles(width, height, parentDirection);
+  const style = getBasicLayoutStyles(width, height, parentDirection, {
+    wrapsWhenHugging: layoutableElement.wrapsWhenHugging?.() ?? false,
+  });
 
   // In a placement the widget renders from that placement's snapshot, through
   // the channel a linked ReactUI output already uses. An inner node that has not

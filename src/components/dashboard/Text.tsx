@@ -1,6 +1,6 @@
 import React from 'react';
 import { useEditor, useNode } from '@craftjs/core';
-import { Box, Button } from '@mui/material';
+import { Box, Button, ToggleButton } from '@mui/material';
 import InterfaceController from '../../InterfaceController';
 import { DATA_DASHBOARD_WIDGET } from '../../utils/constants';
 import { convertStaticTextToDynamic } from '../../text/conversion';
@@ -9,12 +9,14 @@ import { STATIC_TEXT_PROFILE } from '../../text/lexical/editorConfig';
 import {
   normalizeTextProps,
   resolveTextElementStyle,
+  staticTextWidth,
   textDefaultProps,
   TextProps,
 } from '../../text/model';
 import { TextStyleSettings } from '../../text/TextStyleSettings';
 import { TextView } from '../../text/TextView';
 import { resolveStaticTextFrameStyle } from '../../text/staticLayout';
+import { AlignmentControl } from './SettingsControls';
 import { useParentDirection } from './hooks';
 
 // consecutive keystrokes merge into one craft history entry
@@ -79,6 +81,38 @@ const TextSettings = () => {
       props={normalizeTextProps(props)}
       update={(mutate) => setProp(mutate)}
     >
+      {/* Hug lets the parent's alignment place the text; Fill spans the
+          parent so Alignment (text-align) places it. A converted item may
+          carry another width (e.g. 300px) - then neither is selected */}
+      <AlignmentControl
+        value={staticTextWidth(props)}
+        label="Width"
+        onChange={(value) =>
+          setProp((draft: Record<string, unknown>) => {
+            draft.width = value;
+          })
+        }
+        options={[
+          <ToggleButton
+            size="small"
+            value="auto"
+            key="hug"
+            data-cy="text-width-hug"
+            title="As wide as its text; the parent's alignment places it"
+          >
+            Hug
+          </ToggleButton>,
+          <ToggleButton
+            size="small"
+            value="100%"
+            key="fill"
+            data-cy="text-width-fill"
+            title="As wide as its parent; Alignment places the text inside"
+          >
+            Fill
+          </ToggleButton>,
+        ]}
+      />
       <Box sx={{ bgcolor: 'background.default', p: 0.5 }}>
         <Button
           variant="outlined"

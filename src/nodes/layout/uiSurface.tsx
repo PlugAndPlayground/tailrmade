@@ -234,12 +234,15 @@ everything to keep. Omitted connected widgets are appended with a warning.
   emphasis?, tone?}. The root must be a container with direction fixed to
   'column'. mobileBehavior is 'column' | 'wrap' | 'row'. emphasis is
   'none' | 'subtle' | 'strong'. tone is 'neutral' | 'primary' | 'secondary'.
-- Static text: {text:'...', variant?, tone?, alignment?}. text is
+- Static text: {text:'...', variant?, tone?, alignment?, width?}. text is
   Markdown: # headings, - lists, > quotes, code blocks, **bold**, *italic*,
   \`code\`, [link](https://…), and [words]{.primary .nowrap} for a run's tone
   or no-wrap; each line is a paragraph. variant: 'display'|'h1'|'h2'|'h3'|'body'|'caption'|'label'|'stat';
   tone: 'default'|'muted'|'primary'|'secondary'|'success'|'warning'|'error';
-  alignment: 'left'|'center'|'right'|'justify'.
+  alignment: 'left'|'center'|'right'|'justify' (text-align inside the
+  text's box). width: 'auto' (default, hugs the text, so the parent's
+  align/justify places it; long text still wraps) or '100%' (fills the
+  parent, so alignment places the text).
 - Graph widget: {widget:'<node_id>'} - a node with a ReactUI output;
   unconnected widgets are connected automatically.
 - Colors are {r,g,b,a} (0-255, a 0-1).`;

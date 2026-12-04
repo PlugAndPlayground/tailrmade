@@ -294,6 +294,25 @@ SerializableActionHandler.getInstance().registerAction(
   ),
 );
 
+// each widget's node-preferred props (the same ones a sync-layer insert
+// applies), which compileSurfaceSpec fills in and decompileSurfaceTree diffs
+// against
+const getWidgetPropsByNodeId = (
+  nodeIds: Iterable<string>,
+): Map<string, Record<string, unknown>> => {
+  const result = new Map<string, Record<string, unknown>>();
+  for (const nodeId of nodeIds) {
+    const widgetNode = PPGraph.currentGraph.nodes[nodeId];
+    if (widgetNode && isLayoutableNode(widgetNode)) {
+      result.set(
+        nodeId,
+        widgetNode.getWidgetProps() as unknown as Record<string, unknown>,
+      );
+    }
+  }
+  return result;
+};
+
 const moveNodesBy = (nodes: PPNode[], dx: number, dy: number): void => {
   if (dx === 0 && dy === 0) {
     return;
@@ -2608,6 +2627,7 @@ export class TailrmadeMCPServer {
 
     const { root, unknownItems } = decompileSurfaceTree(
       surface.getSurfaceTree(),
+      getWidgetPropsByNodeId(getLinkedSourceNodeIds(surface)),
     );
 
     const otherSurfaces = Object.values(PPGraph.currentGraph.nodes)
@@ -2877,19 +2897,9 @@ export class TailrmadeMCPServer {
     const previousTreeJSON = JSON.stringify(surface.getSurfaceTree());
     const currentConnectedIds = getLinkedSourceNodeIds(surface);
 
-    // each widget's node-preferred props (the same ones a sync-layer insert
-    // applies), recomputed fresh on every call - see compileSurfaceSpec for
-    // the declarative contract
-    const widgetPropsByNodeId = new Map<string, Record<string, unknown>>();
-    currentConnectedIds.forEach((nodeId) => {
-      const widgetNode = PPGraph.currentGraph.nodes[nodeId];
-      if (widgetNode && isLayoutableNode(widgetNode)) {
-        widgetPropsByNodeId.set(
-          nodeId,
-          widgetNode.getWidgetProps() as unknown as Record<string, unknown>,
-        );
-      }
-    });
+    // recomputed fresh on every call - see compileSurfaceSpec for the
+    // declarative contract
+    const widgetPropsByNodeId = getWidgetPropsByNodeId(currentConnectedIds);
 
     let compiled: { tree: unknown; warnings: string[] };
     try {
@@ -2920,7 +2930,10 @@ export class TailrmadeMCPServer {
     this.spawnEditEffect(node);
     await this.reveal([node]);
 
-    const { root } = decompileSurfaceTree(surface.getSurfaceTree());
+    const { root } = decompileSurfaceTree(
+      surface.getSurfaceTree(),
+      getWidgetPropsByNodeId(getLinkedSourceNodeIds(surface)),
+    );
 
     return {
       content: JSON.stringify({

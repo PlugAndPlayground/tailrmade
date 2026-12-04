@@ -29,6 +29,8 @@ import {
 } from '../../utils/surfaceTree';
 import {
   normalizeTextProps,
+  STATIC_TEXT_NEW_WIDTH,
+  staticTextWidth,
   TEXT_ALIGNMENTS,
   TEXT_TONES,
   TEXT_VARIANTS,
@@ -132,6 +134,8 @@ export interface TextSpecItem extends SpecItemIdentity {
   variant?: TextVariant;
   tone?: TextTone;
   alignment?: TextAlignment;
+  // 'auto' (hug, the default) or e.g. '100%' (fill)
+  width?: string;
   props?: Record<string, unknown>;
 }
 
@@ -274,7 +278,7 @@ export const SPEC_PROPERTIES_BY_KIND: Record<
     'emphasis',
     'tone',
   ],
-  text: ['text', 'variant', 'tone', 'alignment'],
+  text: ['text', 'variant', 'tone', 'alignment', 'width'],
   widget: [
     'width',
     'height',
@@ -311,6 +315,10 @@ function textSpecProps(
   const props: Record<string, unknown> = {};
   if (typeof spec.text === 'string') {
     props.content = spec.text;
+  }
+  // validated with the other dimensions by normalizeDimensionProps
+  if (spec.width !== undefined) {
+    props.width = spec.width;
   }
   Object.entries(TEXT_ENUMS).forEach(([key, allowed]) => {
     const value = spec[key];
@@ -605,15 +613,17 @@ export function compileSurfaceSpec(
     const label = `text ${JSON.stringify(item.text.slice(0, 24))}`;
     const id = resolveItemId(item, label);
 
+    // new text hugs, like text added from the toolbox
+    const defaults = { ...textDefaultProps, width: STATIC_TEXT_NEW_WIDTH };
     const props = normalizeDimensionProps(
       {
-        ...textDefaultProps,
+        ...defaults,
         ...specProps,
         ...(item.props ?? {}),
       },
       label,
       warnings,
-      textDefaultProps,
+      defaults,
     );
 
     tree[id] = {
@@ -770,6 +780,11 @@ function collectExtraProps(
 
 export function decompileSurfaceTree(
   tree: SerializedCraftTree,
+  // the same node-preferred widget props compileSurfaceSpec applies: a
+  // widget prop is only omitted when it matches what compile would put back,
+  // otherwise e.g. a width equal to the shared default but not to the node's
+  // own default would change on the next inspect -> set round trip
+  widgetPropsByNodeId?: Map<string, Record<string, unknown>>,
 ): DecompileSurfaceTreeResult {
   const unknownItems: string[] = [];
 
@@ -858,11 +873,18 @@ export function decompileSurfaceTree(
     if (textProps.alignment !== textDefaultProps.alignment) {
       result.alignment = textProps.alignment;
     }
+    // text saved without a width fills its parent, so it comes back as an
+    // explicit fill and does not turn into hug on the next compile
+    const width = staticTextWidth(props);
+    if (width !== STATIC_TEXT_NEW_WIDTH) {
+      result.width = width;
+    }
     const extras = collectExtraProps(props, textDefaultProps, [
       'content',
       'variant',
       'tone',
       'alignment',
+      'width',
     ]);
     if (extras) result.props = extras;
     return result;
@@ -876,7 +898,11 @@ export function decompileSurfaceTree(
       ? elementId.slice(NODE_ELEMENT_PREFIX.length)
       : elementId;
 
-    const diffed = diffProps(props, dynamicWidgetDefaultProps, [
+    const defaults = {
+      ...dynamicWidgetDefaultProps,
+      ...(widgetPropsByNodeId?.get(nodeId) ?? {}),
+    };
+    const diffed = diffProps(props, defaults, [
       'showLabel',
       'collapsible',
       'collapsedByDefault',
@@ -898,7 +924,7 @@ export function decompileSurfaceTree(
     if (diffed.height !== undefined) result.height = diffed.height as string;
     const extras = collectExtraProps(
       props,
-      dynamicWidgetDefaultProps,
+      defaults,
       ['showLabel', 'collapsible', 'collapsedByDefault', 'width', 'height'],
       // internal, recomputed on every compile - never round-tripped
       // randomMainColor is retired, but trees saved before that still carry

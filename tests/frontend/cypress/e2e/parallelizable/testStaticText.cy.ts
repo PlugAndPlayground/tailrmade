@@ -75,6 +75,8 @@ describe('static Text', () => {
       items.forEach((item) => {
         expect(item.displayName).to.eq('Text');
         expect(item.props.customStyles).to.deep.eq({});
+        // new text hugs, so its parent's alignment places it
+        expect(item.props.width).to.eq('auto');
       });
     });
 
@@ -117,6 +119,35 @@ describe('static Text', () => {
       const [item] = getTextItems(testController);
       expect(item.props.content).to.eq('Hello {{name}} @x {{typed}}');
     });
+  });
+
+  it('hugs text so the parent alignment centers it, unless set to fill', () => {
+    setLayout([
+      {
+        direction: 'column',
+        align: 'center',
+        children: [{ text: 'Hug me' }, { text: 'Fill me', width: '100%' }],
+      },
+    ]);
+
+    appText('Hug me')
+      .closest('[data-cy="static-text"]')
+      .should(($text) => {
+        const text = $text[0].getBoundingClientRect();
+        const parent = $text[0].parentElement!.getBoundingClientRect();
+        expect(text.width, 'hug width').to.be.lessThan(parent.width / 2);
+        expect(
+          text.left + text.width / 2,
+          'centered by the parent',
+        ).to.be.closeTo(parent.left + parent.width / 2, 2);
+      });
+    appText('Fill me')
+      .closest('[data-cy="static-text"]')
+      .should(($text) => {
+        const text = $text[0].getBoundingClientRect();
+        const parent = $text[0].parentElement!.getBoundingClientRect();
+        expect(text.width, 'fill width').to.be.closeTo(parent.width, 1);
+      });
   });
 
   it('renders run marks and tones on top of the element style', () => {
