@@ -75,10 +75,16 @@ describe('static Text', () => {
       items.forEach((item) => {
         expect(item.displayName).to.eq('Text');
         expect(item.props.customStyles).to.deep.eq({});
+        // new text fills, like a block of text on a web page
+        expect(item.props).not.to.have.property('width');
       });
     });
 
     cy.get('[data-cy="static-text-editor"]').should('have.length', 3);
+    // a quiet outline shows how wide each text is while editing
+    cy.get('[data-cy="dashboard"] [data-cy="static-text"]')
+      .first()
+      .should('have.css', 'outline-style', 'dotted');
     // scoped to Text elements: the toolbox inside the dashboard has the same
     // labels
     appText('Heading')
@@ -117,6 +123,35 @@ describe('static Text', () => {
       const [item] = getTextItems(testController);
       expect(item.props.content).to.eq('Hello {{name}} @x {{typed}}');
     });
+  });
+
+  it('fills by default, and when set to hug the parent alignment centers it', () => {
+    setLayout([
+      {
+        direction: 'column',
+        align: 'center',
+        children: [{ text: 'Hug me', width: 'auto' }, { text: 'Fill me' }],
+      },
+    ]);
+
+    appText('Hug me')
+      .closest('[data-cy="static-text"]')
+      .should(($text) => {
+        const text = $text[0].getBoundingClientRect();
+        const parent = $text[0].parentElement!.getBoundingClientRect();
+        expect(text.width, 'hug width').to.be.lessThan(parent.width / 2);
+        expect(
+          text.left + text.width / 2,
+          'centered by the parent',
+        ).to.be.closeTo(parent.left + parent.width / 2, 2);
+      });
+    appText('Fill me')
+      .closest('[data-cy="static-text"]')
+      .should(($text) => {
+        const text = $text[0].getBoundingClientRect();
+        const parent = $text[0].parentElement!.getBoundingClientRect();
+        expect(text.width, 'fill width').to.be.closeTo(parent.width, 1);
+      });
   });
 
   it('renders run marks and tones on top of the element style', () => {

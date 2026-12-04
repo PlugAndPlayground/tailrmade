@@ -513,6 +513,81 @@ describe('surfaceLayoutSpec', () => {
       const recompiledWidgetId = recompiled.tree[RootName].nodes[0];
       expect(recompiled.tree[recompiledWidgetId].props.minWidth).toBe('300px');
     });
+
+    it('a widget prop equal to the shared default but not the node default survives decompile -> compile', () => {
+      // e.g. a Dynamic text saved with fill width while its node now
+      // prefers hug: omitting width would recompile it as hug
+      const nodeDefaults = new Map([['widget-a', { width: 'auto' }]]);
+      const { tree } = compileSurfaceSpec(
+        { direction: 'column', children: [{ widget: 'widget-a' }] },
+        new Set(['widget-a']),
+        nodeDefaults,
+      );
+      const widgetItemId = tree[RootName].nodes[0];
+      expect(tree[widgetItemId].props.width).toBe('auto');
+      tree[widgetItemId].props.width = '100%';
+
+      const { root } = decompileSurfaceTree(tree, nodeDefaults);
+      expect(root.children[0]).toMatchObject({ width: '100%' });
+      const recompiled = compileSurfaceSpec(
+        root,
+        new Set(['widget-a']),
+        nodeDefaults,
+      );
+      const recompiledWidgetId = recompiled.tree[RootName].nodes[0];
+      expect(recompiled.tree[recompiledWidgetId].props.width).toBe('100%');
+
+      // and a width equal to the node's default stays out of the spec
+      const { root: hugRoot } = decompileSurfaceTree(
+        compileSurfaceSpec(
+          { direction: 'column', children: [{ widget: 'widget-a' }] },
+          new Set(['widget-a']),
+          nodeDefaults,
+        ).tree,
+        nodeDefaults,
+      );
+      expect(hugRoot.children[0]).not.toHaveProperty('width');
+    });
+  });
+
+  describe('text width', () => {
+    const compileText = (item: Record<string, unknown>) => {
+      const { tree, warnings } = compileSurfaceSpec(
+        { direction: 'column', children: [{ text: 'Hi', ...item }] },
+        new Set(),
+      );
+      return { tree, warnings, textId: tree[RootName].nodes[0] };
+    };
+
+    it('new text fills its parent, like text from the toolbox', () => {
+      const { tree, textId } = compileText({});
+      expect(tree[textId].props).not.toHaveProperty('width');
+      expect(decompileSurfaceTree(tree).root.children[0]).not.toHaveProperty(
+        'width',
+      );
+    });
+
+    it('takes width as a spec field and keeps it across a round trip', () => {
+      const { tree, textId, warnings } = compileText({ width: 'auto' });
+      expect(warnings).toEqual([]);
+      expect(tree[textId].props.width).toBe('auto');
+
+      const { root } = decompileSurfaceTree(tree);
+      expect(root.children[0]).toMatchObject({ width: 'auto' });
+      const recompiled = compileSurfaceSpec(root, new Set());
+      const recompiledId = recompiled.tree[RootName].nodes[0];
+      expect(recompiled.tree[recompiledId].props.width).toBe('auto');
+    });
+
+    it('sets width through applySpecProperties', () => {
+      const result = applySpecProperties(
+        { content: 'Hi' },
+        { width: 'auto' },
+        'text',
+      );
+      expect(result.applied).toEqual(['width']);
+      expect(result.props.width).toBe('auto');
+    });
   });
 
   describe('round-trip stability', () => {

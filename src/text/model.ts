@@ -118,6 +118,19 @@ export type TextProps = {
   customStyles: Record<string, unknown>;
 };
 
+/**
+ * Static Text fills its parent unless set to hug ('auto'), like a block
+ * of text on a web page; Alignment (text-align) then places the text.
+ */
+export const STATIC_TEXT_DEFAULT_WIDTH = '100%';
+
+/** A static Text's width; items without one (all before it existed) fill. */
+export function staticTextWidth(props: Record<string, unknown>): string {
+  return typeof props.width === 'string' && props.width !== ''
+    ? props.width
+    : STATIC_TEXT_DEFAULT_WIDTH;
+}
+
 export const textDefaultProps: TextProps = {
   content: 'Text',
   variant: 'body',

@@ -73,6 +73,7 @@ export const getBasicLayoutStyles = (
   rawWidth: string,
   rawHeight: string,
   parentDirection: FlexDirection | undefined,
+  options: { wrapsWhenHugging?: boolean } = {},
 ): React.CSSProperties => {
   const width = asCssDimension(rawWidth);
   const height = asCssDimension(rawHeight);
@@ -103,8 +104,15 @@ export const getBasicLayoutStyles = (
   }
 
   if (parentDirection === 'row' && width === 'auto') {
-    style.minWidth = UNSET_VALUE;
-    style.flexShrink = 0;
+    if (options.wrapsWhenHugging) {
+      // hugging text in a row must still wrap when its siblings leave too
+      // little room, so it shrinks from its one-line width instead of
+      // overflowing; its own minWidth (if any) is kept as the floor
+      style.flexShrink = 1;
+    } else {
+      style.minWidth = UNSET_VALUE;
+      style.flexShrink = 0;
+    }
   }
 
   // Handle height
