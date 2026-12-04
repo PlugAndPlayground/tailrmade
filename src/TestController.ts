@@ -41,6 +41,8 @@ import {
   ReplayStep,
 } from './services/ReplayService';
 import { isSharedNode } from './utils/sharedNodes';
+import { getPreset } from './presets/presets';
+import { insertPreset } from './presets/insertPreset';
 import {
   readWidgetValue,
   WidgetView,
@@ -389,6 +391,17 @@ export default class TestController {
 
   getGraph(): PPGraph {
     return PPGraph.currentGraph;
+  }
+
+  // adds the preset with this key as node search does, at position
+  async insertPreset(
+    key: string,
+    position: PIXI.PointData = { x: 0, y: 0 },
+    fromSocket?: Socket,
+  ): Promise<PPNode[]> {
+    const preset = getPreset(key);
+    if (!preset) throw new Error(`No preset ${key}`);
+    return insertPreset(this.getGraph(), preset, position, fromSocket);
   }
 
   async deleteAllGraphs(): Promise<void> {

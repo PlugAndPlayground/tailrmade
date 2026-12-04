@@ -24,16 +24,12 @@ const nodeCount = (key: string) =>
 const nodesNamed = (tc: any, name: string) =>
   tc.getNodes().filter((node: any) => node.nodeName === name);
 const insert = async (tc: any, x = 0, fromSocket?: any) => {
-  const added = await tc
-    .getGraph()
-    .insertPreset(preset, { x, y: 0 }, fromSocket);
+  const added = await tc.insertPreset(preset.key, { x, y: 0 }, fromSocket);
   await tc.waitForPendingExecution();
   return added;
 };
 const insertPreset = async (tc: any, key: string) => {
-  const added = await tc
-    .getGraph()
-    .insertPreset(getPreset(key)!, { x: 0, y: 0 });
+  const added = await tc.insertPreset(key);
   await tc.waitForPendingExecution();
   return added;
 };

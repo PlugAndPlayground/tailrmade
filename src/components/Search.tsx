@@ -120,7 +120,7 @@ const getMacroNodes = (): INodeSearchExtended[] => {
     .flat();
 };
 
-// presets add a group of nodes, see GraphClass.insertPreset
+// presets add a group of nodes, see presets/insertPreset
 const getPresetNodes = (): INodeSearchExtended[] =>
   PRESETS.map((preset) => ({
     title: preset.name,

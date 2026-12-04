@@ -1,6 +1,6 @@
 // Presets: a ready-made group of nodes that node search adds in one go,
 // spread out so every node can be changed. Kept free of graph code so it can be
-// tested on its own; GraphClass.insertPreset puts one into the graph.
+// tested on its own; insertPreset.ts puts one into the graph.
 //
 // Each preset is one self-contained JSON file (see PresetFile): what it is
 // called, how it connects, and the steps that build it as the AI tools take
