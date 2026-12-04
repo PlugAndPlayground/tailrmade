@@ -11,7 +11,6 @@ import { v4 as uuid } from 'uuid';
 import { hri } from 'human-readable-ids';
 import { Container, ContainerProps } from './Container';
 import { Text } from './Text';
-import { STATIC_TEXT_NEW_WIDTH } from '../../text/model';
 import TextFieldsIcon from '@mui/icons-material/TextFields';
 import TitleIcon from '@mui/icons-material/Title';
 import ShortTextIcon from '@mui/icons-material/ShortText';
@@ -346,29 +345,19 @@ const getStaticTools = () => [
     icon: TitleIcon,
     tooltip: 'Heading',
     dataCy: 'tool-heading',
-    element: (
-      <Text variant="h1" content="Heading" width={STATIC_TEXT_NEW_WIDTH} />
-    ),
+    element: <Text variant="h1" content="Heading" />,
   },
   {
     icon: TextFieldsIcon,
     tooltip: 'Text',
     dataCy: 'tool-text',
-    element: (
-      <Text
-        variant="body"
-        content="Hello world"
-        width={STATIC_TEXT_NEW_WIDTH}
-      />
-    ),
+    element: <Text variant="body" content="Hello world" />,
   },
   {
     icon: ShortTextIcon,
     tooltip: 'Caption',
     dataCy: 'tool-caption',
-    element: (
-      <Text variant="caption" content="Caption" width={STATIC_TEXT_NEW_WIDTH} />
-    ),
+    element: <Text variant="caption" content="Caption" />,
   },
 ];
 

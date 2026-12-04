@@ -218,7 +218,7 @@ appended.
     return true;
   }
 
-  public wrapsWhenHugging(): boolean {
+  public isTextWidget(): boolean {
     return true;
   }
 
@@ -227,10 +227,7 @@ appended.
       // both defer to the app theme, like static text
       background: { r: 0, g: 0, b: 0, a: 0 },
       color: INHERIT_COLOR,
-      // hugs its text, so the parent's alignment places it; long text still
-      // wraps at the parent's width (fit-content), and in a row it shrinks
-      // to wrap (wrapsWhenHugging)
-      width: 'auto',
+      width: '100%',
       height: 'auto',
       minWidth: '48px',
       minHeight: '24px',

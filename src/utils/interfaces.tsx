@@ -251,9 +251,9 @@ export interface Layoutable {
   // widget-specific controls for the dashboard inspector
   getDashboardSettings?(): React.ReactNode;
   isEditableInSurfaceEditMode?(): boolean;
-  // true for text-like content that should wrap rather than overflow when
-  // it hugs (width 'auto') inside a row - see getBasicLayoutStyles
-  wrapsWhenHugging?(): boolean;
+  // true for text widgets: they wrap rather than overflow when hugging in a
+  // row (see getBasicLayoutStyles) and get the text edit outline
+  isTextWidget?(): boolean;
   getRelatedNode(): PPNode;
   isContainer(): boolean;
   isModalDialog?(): boolean;

@@ -75,12 +75,16 @@ describe('static Text', () => {
       items.forEach((item) => {
         expect(item.displayName).to.eq('Text');
         expect(item.props.customStyles).to.deep.eq({});
-        // new text hugs, so its parent's alignment places it
-        expect(item.props.width).to.eq('auto');
+        // new text fills, like a block of text on a web page
+        expect(item.props).not.to.have.property('width');
       });
     });
 
     cy.get('[data-cy="static-text-editor"]').should('have.length', 3);
+    // a quiet outline shows how wide each text is while editing
+    cy.get('[data-cy="dashboard"] [data-cy="static-text"]')
+      .first()
+      .should('have.css', 'outline-style', 'dotted');
     // scoped to Text elements: the toolbox inside the dashboard has the same
     // labels
     appText('Heading')
@@ -121,12 +125,12 @@ describe('static Text', () => {
     });
   });
 
-  it('hugs text so the parent alignment centers it, unless set to fill', () => {
+  it('fills by default, and when set to hug the parent alignment centers it', () => {
     setLayout([
       {
         direction: 'column',
         align: 'center',
-        children: [{ text: 'Hug me' }, { text: 'Fill me', width: '100%' }],
+        children: [{ text: 'Hug me', width: 'auto' }, { text: 'Fill me' }],
       },
     ]);
 

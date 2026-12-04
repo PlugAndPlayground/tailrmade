@@ -559,32 +559,24 @@ describe('surfaceLayoutSpec', () => {
       return { tree, warnings, textId: tree[RootName].nodes[0] };
     };
 
-    it('new text hugs, like text from the toolbox', () => {
+    it('new text fills its parent, like text from the toolbox', () => {
       const { tree, textId } = compileText({});
-      expect(tree[textId].props.width).toBe('auto');
+      expect(tree[textId].props).not.toHaveProperty('width');
       expect(decompileSurfaceTree(tree).root.children[0]).not.toHaveProperty(
         'width',
       );
     });
 
-    it('takes width as a spec field', () => {
-      const { tree, textId, warnings } = compileText({ width: '100%' });
+    it('takes width as a spec field and keeps it across a round trip', () => {
+      const { tree, textId, warnings } = compileText({ width: 'auto' });
       expect(warnings).toEqual([]);
-      expect(tree[textId].props.width).toBe('100%');
-      expect(decompileSurfaceTree(tree).root.children[0]).toMatchObject({
-        width: '100%',
-      });
-    });
-
-    it('keeps text saved without a width filling across a round trip', () => {
-      const { tree, textId } = compileText({});
-      delete tree[textId].props.width;
+      expect(tree[textId].props.width).toBe('auto');
 
       const { root } = decompileSurfaceTree(tree);
-      expect(root.children[0]).toMatchObject({ width: '100%' });
+      expect(root.children[0]).toMatchObject({ width: 'auto' });
       const recompiled = compileSurfaceSpec(root, new Set());
       const recompiledId = recompiled.tree[RootName].nodes[0];
-      expect(recompiled.tree[recompiledId].props.width).toBe('100%');
+      expect(recompiled.tree[recompiledId].props.width).toBe('auto');
     });
 
     it('sets width through applySpecProperties', () => {

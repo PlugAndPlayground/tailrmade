@@ -29,7 +29,7 @@ import {
 } from '../../utils/surfaceTree';
 import {
   normalizeTextProps,
-  STATIC_TEXT_NEW_WIDTH,
+  STATIC_TEXT_DEFAULT_WIDTH,
   staticTextWidth,
   TEXT_ALIGNMENTS,
   TEXT_TONES,
@@ -134,7 +134,7 @@ export interface TextSpecItem extends SpecItemIdentity {
   variant?: TextVariant;
   tone?: TextTone;
   alignment?: TextAlignment;
-  // 'auto' (hug, the default) or e.g. '100%' (fill)
+  // '100%' (fill, the default) or 'auto' (hug)
   width?: string;
   props?: Record<string, unknown>;
 }
@@ -613,17 +613,15 @@ export function compileSurfaceSpec(
     const label = `text ${JSON.stringify(item.text.slice(0, 24))}`;
     const id = resolveItemId(item, label);
 
-    // new text hugs, like text added from the toolbox
-    const defaults = { ...textDefaultProps, width: STATIC_TEXT_NEW_WIDTH };
     const props = normalizeDimensionProps(
       {
-        ...defaults,
+        ...textDefaultProps,
         ...specProps,
         ...(item.props ?? {}),
       },
       label,
       warnings,
-      defaults,
+      textDefaultProps,
     );
 
     tree[id] = {
@@ -873,10 +871,8 @@ export function decompileSurfaceTree(
     if (textProps.alignment !== textDefaultProps.alignment) {
       result.alignment = textProps.alignment;
     }
-    // text saved without a width fills its parent, so it comes back as an
-    // explicit fill and does not turn into hug on the next compile
     const width = staticTextWidth(props);
-    if (width !== STATIC_TEXT_NEW_WIDTH) {
+    if (width !== STATIC_TEXT_DEFAULT_WIDTH) {
       result.width = width;
     }
     const extras = collectExtraProps(props, textDefaultProps, [

@@ -27,6 +27,7 @@ import {
 } from '../../utils/layoutableHelpers';
 import InterfaceController from '../../InterfaceController';
 import {
+  textEditOutlineSx,
   useHoverEvents,
   useIsGraphOnScreen,
   useParentDirection,
@@ -154,8 +155,9 @@ export const DynamicWidgetView = (viewProps: DynamicWidgetViewProps) => {
   const handleSelectNode = handleNodeSelection(layoutableElement);
   const showButton = graphOnScreen && !isEditMode && !isSurfacePreview;
 
+  const isText = layoutableElement.isTextWidget?.() ?? false;
   const style = getBasicLayoutStyles(width, height, parentDirection, {
-    wrapsWhenHugging: layoutableElement.wrapsWhenHugging?.() ?? false,
+    wrapsWhenHugging: isText,
   });
 
   // In a placement the widget renders from that placement's snapshot, through
@@ -228,6 +230,7 @@ export const DynamicWidgetView = (viewProps: DynamicWidgetViewProps) => {
         padding: `${padding[0]}px ${padding[1]}px ${padding[2]}px ${padding[3]}px`,
         minWidth,
         ...style,
+        ...(isEditMode && isText ? textEditOutlineSx : {}),
       }}
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}

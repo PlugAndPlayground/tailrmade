@@ -118,17 +118,17 @@ export type TextProps = {
   customStyles: Record<string, unknown>;
 };
 
-/** Width a new static Text gets: it hugs its text, so parent alignment places it. */
-export const STATIC_TEXT_NEW_WIDTH = 'auto';
-
 /**
- * A static Text's width. Items saved before Text had a width setting have
- * none and keep filling their parent, as they always did.
+ * Static Text fills its parent unless set to hug ('auto'), like a block
+ * of text on a web page; Alignment (text-align) then places the text.
  */
+export const STATIC_TEXT_DEFAULT_WIDTH = '100%';
+
+/** A static Text's width; items without one (all before it existed) fill. */
 export function staticTextWidth(props: Record<string, unknown>): string {
   return typeof props.width === 'string' && props.width !== ''
     ? props.width
-    : '100%';
+    : STATIC_TEXT_DEFAULT_WIDTH;
 }
 
 export const textDefaultProps: TextProps = {

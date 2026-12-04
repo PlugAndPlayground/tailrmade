@@ -17,7 +17,7 @@ import { TextStyleSettings } from '../../text/TextStyleSettings';
 import { TextView } from '../../text/TextView';
 import { resolveStaticTextFrameStyle } from '../../text/staticLayout';
 import { AlignmentControl } from './SettingsControls';
-import { useParentDirection } from './hooks';
+import { textEditOutlineSx, useParentDirection } from './hooks';
 
 // consecutive keystrokes merge into one craft history entry
 const CONTENT_THROTTLE_MS = 500;
@@ -36,11 +36,14 @@ export const Text = (props: Partial<TextProps> & Record<string, unknown>) => {
   const textProps = normalizeTextProps(props);
 
   return (
-    <div
-      ref={(ref) => {
+    <Box
+      ref={(ref: HTMLDivElement | null) => {
         if (ref) connect(drag(ref));
       }}
-      style={resolveStaticTextFrameStyle(props, parentDirection)}
+      sx={{
+        ...resolveStaticTextFrameStyle(props, parentDirection),
+        ...(isEditMode ? textEditOutlineSx : {}),
+      }}
       data-cy="static-text"
       {...{ [DATA_DASHBOARD_WIDGET]: 'true' }}
     >
@@ -64,7 +67,7 @@ export const Text = (props: Partial<TextProps> & Record<string, unknown>) => {
       ) : (
         <TextView {...textProps} />
       )}
-    </div>
+    </Box>
   );
 };
 

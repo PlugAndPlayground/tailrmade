@@ -240,9 +240,9 @@ everything to keep. Omitted connected widgets are appended with a warning.
   or no-wrap; each line is a paragraph. variant: 'display'|'h1'|'h2'|'h3'|'body'|'caption'|'label'|'stat';
   tone: 'default'|'muted'|'primary'|'secondary'|'success'|'warning'|'error';
   alignment: 'left'|'center'|'right'|'justify' (text-align inside the
-  text's box). width: 'auto' (default, hugs the text, so the parent's
-  align/justify places it; long text still wraps) or '100%' (fills the
-  parent, so alignment places the text).
+  text's box). width: '100%' (default, fills the parent, so alignment
+  places the text) or 'auto' (hugs the text, so the parent's align/justify
+  places it; long text still wraps).
 - Graph widget: {widget:'<node_id>'} - a node with a ReactUI output;
   unconnected widgets are connected automatically.
 - Colors are {r,g,b,a} (0-255, a 0-1).`;
