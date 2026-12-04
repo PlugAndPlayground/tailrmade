@@ -23,6 +23,7 @@ import {
 import { SOCKET_NAME_DASHBOARD_CONTENT } from '../utils/layoutableHelpers';
 import { isSurfaceNode } from '../utils/interfaces';
 import type { UITemplate } from '../nodes/layout/uiTemplateNode';
+import { DeferredReactType } from '../nodes/datatypes/deferredHtmlType';
 import type { PlaceTemplate } from '../nodes/layout/uiTemplate';
 import { getNodesBounds } from '../pixi/utils-pixi';
 import * as PIXI from 'pixi.js';
@@ -207,8 +208,9 @@ export async function extractSelectionToMacro(selectedNodes: PPNode[]) {
   );
 }
 
-const isReactUISocket = (socketName: string) =>
-  socketName === SOCKET_NAME_DASHBOARD_CONTENT;
+// a link carrying UI onto a page, whatever the socket is called
+const isUILink = (link: PPLink) =>
+  link.getSource().dataType instanceof DeferredReactType;
 
 /**
  * Wraps the selected widgets (and UI pages) into a new UI template and shows it
@@ -249,19 +251,17 @@ export async function extractSelectionToUITemplate(selectedNodes: PPNode[]) {
 
   // shown on an outside page: the instance takes over these
   const previousUITargets = outgoingLinks
-    .filter((link) => isReactUISocket(link.getSource().name))
+    .filter(isUILink)
     .map(connectionIntoPreviousConnection);
   const previousOutputs = outgoingLinks
-    .filter((link) => !isReactUISocket(link.getSource().name))
+    .filter((link) => !isUILink(link))
     .map(connectionIntoPreviousConnection);
   // a widget placed on a selected page from outside stays as it is
   const previousInputs = selectedNodes
     .flatMap((node) => node.getAllInputSockets())
     .flatMap((socket) => socket.links)
     .filter(
-      (link) =>
-        !isSelected(link.getSource().getNode()) &&
-        !isReactUISocket(link.getSource().name),
+      (link) => !isSelected(link.getSource().getNode()) && !isUILink(link),
     )
     .map(connectionIntoPreviousConnection);
 
