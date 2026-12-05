@@ -1,3 +1,5 @@
+import React, { useState } from 'react';
+import useInterval from 'use-interval';
 import Socket from '../../classes/SocketClass';
 import { NodeRisk, AIUsageRisk, CompanionRisk } from '../../classes/NodeRisk';
 import PPNode from '../../classes/NodeClass';
@@ -19,6 +21,7 @@ import { AnyType } from '../datatypes/anyType';
 import { ArrayType } from '../datatypes/arrayType';
 import { BooleanType } from '../datatypes/booleanType';
 import { DynamicEnumType } from '../datatypes/dynamicEnumType';
+import type { EnumTypeProps } from '../datatypes/enumType';
 import { JSONType } from '../datatypes/jsonType';
 import { StringType } from '../datatypes/stringType';
 import { HTTPNode, outputContentName } from './http';
@@ -43,18 +46,33 @@ const describeAIProvider = (value: string): string => {
     : `${label} (${value.charAt(0).toUpperCase()}${value.slice(1)})`;
 };
 
+function AIModelInput({
+  getProvider,
+  modelProps,
+  renderSelect,
+}: {
+  getProvider: () => AIProvider;
+  modelProps: EnumTypeProps;
+  renderSelect: (props: EnumTypeProps) => React.ReactNode;
+}) {
+  const [custom, setCustom] = useState(() => getProvider() === 'custom');
+  useInterval(() => setCustom(getProvider() === 'custom'), 100);
+  if (!custom) return renderSelect(modelProps);
+  const textType = new StringType();
+  return textType.getInputWidget({ ...modelProps, dataType: textType });
+}
+
 export class AINode extends HTTPNode {
   // AI nodes replace the HTTP sockets entirely, so HTTPNode's risks do not
   // apply: the provider key stays on the backend.
   public getRisks(): NodeRisk[] {
     const provider = this.getStaticInputData(AIProviderName);
     const local = AIBackend.getInstance().isLocalAI();
+    const target = String(provider.value || this.getDefaultProvider());
     const risks: NodeRisk[] = [
       new AIUsageRisk(
-        provider.known
-          ? describeAIProvider(
-              String(provider.value || this.getDefaultProvider()),
-            )
+        provider.known && target !== 'custom'
+          ? describeAIProvider(target)
           : undefined,
         local ? 'provider-account' : 'tailrmade-allowance',
       ),
@@ -81,7 +99,11 @@ export class AINode extends HTTPNode {
 
   private createProviderType(): DynamicEnumType {
     return new DynamicEnumType(
-      () => AI_PROVIDERS.map((provider) => ({ text: provider.value })),
+      () =>
+        AI_PROVIDERS.map((provider) => ({
+          text: provider.value,
+          label: provider.value === 'custom' ? provider.label : undefined,
+        })),
       (value) => {
         const provider = value as AIProvider;
         this.setInputData(AIModelName, getDefaultAIModel(provider));
@@ -90,13 +112,24 @@ export class AINode extends HTTPNode {
   }
 
   private createModelType(defaultProvider: AIProvider): DynamicEnumType {
-    return new DynamicEnumType(
+    const getProvider = () =>
+      (this.getInputData(AIProviderName) || defaultProvider) as AIProvider;
+    const modelType = new DynamicEnumType(
       () =>
-        getAIModelsForProvider(
-          (this.getInputData(AIProviderName) || defaultProvider) as AIProvider,
-        ).map((model) => ({ text: model.value })),
+        getAIModelsForProvider(getProvider()).map((model) => ({
+          text: model.value,
+        })),
       () => {},
     );
+    const renderSelect = modelType.getInputWidget;
+    modelType.getInputWidget = (props) => (
+      <AIModelInput
+        getProvider={getProvider}
+        modelProps={props}
+        renderSelect={renderSelect}
+      />
+    );
+    return modelType;
   }
 
   public getName(): string {

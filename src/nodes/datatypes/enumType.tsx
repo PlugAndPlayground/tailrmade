@@ -9,6 +9,7 @@ import { BackPropagationPayload } from '../../interfaces';
 
 export type EnumItem = {
   text: string;
+  label?: string;
   value?: any;
   disabled?: boolean;
 };
