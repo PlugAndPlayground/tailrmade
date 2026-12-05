@@ -41,6 +41,7 @@ import {
 import { TouchPanHandoff } from '../utils/touchGestures';
 import { DeferredReactTypeInterface } from '../nodes/datatypes/deferredHtmlType';
 import { uniqueId } from 'lodash';
+import { WidgetWidthContext } from '../utils/widgetWidthContext';
 const backgroundColor = TRgba.fromString(COLOR_WHITE);
 
 export const defaultHybridProps: WidgetProps = {
@@ -876,27 +877,31 @@ const DynamicWidgetContainerHybridNodeInner: React.FunctionComponent<
       >
         <HybridNodeErrorBoundary node={props.property}>
           {allowed ? (
-            <props.property.getWidgetContent
-              {...widgetInputProps}
-              index={props.index}
-              id={props.property.id}
-              selected={props.property.selected}
-              isOnlySelected={PPGraph.currentGraph.selection.isOnlySelectedNode(
-                props.property,
-              )}
-              node={props.property}
-              isInteractionEnabled={props.property.isInteractionEnabled()}
-              inDashboard={true}
-              isEditMode={props.isEditMode}
-              isSurfacePreview={props.isSurfacePreview}
-              templateInstance={props.templateInstance}
-              reactUIProps={props.reactUIProps}
-              dataCyId={`${props.property.id}-dashboard${props.isSurfacePreview ? '-preview' : ''}`}
-              disabled={props.disabled}
-              showDashboard={showDashboard}
-              width={props.width}
-              height={props.height}
-            />
+            // the frame of an Above or Left label reads this to tell a widget
+            // that hugs its content from one with a set width
+            <WidgetWidthContext.Provider value={props.width}>
+              <props.property.getWidgetContent
+                {...widgetInputProps}
+                index={props.index}
+                id={props.property.id}
+                selected={props.property.selected}
+                isOnlySelected={PPGraph.currentGraph.selection.isOnlySelectedNode(
+                  props.property,
+                )}
+                node={props.property}
+                isInteractionEnabled={props.property.isInteractionEnabled()}
+                inDashboard={true}
+                isEditMode={props.isEditMode}
+                isSurfacePreview={props.isSurfacePreview}
+                templateInstance={props.templateInstance}
+                reactUIProps={props.reactUIProps}
+                dataCyId={`${props.property.id}-dashboard${props.isSurfacePreview ? '-preview' : ''}`}
+                disabled={props.disabled}
+                showDashboard={showDashboard}
+                width={props.width}
+                height={props.height}
+              />
+            </WidgetWidthContext.Provider>
           ) : (
             <PausedWidget name={props.property.getName()} />
           )}

@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { useWidgetHugsWidth } from '../../utils/widgetWidthContext';
 import { Box, Paper, Stack } from '@mui/material';
 import {
   ActionHandler,
@@ -503,6 +504,7 @@ export const WidgetLabelFrame = ({
   rowHeight,
   children,
 }: WidgetLabelFrameProps): React.ReactElement => {
+  const hugsWidth = useWidgetHugsWidth();
   if (position === 'Default') {
     return <>{children}</>;
   }
@@ -554,12 +556,43 @@ export const WidgetLabelFrame = ({
     );
   }
 
-  // Left: the label column and the control share a line while the control
-  // keeps FORM_CONTROL_MIN_WIDTH; below that the label takes the whole line
-  // and the control wraps under it, as with Above
   const lineHeight = tokens.fontSize * INPUT_LINE_HEIGHT_EM;
   // centres a one-line label on the control's first row
   const besidePadding = Math.max(0, (rowHeight - lineHeight) / 2);
+
+  // Left on a widget that hugs its content: the widget is as wide as the
+  // label column, the gap and the control, so the label always sits beside
+  // the control. The stacking switch below measures the widget's width,
+  // which here comes from the content itself, so it always stacked.
+  if (hugsWidth) {
+    return (
+      <Box
+        data-cy="widget-label-frame"
+        data-label-position={position}
+        sx={{
+          display: 'flex',
+          alignItems: 'flex-start',
+          width: '100%',
+          minWidth: 0,
+          columnGap: `${FORM_LABEL_GAP}px`,
+        }}
+      >
+        {labelElement({
+          display: 'block',
+          flex: '0 0 auto',
+          boxSizing: 'border-box',
+          width: leftLabelWidth,
+          paddingTop: `${besidePadding}px`,
+          paddingBottom: `${besidePadding}px`,
+        })}
+        {control({ flex: '1 1 auto' })}
+      </Box>
+    );
+  }
+
+  // Left: the label column and the control share a line while the control
+  // keeps FORM_CONTROL_MIN_WIDTH; below that the label takes the whole line
+  // and the control wraps under it, as with Above
   const padding = `clamp(0px, ${whenBeside}, ${besidePadding}px)`;
   return (
     <Box
