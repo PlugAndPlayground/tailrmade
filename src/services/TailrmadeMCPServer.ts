@@ -83,6 +83,7 @@ import {
   getDisplayedSurfaceNodeId,
 } from './AIVisionService';
 import { TriggerType } from '../nodes/datatypes/triggerType';
+import { toPlainName } from '../utils/plainText';
 
 export interface MCPToolDefinition {
   name: string;
@@ -997,7 +998,8 @@ export class TailrmadeMCPServer {
           properties: {
             title: {
               type: 'string',
-              description: 'Short name of the section, shown to the user.',
+              description:
+                'Short name of the section, shown to the user, as plain text (write & rather than &amp;).',
             },
             node_ids: {
               type: 'array',
@@ -1036,7 +1038,8 @@ export class TailrmadeMCPServer {
             node_ids: { type: 'array', items: { type: 'string' } },
             name: {
               type: 'string',
-              description: 'Short title shown in the group header.',
+              description:
+                'Short title shown in the group header, as plain text (write & rather than &amp;).',
             },
             color: {
               type: 'string',
@@ -1293,7 +1296,7 @@ export class TailrmadeMCPServer {
     if (missingNodesError) {
       return missingNodesError;
     }
-    const name = String(input.name ?? '').trim();
+    const name = toPlainName(input.name);
     if (!name) {
       return { content: 'name must not be empty', is_error: true };
     }
@@ -1334,7 +1337,7 @@ export class TailrmadeMCPServer {
     if (!PPGraph.currentGraph.groupLayer.getGroup(input.group_id)) {
       return { content: `Group not found: ${input.group_id}`, is_error: true };
     }
-    const name = input.name?.trim();
+    const name = input.name === undefined ? undefined : toPlainName(input.name);
     if (name === '') {
       return { content: 'name must not be empty', is_error: true };
     }
@@ -1530,7 +1533,7 @@ export class TailrmadeMCPServer {
   private async finishSection(
     input: FinishSectionInput,
   ): Promise<MCPToolResult> {
-    if (typeof input.title !== 'string' || input.title.trim() === '') {
+    if (typeof input.title !== 'string' || toPlainName(input.title) === '') {
       throw new Error('finish_section requires a title');
     }
     if (!Array.isArray(input.node_ids) || input.node_ids.length === 0) {
@@ -1584,7 +1587,7 @@ export class TailrmadeMCPServer {
     const group = isAlreadyGrouped
       ? undefined
       : createGroupData(nodes, {
-          name: input.title.trim(),
+          name: toPlainName(input.title),
           color: input.color,
         });
     await this.layOutSection(
@@ -2485,7 +2488,7 @@ export class TailrmadeMCPServer {
     }
     // same trim/reject-empty semantics as the surface list's rename input
     // (SurfaceListPanel.commitName)
-    const nextName = String(input.name ?? '').trim();
+    const nextName = toPlainName(input.name);
     if (!nextName) {
       return {
         content: 'name must not be empty',
