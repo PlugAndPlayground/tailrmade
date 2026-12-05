@@ -77,6 +77,28 @@ const defaultImage =
 const maxUIResolution = 4;
 const maxRenderTextureSize = 4096;
 
+function getSingleSamplerName(
+  vertex: string,
+  fragment: string,
+): string | undefined {
+  const code = `${vertex}\n${fragment}`.replace(
+    /\/\*[\s\S]*?\*\/|\/\/[^\r\n]*/g,
+    ' ',
+  );
+  const samplers = new Set(
+    Array.from(
+      code.matchAll(
+        /\buniform\s+(?:(?:lowp|mediump|highp)\s+)?([iu]?sampler\w*)\s+([^;]+);/g,
+      ),
+      ([, type, declaration]) => `${type} ${declaration.trim()}`,
+    ),
+  );
+  if (samplers.size !== 1) return undefined;
+
+  const [sampler] = samplers;
+  return /^sampler2D ([A-Za-z_]\w*)$/.exec(sampler)?.[1];
+}
+
 export class Shader extends DRAW_Base implements TextureMirrorSource {
   public getRisks(): NodeRisk[] {
     const images = this.getStaticInputData(imageInputDataName);
@@ -232,10 +254,18 @@ export class Shader extends DRAW_Base implements TextureMirrorSource {
 
     const width = input[inputWidthName];
     const height = input[inputHeightName];
-    // inputs can still be empty while upstream nodes haven't executed yet
-    const images: Record<string, unknown> = input[imageInputDataName] ?? {};
     if (!width || !height) {
       return undefined;
+    }
+
+    const vertex = input[vertexShaderInputName];
+    const fragment = input[fragmentShaderInputName];
+    const images = Object.entries(input[imageInputDataName] ?? {}).filter(
+      ([, image]) => image != null,
+    );
+    if (images.length === 1) {
+      const sampler = getSingleSamplerName(vertex, fragment);
+      if (sampler) images[0][0] = sampler;
     }
 
     const uniforms: Record<string, any> = JSON.parse(
@@ -267,17 +297,17 @@ export class Shader extends DRAW_Base implements TextureMirrorSource {
     // recreat everytime if there are images in here TODO optimize
     let hasChanged = false;
     if (
-      input[vertexShaderInputName] !== this.prevGLVertex ||
-      input[fragmentShaderInputName] !== this.prevGLFragment ||
-      Object.keys(images).length ||
+      vertex !== this.prevGLVertex ||
+      fragment !== this.prevGLFragment ||
+      images.length ||
       this.prevImageNames.length
     ) {
       hasChanged = true;
       const resources: any = {};
       // add the image resources
       try {
-        for (const key of Object.keys(images)) {
-          resources[key] = await this.getImageSource(key, images[key]);
+        for (const [name, image] of images) {
+          resources[name] = await this.getImageSource(name, image);
         }
       } catch (e) {
         console.warn('Failed to add images to shader', e);
@@ -285,24 +315,26 @@ export class Shader extends DRAW_Base implements TextureMirrorSource {
           this.setStatus(new NodeExecutionError(e.message));
         }
       }
-      this.prevImageNames
-        .filter((name) => images[name] == undefined)
-        .forEach((removed) => {
-          resources[removed] = undefined;
-          delete this.ownedTextures[removed];
-        });
-      this.prevImageNames = Object.keys(images);
-
+      // Pixi caches binding code by program source, including the positions of
+      // its resources. A change to those positions needs its own program.
+      const imageNames = Object.keys(resources);
+      const textureBindings = encodeURIComponent(JSON.stringify(imageNames));
       resources.shaderUniforms = uniforms;
-      this.prevGLVertex = input[vertexShaderInputName];
-      this.prevGLFragment = input[fragmentShaderInputName];
       this.shader = PIXI.Shader.from({
         gl: {
-          vertex: this.prevGLVertex,
-          fragment: this.prevGLFragment,
+          vertex,
+          fragment: `${fragment}\n// Texture bindings: ${textureBindings}\n`,
         },
         resources: resources,
       });
+      for (const name of this.prevImageNames) {
+        if (!imageNames.includes(name)) {
+          delete this.ownedTextures[name];
+        }
+      }
+      this.prevImageNames = imageNames;
+      this.prevGLVertex = vertex;
+      this.prevGLFragment = fragment;
     } else if (this.shader) {
       // Update existing shader uniforms through the named group
       Object.entries(uniforms).forEach(([key, value]) => {
