@@ -84,6 +84,22 @@ describe('Node Search Functionality', () => {
     assertNodesCount(2, smokeTimeout);
   });
 
+  it('adds a preset as the nodes it is made of', () => {
+    openNodeSearch();
+    searchAndClick('settings form', 'Settings form');
+    // the template, its body and widgets, the list, its button, a sample and
+    // the page showing them
+    assertNodesCount(13, smokeTimeout);
+    // the nodes are there before their values, wires and layout; wait for the
+    // whole preset so the next test's clearGraph does not cut it short
+    cy.window()
+      .its('testController', { timeout: smokeTimeout })
+      .should((testController) => {
+        const { entries } = testController.getActionHistory();
+        expect(entries.at(-1)?.name).to.eq('Add Settings form');
+      });
+  });
+
   it('search node and add with click', () => {
     openNodeSearch();
     searchAndClick('test data types', 'Test data types');

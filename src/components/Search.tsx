@@ -20,6 +20,8 @@ import * as styles from '../utils/style.module.css';
 import { getAllNodeTypes, getAllTagNames } from '../nodes/allNodes';
 import { TagChip } from './TagChip';
 import { INodeSearch } from '../utils/interfaces';
+import { getPresetTagNames, PRESETS } from '../presets/presets';
+
 import { getLoadNodeExampleURL } from '../utils/utils';
 import { MAIN_COLOR } from '../utils/constants';
 import {
@@ -27,10 +29,15 @@ import {
   getNodeGroup,
   mapExecuteMacroPrefix,
 } from './nodeSearchConstants';
+
 export {
   executeMacroPrefix,
   mapExecuteMacroPrefix,
 } from './nodeSearchConstants';
+
+// the tags of node types and presets alike, each once
+const getSearchTagNames = (): string[] =>
+  [...new Set([...getAllTagNames(), ...getPresetTagNames()])].sort();
 
 export enum NodeListOptionType {
   NODE,
@@ -113,6 +120,19 @@ const getMacroNodes = (): INodeSearchExtended[] => {
     .flat();
 };
 
+// presets add a group of nodes, see presets/insertPreset
+const getPresetNodes = (): INodeSearchExtended[] =>
+  PRESETS.map((preset) => ({
+    title: preset.name,
+    key: preset.key,
+    name: preset.name,
+    description: preset.description,
+    hasInputs: Boolean(preset.input),
+    group: getNodeGroup(preset.tags),
+    optionType: NodeListOptionType.NODE,
+    tags: preset.tags,
+  }));
+
 const findAndResetGroup = (
   suggestedNames: string[],
   arrayToFindIn: INodeSearch[],
@@ -162,7 +182,7 @@ export const getNodes = (latest: INodeSearch[]): INodeSearch[] => {
   }
 
   // attach entries for all macro nodes in current graph
-  const allNodesInList = nodesCached.concat(getMacroNodes());
+  const allNodesInList = nodesCached.concat(getMacroNodes(), getPresetNodes());
 
   const arrayWithGroupReset: INodeSearchExtended[] = allNodesInList.map(
     (node) => ({
@@ -331,7 +351,7 @@ export const filterOptionsNode = (
 
     // Find only tags that start with the input
     const tagSet = new Set(
-      getAllTagNames().filter((tag) =>
+      getSearchTagNames().filter((tag) =>
         tag.toLowerCase().startsWith(inputValue.toLowerCase()),
       ),
     );
@@ -550,7 +570,7 @@ export const ResultsWithHeader = memo<ResultsWithHeaderProps>(
   ({ children, nodeSearchCount, onTagClick, selectedTags = [], ...other }) => {
     // Get unique tags from all nodes
     const allTags = useMemo(() => {
-      return getAllTagNames();
+      return getSearchTagNames();
     }, []);
 
     const searchableNodeCount = useMemo(

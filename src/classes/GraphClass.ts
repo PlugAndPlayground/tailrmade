@@ -102,6 +102,8 @@ import {
   registerLocalSelection,
   resetNodePasteTrust,
 } from '../services/nodePasteTrust';
+import { getPreset } from '../presets/presets';
+import { insertPreset } from '../presets/insertPreset';
 import {
   getAppFingerprint,
   getAppReviewContent,
@@ -1193,6 +1195,27 @@ export default class PPGraph {
 
   addOrReplaceNode = async (event, selected: INodeSearch) => {
     if (!selected) return;
+
+    // a preset adds a group of nodes, so it never replaces the selected node
+    const preset = getPreset(selected.key);
+    if (preset) {
+      await insertPreset(
+        this,
+        preset,
+        this.overrideNodeCursorPosition ??
+          this.viewport.toWorld(
+            new PIXI.Point(window.innerWidth / 2, window.innerHeight / 2),
+          ),
+        PPGraph.currentGraph.selectedSocket,
+      );
+      InterfaceController.setNodeSearchActiveItem((oldArray: INodeSearch[]) =>
+        [{ ...selected, group: 'Latest' }, ...oldArray].slice(
+          0,
+          MAX_LATEST_NODES_IN_SEARCH,
+        ),
+      );
+      return;
+    }
 
     const referenceID = hri.random();
     const addLink = PPGraph.currentGraph.selectedSocket;
