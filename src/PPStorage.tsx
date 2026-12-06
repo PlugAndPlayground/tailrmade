@@ -391,6 +391,8 @@ export default class PPStorage {
           graph.location,
           'graph',
         );
+        // its picture went with it
+        this.cloudThumbnails.delete(this.cloudThumbnailKey(graph));
         console.log('Removed graph from cloud');
       }
     } catch (error) {
@@ -735,11 +737,7 @@ export default class PPStorage {
       });
       // An app not in the cloud yet takes it along on its first cloud save.
       if (await this.mayBeInCloud()) {
-        await BackendGateway.getInstance().setGraphThumbnail(
-          graph.name,
-          graph.location,
-          thumbnail,
-        );
+        await this.storeCloudThumbnail(graph.name, graph.location, thumbnail);
       }
       return true;
     } catch (error) {
@@ -754,6 +752,43 @@ export default class PPStorage {
     }
   }
 
+  private cloudThumbnailKey({
+    name,
+    location,
+  }: {
+    name: string;
+    location: string;
+  }): string {
+    return [
+      BackendGateway.getInstance().getCurrentUserId(),
+      location,
+      name,
+    ].join(';;');
+  }
+
+  /**
+   * Stores the picture in the cloud, or removes it for null, and remembers
+   * what the cloud copy now has. Nothing is remembered when there is no
+   * cloud copy yet: its first cloud save then takes the picture along.
+   */
+  private async storeCloudThumbnail(
+    name: string,
+    location: string,
+    thumbnail: string | null,
+  ): Promise<void> {
+    const key = this.cloudThumbnailKey({ name, location });
+    // unknown until the request succeeds
+    this.cloudThumbnails.delete(key);
+    const stored = await BackendGateway.getInstance().setGraphThumbnail(
+      name,
+      location,
+      thumbnail,
+    );
+    if (stored) {
+      this.cloudThumbnails.set(key, thumbnail ?? undefined);
+    }
+  }
+
   /**
    * Fetches the picture of a cloud app opened from the cloud, which arrives
    * without it. Does nothing when it is already known.
@@ -764,11 +799,13 @@ export default class PPStorage {
       return;
     }
     const { id } = graph;
+    const key = this.cloudThumbnailKey(graph);
     try {
       const thumbnail = await BackendGateway.getInstance().getGraphThumbnail(
         graph.name,
         graph.location,
       );
+      this.cloudThumbnails.set(key, thumbnail ?? undefined);
       // another app may have opened meanwhile, or a picture been set
       if (
         thumbnail &&
@@ -821,10 +858,16 @@ export default class PPStorage {
     const renamed = oldName !== graph.name || oldLocation !== graph.location;
     // The picture is stored beside the app on its own, as the owner changes
     // it. A new cloud copy, name or location starts without one, and an app
-    // opened from this device may never have had its picture uploaded.
-    if (graph.thumbnail && (saveNew || renamed || !graph.isRemote)) {
+    // opened from this device may never have had its picture uploaded. Send
+    // it only when the cloud copy is not known to have it already, so that
+    // routine saves do not upload it again.
+    if (
+      graph.thumbnail &&
+      this.cloudThumbnails.get(this.cloudThumbnailKey(graph)) !==
+        graph.thumbnail
+    ) {
       try {
-        await BackendGateway.getInstance().setGraphThumbnail(
+        await this.storeCloudThumbnail(
           graph.name,
           graph.location,
           graph.thumbnail,
@@ -839,6 +882,10 @@ export default class PPStorage {
         oldName,
         oldLocation,
         'graph',
+      );
+      // its picture went with it
+      this.cloudThumbnails.delete(
+        this.cloudThumbnailKey({ name: oldName, location: oldLocation }),
       );
     }
 
@@ -1155,6 +1202,12 @@ export default class PPStorage {
   }
 
   static viewport: Viewport; // WARNING, HACK, this should not be saved, TODO improve
+  /**
+   * The link preview picture each cloud app is known to have, by owner,
+   * location and name, as this session stored or fetched it. Lets cloud
+   * saves skip uploading a picture the cloud copy already has.
+   */
+  private cloudThumbnails = new Map<string, string | undefined>();
   private db: GraphDatabase; // spent a lot of effort making this private, if you want to do something with it, please go through this class
   private static instance: PPStorage;
 }

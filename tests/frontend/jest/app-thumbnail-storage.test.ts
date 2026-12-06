@@ -30,6 +30,8 @@ jest.mock('../../../src/classes/GraphClass', () => ({
 }));
 const mockSetGraphThumbnail = jest.fn().mockResolvedValue(true);
 const mockGetGraphThumbnail = jest.fn();
+const mockStoreItem = jest.fn().mockResolvedValue(undefined);
+const mockDeleteItem = jest.fn().mockResolvedValue(true);
 let mockLoggedIn = true;
 let mockSaveInCloud = false;
 jest.mock('../../../src/services/BackendGateway', () => ({
@@ -40,6 +42,8 @@ jest.mock('../../../src/services/BackendGateway', () => ({
       getUserPreferences: async () => ({ saveInCloud: mockSaveInCloud }),
       setGraphThumbnail: mockSetGraphThumbnail,
       getGraphThumbnail: mockGetGraphThumbnail,
+      storeItem: mockStoreItem,
+      deleteItem: mockDeleteItem,
     }),
   },
 }));
@@ -75,6 +79,7 @@ describe('app thumbnail storage', () => {
     });
     storage = PPStorage.getInstance();
     (storage as any).db = { graphs_data: { update } };
+    (storage as any).cloudThumbnails.clear();
   });
 
   it('leaves the picture out of downloads and content links', () => {
@@ -129,5 +134,92 @@ describe('app thumbnail storage', () => {
     mockGetGraphThumbnail.mockResolvedValue(JPEG);
     await storage.fetchCurrentGraphThumbnail();
     expect(mockCurrentGraph.thumbnail).toBe(JPEG);
+  });
+
+  describe('when saving to the cloud', () => {
+    const storedGraph = (overrides: Record<string, unknown> = {}) =>
+      ({
+        ...mockCurrentGraph,
+        graphData: {},
+        access: 'private',
+        date: new Date(),
+        thumbnail: JPEG,
+        ...overrides,
+      }) as any;
+    const save = (graph: any, saveNew = false, oldName = graph.name) =>
+      storage.potentiallySaveCloudGraph(
+        graph,
+        saveNew,
+        oldName,
+        graph.location,
+      );
+
+    beforeEach(() => {
+      mockSaveInCloud = true;
+    });
+
+    it('uploads the picture once, not on every save', async () => {
+      const graph = storedGraph();
+      await save(graph);
+      await save(graph);
+      await save(graph);
+      expect(mockStoreItem).toHaveBeenCalledTimes(3);
+      expect(mockSetGraphThumbnail).toHaveBeenCalledTimes(1);
+    });
+
+    it('skips the upload when the picture was just set in the cloud', async () => {
+      mockCurrentGraph.isRemote = true;
+      await storage.setCurrentGraphThumbnail(JPEG);
+      await save(storedGraph({ isRemote: true }));
+      expect(mockSetGraphThumbnail).toHaveBeenCalledTimes(1);
+    });
+
+    it('skips the upload when the picture came from the cloud', async () => {
+      mockCurrentGraph.isRemote = true;
+      mockGetGraphThumbnail.mockResolvedValue(JPEG);
+      await storage.fetchCurrentGraphThumbnail();
+      await save(storedGraph({ isRemote: true }));
+      expect(mockSetGraphThumbnail).not.toHaveBeenCalled();
+    });
+
+    it('uploads a changed picture', async () => {
+      await save(storedGraph());
+      await save(storedGraph({ thumbnail: `${JPEG}B` }));
+      expect(mockSetGraphThumbnail).toHaveBeenCalledTimes(2);
+      expect(mockSetGraphThumbnail).toHaveBeenLastCalledWith(
+        'My app',
+        'Default',
+        `${JPEG}B`,
+      );
+    });
+
+    it('uploads it to a new name, and again after renaming back', async () => {
+      await save(storedGraph());
+      await save(storedGraph({ name: 'Renamed' }), false, 'My app');
+      expect(mockDeleteItem).toHaveBeenCalledWith('My app', 'Default', 'graph');
+      await save(storedGraph(), false, 'Renamed');
+      expect(mockSetGraphThumbnail.mock.calls.map(([name]) => name)).toEqual([
+        'My app',
+        'Renamed',
+        'My app',
+      ]);
+    });
+
+    it('tries again on the next save after a failed upload', async () => {
+      mockSetGraphThumbnail.mockRejectedValueOnce(new Error('offline'));
+      await save(storedGraph());
+      await save(storedGraph());
+      expect(mockSetGraphThumbnail).toHaveBeenCalledTimes(2);
+    });
+
+    it('tries again when there was no cloud copy to attach it to', async () => {
+      // set before its first cloud save: no cloud copy yet, a 404
+      mockSetGraphThumbnail.mockResolvedValueOnce(false);
+      await storage.setCurrentGraphThumbnail(JPEG);
+      await save(storedGraph());
+      await save(storedGraph());
+      // the first save stores it, the second skips it
+      expect(mockSetGraphThumbnail).toHaveBeenCalledTimes(2);
+    });
   });
 });
