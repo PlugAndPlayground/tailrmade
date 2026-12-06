@@ -47,6 +47,12 @@ import {
 import { Layoutable } from '../../utils/interfaces';
 import * as styles from '../../utils/style.module.css';
 import { useIsDashboardNarrow } from './hooks';
+import {
+  getLayerDropTarget,
+  LAYER_INDENT,
+  LAYER_INDENT_OFFSET,
+  LayerDropTarget,
+} from './layerDrop';
 
 /**
  * A Photoshop-like layers panel for the dashboard editor.
@@ -59,8 +65,6 @@ import { useIsDashboardNarrow } from './hooks';
  */
 
 // ── Drag-and-drop state shared across all layer items ──
-
-type DropPosition = 'before' | 'after' | 'inside';
 
 let draggedNodeId: NodeId | null = null;
 
@@ -112,22 +116,6 @@ const getNodeIcon = (
   return <WidgetsIcon sx={{ fontSize: 16 }} />;
 };
 
-/**
- * Check whether `candidateAncestor` is an ancestor of `nodeId`
- * (i.e. dropping into own descendant would create a cycle).
- */
-const isAncestor = (
-  query: any,
-  nodeId: NodeId,
-  candidateAncestor: NodeId,
-): boolean => {
-  try {
-    return query.node(nodeId).ancestors().includes(candidateAncestor);
-  } catch {
-    return false;
-  }
-};
-
 const LayerItem: React.FC<LayerNodeProps> = ({ id, depth }) => {
   const isMobile = useIsDashboardNarrow();
   const {
@@ -135,7 +123,6 @@ const LayerItem: React.FC<LayerNodeProps> = ({ id, depth }) => {
     selected,
     hovered,
     childNodeIds,
-    parentId,
     actions,
     query,
     isEditMode,
@@ -178,7 +165,9 @@ const LayerItem: React.FC<LayerNodeProps> = ({ id, depth }) => {
   });
 
   const [expanded, setExpanded] = useState(true);
-  const [dropIndicator, setDropIndicator] = useState<DropPosition | null>(null);
+  const [dropIndicator, setDropIndicator] = useState<LayerDropTarget | null>(
+    null,
+  );
   const rowRef = useRef<HTMLDivElement>(null);
   const hasChildren = childNodeIds.length > 0;
 
@@ -286,41 +275,43 @@ const LayerItem: React.FC<LayerNodeProps> = ({ id, depth }) => {
     setDropIndicator(null);
   }, []);
 
-  const computeDropPosition = useCallback(
-    (e: React.DragEvent): DropPosition | null => {
-      if (!rowRef.current || !draggedNodeId || draggedNodeId === id) {
+  const computeDropTarget = useCallback(
+    (e: React.DragEvent): LayerDropTarget | null => {
+      if (!rowRef.current || !draggedNodeId) {
         return null;
       }
-      // Can't drop a node into its own descendant
-      if (isAncestor(query, draggedNodeId, id)) {
-        return null;
-      }
-
       const rect = rowRef.current.getBoundingClientRect();
-      const y = e.clientY - rect.top;
-      const ratio = y / rect.height;
-
-      // For canvas/container nodes: top third = before, middle = inside, bottom third = after
-      if (node?.isCanvas) {
-        if (ratio < 0.25) return 'before';
-        if (ratio > 0.75) return 'after';
-        return 'inside';
+      try {
+        return getLayerDropTarget({
+          tree: {
+            parent: (nodeId) => query.node(nodeId).get()?.data.parent ?? null,
+            children: (nodeId) => query.node(nodeId).childNodes(),
+          },
+          rootId: RootName,
+          draggedId: draggedNodeId,
+          targetId: id,
+          depth,
+          isCanvas: !!node?.isCanvas,
+          expanded,
+          ratio: (e.clientY - rect.top) / rect.height,
+          pointerX: e.clientX - rect.left,
+        });
+      } catch {
+        return null;
       }
-      // For leaf nodes: top half = before, bottom half = after
-      return ratio < 0.5 ? 'before' : 'after';
     },
-    [id, node?.isCanvas, query],
+    [id, depth, node?.isCanvas, expanded, query],
   );
 
   const handleDragOver = useCallback(
     (e: React.DragEvent) => {
       e.preventDefault();
       e.stopPropagation();
-      const pos = computeDropPosition(e);
-      setDropIndicator(pos);
-      e.dataTransfer.dropEffect = pos ? 'move' : 'none';
+      const target = computeDropTarget(e);
+      setDropIndicator(target);
+      e.dataTransfer.dropEffect = target ? 'move' : 'none';
     },
-    [computeDropPosition],
+    [computeDropTarget],
   );
 
   const handleDragLeave = useCallback((e: React.DragEvent) => {
@@ -339,33 +330,18 @@ const LayerItem: React.FC<LayerNodeProps> = ({ id, depth }) => {
       e.stopPropagation();
       setDropIndicator(null);
 
-      if (!draggedNodeId || draggedNodeId === id) return;
-      if (isAncestor(query, draggedNodeId, id)) return;
-
-      const pos = computeDropPosition(e);
-      if (!pos) return;
-
-      try {
-        if (pos === 'inside') {
-          // Drop as last child of this container
-          actions.move(draggedNodeId, id, childNodeIds.length);
-        } else if (parentId) {
-          // Get siblings of the target to find the insertion index
-          const targetNode = query.node(id).get();
-          const targetParent = targetNode.data.parent;
-          if (!targetParent) return;
-          const siblings = query.node(targetParent).childNodes();
-          const targetIndex = siblings.indexOf(id);
-          const insertIndex = pos === 'before' ? targetIndex : targetIndex + 1;
-          actions.move(draggedNodeId, targetParent, insertIndex);
+      const target = computeDropTarget(e);
+      if (draggedNodeId && target) {
+        try {
+          actions.move(draggedNodeId, target.parentId, target.index);
+        } catch (err) {
+          console.warn('Layer drag-drop failed:', err);
         }
-      } catch (err) {
-        console.warn('Layer drag-drop failed:', err);
       }
 
       draggedNodeId = null;
     },
-    [id, parentId, childNodeIds.length, actions, query, computeDropPosition],
+    [actions, computeDropTarget],
   );
 
   if (!node) return null;
@@ -415,18 +391,24 @@ const LayerItem: React.FC<LayerNodeProps> = ({ id, depth }) => {
   }
   const tooltipText = tooltipLines.length > 0 ? tooltipLines.join(' — ') : id;
 
-  // Indicator line styles
+  // The drop line, indented to the level the item lands on. Drawn over the
+  // row rather than as a border, so the rows do not shift while dragging.
   const dropLineStyle: Record<string, any> = {};
-  if (dropIndicator === 'before') {
-    dropLineStyle.borderTop = '2px solid';
-    dropLineStyle.borderTopColor = 'primary.main';
-  } else if (dropIndicator === 'after') {
-    dropLineStyle.borderBottom = '2px solid';
-    dropLineStyle.borderBottomColor = 'primary.main';
-  } else if (dropIndicator === 'inside') {
+  if (dropIndicator?.indicator === 'inside') {
     dropLineStyle.outline = '1px solid';
     dropLineStyle.outlineColor = 'primary.main';
     dropLineStyle.outlineOffset = '-1px';
+  } else if (dropIndicator) {
+    dropLineStyle['&::after'] = {
+      content: '""',
+      position: 'absolute',
+      left: `${dropIndicator.depth * LAYER_INDENT + LAYER_INDENT_OFFSET}px`,
+      right: 0,
+      height: '2px',
+      bgcolor: 'primary.main',
+      pointerEvents: 'none',
+      ...(dropIndicator.indicator === 'top' ? { top: -1 } : { bottom: -1 }),
+    };
   }
 
   return (
@@ -444,9 +426,13 @@ const LayerItem: React.FC<LayerNodeProps> = ({ id, depth }) => {
         onDragOver={isEditMode ? handleDragOver : undefined}
         onDragLeave={isEditMode ? handleDragLeave : undefined}
         onDrop={isEditMode ? handleDrop : undefined}
+        data-cy={`layer-row-${id}`}
+        data-drop-indicator={dropIndicator?.indicator}
+        data-drop-depth={dropIndicator?.depth}
         sx={(theme) => ({
           alignItems: 'center',
-          pl: `${depth * 16 + 4}px`,
+          position: 'relative',
+          pl: `${depth * LAYER_INDENT + LAYER_INDENT_OFFSET}px`,
           pr: 0.5,
           py: 0.25,
           minHeight: 30,
