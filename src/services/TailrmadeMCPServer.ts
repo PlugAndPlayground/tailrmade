@@ -83,7 +83,6 @@ import {
   getDisplayedSurfaceNodeId,
 } from './AIVisionService';
 import { TriggerType } from '../nodes/datatypes/triggerType';
-import { toPlainName } from '../utils/plainText';
 
 export interface MCPToolDefinition {
   name: string;
@@ -1296,7 +1295,7 @@ export class TailrmadeMCPServer {
     if (missingNodesError) {
       return missingNodesError;
     }
-    const name = toPlainName(input.name);
+    const name = String(input.name ?? '').trim();
     if (!name) {
       return { content: 'name must not be empty', is_error: true };
     }
@@ -1337,7 +1336,7 @@ export class TailrmadeMCPServer {
     if (!PPGraph.currentGraph.groupLayer.getGroup(input.group_id)) {
       return { content: `Group not found: ${input.group_id}`, is_error: true };
     }
-    const name = input.name === undefined ? undefined : toPlainName(input.name);
+    const name = input.name?.trim();
     if (name === '') {
       return { content: 'name must not be empty', is_error: true };
     }
@@ -1533,7 +1532,7 @@ export class TailrmadeMCPServer {
   private async finishSection(
     input: FinishSectionInput,
   ): Promise<MCPToolResult> {
-    if (typeof input.title !== 'string' || toPlainName(input.title) === '') {
+    if (typeof input.title !== 'string' || input.title.trim() === '') {
       throw new Error('finish_section requires a title');
     }
     if (!Array.isArray(input.node_ids) || input.node_ids.length === 0) {
@@ -1587,7 +1586,7 @@ export class TailrmadeMCPServer {
     const group = isAlreadyGrouped
       ? undefined
       : createGroupData(nodes, {
-          name: toPlainName(input.title),
+          name: input.title.trim(),
           color: input.color,
         });
     await this.layOutSection(
@@ -2488,7 +2487,7 @@ export class TailrmadeMCPServer {
     }
     // same trim/reject-empty semantics as the surface list's rename input
     // (SurfaceListPanel.commitName)
-    const nextName = toPlainName(input.name);
+    const nextName = String(input.name ?? '').trim();
     if (!nextName) {
       return {
         content: 'name must not be empty',

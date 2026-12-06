@@ -2,6 +2,7 @@ import {
   doWithTestController,
   enterDashboardEditMode,
   openNewGraph,
+  setSurfaceLayout,
   shouldWithTestController,
 } from '../helpers';
 import { VISIBILITY_ACTION } from '../../../../../src/utils/constants_shared';
@@ -76,5 +77,48 @@ describe('adding to the user interface', () => {
       const pages = tc.getNodes().filter((node: any) => node.isSurface());
       expect(pages, 'one page').to.have.length(1);
     });
+  });
+
+  it('keeps a batch together when an existing widget is inside a container', () => {
+    doWithTestController(async (tc: any) => {
+      for (const id of ['before', 'after', 'first', 'second']) {
+        await tc.addNode('WidgetTextField', id, 0, 0);
+      }
+    });
+    setSurfaceLayout('page', [
+      {
+        direction: 'column',
+        children: [{ widget: 'before' }, { widget: 'after' }],
+      },
+    ]);
+    enterDashboardEditMode();
+    cy.get('[data-cy="dashboard"] [data-cy="widget of NODE_before"]').should(
+      'be.visible',
+    );
+    doWithTestController((tc: any) => {
+      tc.selectNodesById(['first', 'before', 'second']);
+      tc.toggleRightSideDrawer(VISIBILITY_ACTION.OPEN);
+    });
+    cy.get('[data-cy="graph-inspector-tab"]').click({ force: true });
+    cy.get('[data-cy="inspector-add-to-dashboard-btn"]').click({ force: true });
+
+    shouldWithTestController((tc: any) => {
+      const tree = tc.getNodeByID('page').getSurfaceTree();
+      const before: any = Object.values(tree).find(
+        (item: any) => item.props.id === 'NODE_before',
+      );
+      expect(before.parent).not.to.equal('ROOT');
+      expect(
+        tree[before.parent].nodes.map((id: string) => tree[id].props.id),
+      ).to.deep.equal(['NODE_before', 'NODE_after']);
+      // Selecting the already-present "before" widget must not redirect the
+      // rest of the batch into its container or change the insertion order.
+      expect(
+        tree.ROOT.nodes.slice(1).map((id: string) => tree[id].props.id),
+      ).to.deep.equal(['NODE_first', 'NODE_second']);
+    });
+    cy.get('[data-cy="dashboard"] [data-cy="widget of NODE_second"]').should(
+      'be.visible',
+    );
   });
 });

@@ -147,7 +147,7 @@ const WidgetNodeButton: React.FC<WidgetNodeButtonProps> = ({
               id={widgetId}
             />
           );
-          connectors.create(ref, placeholderElement);
+          connectors.create(ref, placeholderElement, { onCreate: onUsed });
         }}
         onClick={handleNodeSelection}
         draggable={true}
@@ -223,7 +223,7 @@ const LayoutableNodeButton: React.FC<LayoutableNodeButtonProps> = ({
               id={`NODE_${id}`}
             />
           );
-          connectors.create(ref, placeholderElement);
+          connectors.create(ref, placeholderElement, { onCreate: onUsed });
         }}
         onClick={handleClick}
         onPointerEnter={handleNodeSelect}
@@ -281,7 +281,7 @@ const StaticToolButton: React.FC<StaticToolButtonProps> = ({
     <Tooltip title={tooltip} placement="right">
       <Box
         ref={(ref) => {
-          connectors.create(ref, element);
+          connectors.create(ref, element, { onCreate: onUsed });
         }}
         onClick={() => {
           const dashboardItemId = uuid();
@@ -395,7 +395,6 @@ export const Toolbox: React.FC<ToolboxProps> = ({ addToDashboard }) => {
       setToolboxOpen(false);
     }
   }, [isCollapsed]);
-  const nodeCountAtDragStart = useRef(0);
 
   // Crossing the breakpoint resets the toolbox: a panel that just got too
   // narrow must not have it covering the surface, and one that just got wide
@@ -572,23 +571,7 @@ export const Toolbox: React.FC<ToolboxProps> = ({ addToDashboard }) => {
     >
       {/* the drawer's paper is the surface (position, width, background); this
           is the content that scrolls inside it */}
-      <Box
-        data-cy="vertical-toolbox"
-        // a drag from any row starts and ends here; craft drops the widget
-        // in its own dragend, which runs first, so a drag that added a node
-        // closes the toolbox and a cancelled one keeps it open
-        onDragStart={() => {
-          nodeCountAtDragStart.current = Object.keys(query.getNodes()).length;
-        }}
-        onDragEnd={() => {
-          if (
-            Object.keys(query.getNodes()).length > nodeCountAtDragStart.current
-          ) {
-            closeIfFloating();
-          }
-        }}
-        sx={{ padding: '4px' }}
-      >
+      <Box data-cy="vertical-toolbox" sx={{ padding: '4px' }}>
         {/* Static Tools Section */}
         <Typography
           variant="caption"
