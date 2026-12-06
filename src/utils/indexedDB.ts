@@ -10,6 +10,11 @@ export interface StoredGraph {
   graphData: SerializedGraph;
   owner: string;
   isRemote: boolean;
+  /**
+   * jpeg data url shown in link previews (src/utils/appThumbnail.ts). Kept
+   * beside graphData so downloads and content links leave it out.
+   */
+  thumbnail?: string;
 }
 
 export interface Settings {

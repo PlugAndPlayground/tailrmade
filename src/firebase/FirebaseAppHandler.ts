@@ -617,6 +617,25 @@ export class FirebaseAppHandler {
     }
   }
 
+  async getGraphThumbnail(
+    itemId: string,
+    location: string,
+  ): Promise<string | null> {
+    this.ensureUserLoggedIn('get thumbnail');
+    this.validateObjectId(itemId);
+    return this.backendApi.getGraphThumbnail(itemId, location);
+  }
+
+  async setGraphThumbnail(
+    itemId: string,
+    location: string,
+    thumbnail: string | null,
+  ): Promise<boolean> {
+    this.ensureUserLoggedIn('store thumbnail');
+    this.validateObjectId(itemId);
+    return this.backendApi.setGraphThumbnail(itemId, location, thumbnail);
+  }
+
   /**
    * Delete an object by its ID
    * @param itemId The ID of the object to delete

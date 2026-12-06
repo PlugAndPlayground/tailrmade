@@ -169,6 +169,22 @@ export class BackendGateway {
     return FirebaseAppHandler.getInstance().deleteItem(itemId, location, type);
   }
 
+  getGraphThumbnail(itemId: string, location: string): Promise<string | null> {
+    return FirebaseAppHandler.getInstance().getGraphThumbnail(itemId, location);
+  }
+
+  setGraphThumbnail(
+    itemId: string,
+    location: string,
+    thumbnail: string | null,
+  ): Promise<boolean> {
+    return FirebaseAppHandler.getInstance().setGraphThumbnail(
+      itemId,
+      location,
+      thumbnail,
+    );
+  }
+
   deleteGraph(itemId: string, location: string): Promise<void> {
     return FirebaseAppHandler.getInstance().deleteGraph(itemId, location);
   }

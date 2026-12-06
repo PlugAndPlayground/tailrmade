@@ -1,4 +1,5 @@
 import * as PIXI from 'pixi.js';
+import { isThumbnailDataUrl } from '../utils/appThumbnailFormat';
 import { Viewport } from 'pixi-viewport';
 import { hri } from 'human-readable-ids';
 import { v4 as uuid } from 'uuid';
@@ -179,6 +180,8 @@ export default class PPGraph {
   date: Date;
   isRemote: boolean;
   access: AccessType = DEFAULT_ACCESS;
+  // set through PPStorage.setCurrentGraphThumbnail, which also stores it
+  thumbnail?: string;
 
   tempConnection: PIXI.Graphics;
   selection: PPSelection;
@@ -327,6 +330,7 @@ export default class PPGraph {
       owner: string;
       date: Date;
       isRemote: boolean;
+      thumbnail: string;
     }> = {},
   ): void {
     // Set with defaults, allowing overrides
@@ -337,6 +341,10 @@ export default class PPGraph {
     this.owner = metadata.owner ?? 'unknown';
     this.date = metadata.date ?? new Date();
     this.isRemote = metadata.isRemote ?? false;
+    // also arrives in files and content links, so only a real picture counts
+    this.thumbnail = isThumbnailDataUrl(metadata.thumbnail)
+      ? metadata.thumbnail
+      : undefined;
   }
 
   async notifyUserDataChanged(alsoOnLoad: boolean): Promise<void> {
@@ -1534,6 +1542,7 @@ export default class PPGraph {
       date: new Date(),
       owner: this.owner,
       isRemote: this.isRemote,
+      thumbnail: this.thumbnail,
     };
   }
 

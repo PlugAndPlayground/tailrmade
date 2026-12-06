@@ -314,9 +314,11 @@ export default class PPStorage {
   }
 
   getDownloadReadyGraph(graph: StoredGraph, compressed: boolean): string {
+    // the preview picture lives beside the app, not in files and links
+    const { thumbnail: _thumbnail, ...withoutThumbnail } = graph;
     let stringifiedGraph = compressed
-      ? JSON.stringify(graph)
-      : JSON.stringify(graph, null, 2);
+      ? JSON.stringify(withoutThumbnail)
+      : JSON.stringify(withoutThumbnail, null, 2);
     if (compressed) {
       return compressString(stringifiedGraph);
     } else {
@@ -656,8 +658,24 @@ export default class PPStorage {
     }
   }
 
-  async updateGraph(newName: string, access: AccessType, location: string) {
+  /**
+   * @param thumbnail the link preview picture: a jpeg data url, null to
+   * remove it, or undefined to leave it as it is
+   */
+  async updateGraph(
+    newName: string,
+    access: AccessType,
+    location: string,
+    thumbnail?: string | null,
+  ) {
     const graph = PPGraph.currentGraph;
+    // first, under the name it is stored by; a rename below takes it along
+    if (
+      thumbnail !== undefined &&
+      (thumbnail ?? undefined) !== graph.thumbnail
+    ) {
+      await this.setCurrentGraphThumbnail(thumbnail);
+    }
     let changed =
       graph.name !== newName ||
       graph.location !== location ||
@@ -666,6 +684,106 @@ export default class PPStorage {
 
     if (changed) {
       await this.saveGraphAction(false, newName, location);
+    }
+  }
+
+  /** whether the current app is the user's to change */
+  isCurrentGraphOwner(): boolean {
+    const graph = PPGraph.currentGraph;
+    return (
+      !graph.isRemote ||
+      graph.owner === BackendGateway.getInstance().getCurrentUserId()
+    );
+  }
+
+  private canReachCloudThumbnail(): boolean {
+    return (
+      CLOUD_MODE &&
+      BackendGateway.getInstance().getIsLoggedIn() &&
+      this.isCurrentGraphOwner()
+    );
+  }
+
+  /**
+   * Whether the current app may have a cloud copy. An app saved to the cloud
+   * from this session still says isRemote false, so the preference counts.
+   */
+  private async mayBeInCloud(): Promise<boolean> {
+    if (!this.canReachCloudThumbnail()) return false;
+    if (PPGraph.currentGraph.isRemote) return true;
+    return Boolean(
+      (await BackendGateway.getInstance().getUserPreferences())?.saveInCloud,
+    );
+  }
+
+  /**
+   * Sets the current app's link preview picture, or removes it for null, and
+   * stores that wherever the app is stored. An app never saved keeps it until
+   * its first save. Returns whether it was stored.
+   */
+  async setCurrentGraphThumbnail(thumbnail: string | null): Promise<boolean> {
+    const graph = PPGraph.currentGraph;
+    graph.thumbnail = thumbnail ?? undefined;
+    InterfaceController.notifyListeners(
+      ListenEvent.GraphThumbnailChanged,
+      graph.thumbnail,
+    );
+    try {
+      // updates nothing for an app not saved yet
+      await this.db.graphs_data.update(graph.id, {
+        thumbnail: graph.thumbnail,
+      });
+      // An app not in the cloud yet takes it along on its first cloud save.
+      if (await this.mayBeInCloud()) {
+        await BackendGateway.getInstance().setGraphThumbnail(
+          graph.name,
+          graph.location,
+          thumbnail,
+        );
+      }
+      return true;
+    } catch (error) {
+      console.error('Could not store the link preview picture', error);
+      InterfaceController.showSnackBar(
+        thumbnail === null
+          ? 'Could not remove the preview picture. Please try again.'
+          : 'Could not store the preview picture. Please try again.',
+        { variant: 'error' },
+      );
+      return false;
+    }
+  }
+
+  /**
+   * Fetches the picture of a cloud app opened from the cloud, which arrives
+   * without it. Does nothing when it is already known.
+   */
+  async fetchCurrentGraphThumbnail(): Promise<void> {
+    const graph = PPGraph.currentGraph;
+    if (graph.thumbnail || !graph.isRemote || !this.canReachCloudThumbnail()) {
+      return;
+    }
+    const { id } = graph;
+    try {
+      const thumbnail = await BackendGateway.getInstance().getGraphThumbnail(
+        graph.name,
+        graph.location,
+      );
+      // another app may have opened meanwhile, or a picture been set
+      if (
+        thumbnail &&
+        PPGraph.currentGraph === graph &&
+        graph.id === id &&
+        !graph.thumbnail
+      ) {
+        graph.thumbnail = thumbnail;
+        InterfaceController.notifyListeners(
+          ListenEvent.GraphThumbnailChanged,
+          thumbnail,
+        );
+      }
+    } catch (error) {
+      console.warn('Could not fetch the link preview picture', error);
     }
   }
 
@@ -700,11 +818,23 @@ export default class PPStorage {
       graph.access,
       graph.date.toISOString(),
     );
+    const renamed = oldName !== graph.name || oldLocation !== graph.location;
+    // The picture is stored beside the app on its own, as the owner changes
+    // it. A new cloud copy, name or location starts without one, and an app
+    // opened from this device may never have had its picture uploaded.
+    if (graph.thumbnail && (saveNew || renamed || !graph.isRemote)) {
+      try {
+        await BackendGateway.getInstance().setGraphThumbnail(
+          graph.name,
+          graph.location,
+          graph.thumbnail,
+        );
+      } catch (error) {
+        console.warn('Could not store the link preview picture', error);
+      }
+    }
     // if we didnt save new and stuff changed then delete the old graph
-    if (
-      !saveNew &&
-      (oldName !== graph.name || oldLocation !== graph.location)
-    ) {
+    if (!saveNew && renamed) {
       await BackendGateway.getInstance().deleteItem(
         oldName,
         oldLocation,

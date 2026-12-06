@@ -26,6 +26,10 @@ import LockIcon from '@mui/icons-material/Lock';
 import PublicIcon from '@mui/icons-material/Public';
 import BusinessIcon from '@mui/icons-material/Business';
 import InterfaceController from '../InterfaceController';
+import {
+  AppThumbnailEditor,
+  useCurrentGraphThumbnail,
+} from './AppThumbnailEditor';
 
 interface DeleteConfirmationDialogProps {
   graphToBeModified: IGraphSearch;
@@ -124,6 +128,15 @@ export const EditDialog = ({ graphToBeModified }: EditDialogProps) => {
     graphLocation ?? DEFAULT_LOCATION,
   );
   const showOrganizationOption = false; // Placeholder for organization option
+  const currentThumbnail = useCurrentGraphThumbnail();
+  // undefined until changed here; null once removed. Stored on Save only.
+  const [thumbnailDraft, setThumbnailDraft] = useState<
+    string | null | undefined
+  >(undefined);
+  const thumbnail =
+    thumbnailDraft === undefined
+      ? currentThumbnail
+      : (thumbnailDraft ?? undefined);
 
   useEffect(() => {
     setAccessLevel(graphAccess ?? DEFAULT_ACCESS);
@@ -141,7 +154,12 @@ export const EditDialog = ({ graphToBeModified }: EditDialogProps) => {
 
   const submitEditDialog = (): void => {
     InterfaceController.setShowGraphEdit(false);
-    void PPStorage.getInstance().updateGraph(name, accessLevel, location);
+    void PPStorage.getInstance().updateGraph(
+      name,
+      accessLevel,
+      location,
+      thumbnailDraft,
+    );
   };
 
   return (
@@ -245,6 +263,15 @@ export const EditDialog = ({ graphToBeModified }: EditDialogProps) => {
                 />
               )}
             </RadioGroup>
+          </FormControl>
+          <FormControl fullWidth sx={{ mt: 3 }}>
+            <FormLabel sx={{ mb: 1 }}>Link preview</FormLabel>
+            <AppThumbnailEditor
+              value={thumbnail}
+              onChange={setThumbnailDraft}
+              suggest={accessLevel === 'public'}
+              maxPreviewWidth={320}
+            />
           </FormControl>
         </DialogContent>
         <DialogActions>

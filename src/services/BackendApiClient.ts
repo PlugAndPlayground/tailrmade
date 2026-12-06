@@ -294,6 +294,68 @@ export class BackendApiClient {
     return true;
   }
 
+  /**
+   * The link preview picture of one of the user's apps: a jpeg data url, or
+   * null when it has none. Kept beside the graph, not in it, so downloads
+   * and content links stay small. See scripts/linkPreview.js.
+   */
+  async getGraphThumbnail(
+    itemId: string,
+    location: string,
+  ): Promise<string | null> {
+    const response = await this.fetchStorage(
+      this.thumbnailPath(itemId, location),
+    );
+    if (response.status === 404) {
+      return null;
+    }
+    if (!response.ok) {
+      throw new Error(
+        await this.extractErrorMessage(response, 'Failed to get thumbnail'),
+      );
+    }
+    const result: StorageResponse<{ thumbnail: string | null }> =
+      await response.json();
+    return result.data?.thumbnail ?? null;
+  }
+
+  /**
+   * Sets the picture, or removes it for null. Returns false when there is no
+   * such app in the cloud (404): nothing to attach it to, which is no error.
+   */
+  async setGraphThumbnail(
+    itemId: string,
+    location: string,
+    thumbnail: string | null,
+  ): Promise<boolean> {
+    const response = await this.fetchStorage(
+      this.thumbnailPath(itemId, location),
+      thumbnail === null
+        ? { method: 'DELETE' }
+        : { method: 'PUT', body: JSON.stringify({ thumbnail }) },
+    );
+    if (response.status === 404) {
+      return false;
+    }
+    if (!response.ok) {
+      throw new Error(
+        await this.extractErrorMessage(
+          response,
+          thumbnail === null
+            ? 'Failed to remove thumbnail'
+            : 'Failed to store thumbnail',
+        ),
+      );
+    }
+    return true;
+  }
+
+  private thumbnailPath(itemId: string, location: string): string {
+    return `/graph/${encodeURIComponent(location)}/${encodeURIComponent(
+      itemId,
+    )}/thumbnail`;
+  }
+
   async getExampleGraphs(): Promise<StoredItemMetadata[]> {
     const response = await this.fetchPublic('/exampleGraphs');
     if (!response.ok) {
