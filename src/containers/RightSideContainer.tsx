@@ -18,7 +18,7 @@ import { NodeArrayContainer } from './NodeArrayContainer';
 import { customTheme, RightDrawerView } from '../utils/constants';
 import { ThemeSettings } from '../components/dashboard/ThemePanel';
 import { AppRiskSummary } from '../components/AppRiskDialog';
-import { AppThumbnailPanel } from '../components/AppThumbnailEditor';
+import { AppListingPanel } from '../components/AppListingEditor';
 
 type RightSideContainerProps = {
   rightDrawerView: RightDrawerView;
@@ -90,7 +90,7 @@ const RightSideContainerInner: React.FC<RightSideContainerProps> = ({
     return (
       <Stack spacing={2}>
         <InfoContent graph={PPGraph.currentGraph} />
-        <AppThumbnailPanel />
+        <AppListingPanel />
         <AppRiskSummary />
         {/* the theme belongs to the app, not to a surface, so it lives beside
             the other app-wide settings rather than in the dashboard's own

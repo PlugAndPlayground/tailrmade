@@ -37,9 +37,11 @@ import {
   BackendApiClient,
   MetadataListResult,
   QuotaInfo,
+  RemoteAppListing,
   StoredItem,
   StoredItemMetadata,
 } from '../services/BackendApiClient';
+import type { AppListingText } from '../utils/appListingFormat';
 
 const firebaseConfig = {
   apiKey: 'AIzaSyAp1onINhf_L8g6zW9_poghiAccxjDdwRQ',
@@ -617,23 +619,42 @@ export class FirebaseAppHandler {
     }
   }
 
-  async getGraphThumbnail(
+  async getGraphListing(
     itemId: string,
     location: string,
-  ): Promise<string | null> {
-    this.ensureUserLoggedIn('get thumbnail');
+  ): Promise<RemoteAppListing | null> {
+    this.ensureUserLoggedIn('get listing');
     this.validateObjectId(itemId);
-    return this.backendApi.getGraphThumbnail(itemId, location);
+    return this.backendApi.getGraphListing(itemId, location);
   }
 
-  async setGraphThumbnail(
+  async setGraphListing(
     itemId: string,
     location: string,
-    thumbnail: string | null,
+    text: AppListingText,
   ): Promise<boolean> {
-    this.ensureUserLoggedIn('store thumbnail');
+    this.ensureUserLoggedIn('store listing');
     this.validateObjectId(itemId);
-    return this.backendApi.setGraphThumbnail(itemId, location, thumbnail);
+    return this.backendApi.setGraphListing(itemId, location, text);
+  }
+
+  async getGraphListingImage(
+    itemId: string,
+    location: string,
+  ): Promise<Blob | null> {
+    this.ensureUserLoggedIn('get listing picture');
+    this.validateObjectId(itemId);
+    return this.backendApi.getGraphListingImage(itemId, location);
+  }
+
+  async setGraphListingImage(
+    itemId: string,
+    location: string,
+    image: Blob | null,
+  ): Promise<boolean> {
+    this.ensureUserLoggedIn('store listing picture');
+    this.validateObjectId(itemId);
+    return this.backendApi.setGraphListingImage(itemId, location, image);
   }
 
   /**

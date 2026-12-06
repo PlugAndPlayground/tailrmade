@@ -1,28 +1,28 @@
 /**
- * The picture chat apps and social sites show when someone pastes a public
- * app's link. Crawlers never run the app, so the owner sets the picture
- * (captured or uploaded, see AppThumbnailEditor) and the backend serves it
- * through the link preview tags (see scripts/linkPreview.js).
+ * The listing's picture: what chat apps and social sites show when someone
+ * pastes a public app's link. Crawlers never run the app, so the owner sets
+ * the picture (captured or uploaded, see AppListingEditor) and the backend
+ * serves it through the link preview tags (see scripts/linkPreview.js).
  *
- * The pure parts (sizes, crop maths, validation) are in appThumbnailFormat.
+ * The pure parts (sizes, crop maths, validation) are in appListingFormat.
  */
 import { capture, CaptureSource } from '../services/CaptureService';
 import {
-  THUMBNAIL_HEIGHT,
-  THUMBNAIL_MIME_TYPE,
-  THUMBNAIL_QUALITIES,
-  THUMBNAIL_WIDTH,
-  computeThumbnailCrop,
-  isThumbnailDataUrl,
-} from './appThumbnailFormat';
+  LISTING_IMAGE_HEIGHT,
+  LISTING_IMAGE_QUALITIES,
+  LISTING_IMAGE_TYPE,
+  LISTING_IMAGE_WIDTH,
+  computeListingImageCrop,
+  isListingImage,
+} from './appListingFormat';
 
-export * from './appThumbnailFormat';
+export * from './appListingFormat';
 
 /** html2canvas can stall on a heavy page; nobody should wait longer */
 const CAPTURE_TIMEOUT_MS = 10000;
 
 /** what a picture can be made from: the app itself, or the canvas */
-export type ThumbnailSource = Extract<
+export type ListingImageSource = Extract<
   CaptureSource,
   'User interface' | 'Graph'
 >;
@@ -34,7 +34,7 @@ const isTransparent = (color: string): boolean =>
 
 /**
  * The colour the app is drawn on. Captures keep transparency, which jpeg
- * would render black, so the thumbnail is flattened onto this.
+ * would render black, so the picture is flattened onto this.
  */
 const appBackgroundColor = (): string => {
   let element: Element | null =
@@ -67,8 +67,14 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
   });
 }
 
-/** crops and scales any image to a thumbnail jpeg data url */
-const renderThumbnail = async (blob: Blob): Promise<string> => {
+const canvasToBlob = (
+  canvas: HTMLCanvasElement,
+  quality: number,
+): Promise<Blob | null> =>
+  new Promise((resolve) => canvas.toBlob(resolve, LISTING_IMAGE_TYPE, quality));
+
+/** crops and scales any image to the listing's jpeg */
+const renderListingImage = async (blob: Blob): Promise<Blob> => {
   let bitmap: ImageBitmap;
   try {
     bitmap = await createImageBitmap(blob);
@@ -80,15 +86,15 @@ const renderThumbnail = async (blob: Blob): Promise<string> => {
       throw new Error('The image is empty.');
     }
     const canvas = document.createElement('canvas');
-    canvas.width = THUMBNAIL_WIDTH;
-    canvas.height = THUMBNAIL_HEIGHT;
+    canvas.width = LISTING_IMAGE_WIDTH;
+    canvas.height = LISTING_IMAGE_HEIGHT;
     const context = canvas.getContext('2d');
     if (!context) throw new Error('Could not draw the picture.');
     context.fillStyle = appBackgroundColor();
     context.fillRect(0, 0, canvas.width, canvas.height);
     context.imageSmoothingEnabled = true;
     context.imageSmoothingQuality = 'high';
-    const { sx, sy, sw, sh } = computeThumbnailCrop(
+    const { sx, sy, sw, sh } = computeListingImageCrop(
       bitmap.width,
       bitmap.height,
     );
@@ -103,9 +109,9 @@ const renderThumbnail = async (blob: Blob): Promise<string> => {
       canvas.width,
       canvas.height,
     );
-    for (const quality of THUMBNAIL_QUALITIES) {
-      const dataURL = canvas.toDataURL(THUMBNAIL_MIME_TYPE, quality);
-      if (isThumbnailDataUrl(dataURL)) return dataURL;
+    for (const quality of LISTING_IMAGE_QUALITIES) {
+      const image = await canvasToBlob(canvas, quality);
+      if (isListingImage(image)) return image;
     }
     throw new Error('The picture is too detailed to store.');
   } finally {
@@ -114,24 +120,24 @@ const renderThumbnail = async (blob: Blob): Promise<string> => {
 };
 
 /**
- * A 1200x630 jpeg data url of the app's user interface or its canvas.
+ * A 1200x630 jpeg of the app's user interface or its canvas.
  * Throws with a message fit for the user.
  */
-export const captureThumbnail = async (
-  source: ThumbnailSource,
-): Promise<string> => {
+export const captureListingImage = async (
+  source: ListingImageSource,
+): Promise<Blob> => {
   const scale = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
   const { blob } = await withTimeout(
     capture(source, { scale }),
     CAPTURE_TIMEOUT_MS,
   );
-  return renderThumbnail(blob);
+  return renderListingImage(blob);
 };
 
-/** A 1200x630 jpeg data url of an uploaded image, cropped from the top. */
-export const thumbnailFromFile = (file: Blob): Promise<string> => {
+/** A 1200x630 jpeg of an uploaded image, cropped from the top. */
+export const listingImageFromFile = (file: Blob): Promise<Blob> => {
   if (!file.type.startsWith('image/')) {
     return Promise.reject(new Error('Please choose an image file.'));
   }
-  return renderThumbnail(file);
+  return renderListingImage(file);
 };

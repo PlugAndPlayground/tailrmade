@@ -1,10 +1,4 @@
-import {
-  THUMBNAIL_HEIGHT,
-  THUMBNAIL_MAX_DATA_URL_LENGTH,
-  THUMBNAIL_WIDTH,
-  computeThumbnailCrop,
-  isThumbnailDataUrl,
-} from '../../../src/utils/appThumbnailFormat';
+import * as format from '../../../src/utils/appListingFormat';
 import { BackendApiClient } from '../../../src/services/BackendApiClient';
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -41,11 +35,11 @@ const metaContents = (html: string, key: string): string[] =>
     ),
   ].map((match) => match[1]);
 
-describe('thumbnail crop', () => {
-  const aspect = THUMBNAIL_WIDTH / THUMBNAIL_HEIGHT;
+describe('listing image crop', () => {
+  const aspect = format.LISTING_IMAGE_WIDTH / format.LISTING_IMAGE_HEIGHT;
 
   it('keeps the top of a tall app', () => {
-    const crop = computeThumbnailCrop(1000, 3000);
+    const crop = format.computeListingImageCrop(1000, 3000);
     expect(crop.sx).toBe(0);
     expect(crop.sy).toBe(0);
     expect(crop.sw).toBe(1000);
@@ -53,14 +47,14 @@ describe('thumbnail crop', () => {
   });
 
   it('centres a wide capture', () => {
-    const crop = computeThumbnailCrop(4000, 630);
+    const crop = format.computeListingImageCrop(4000, 630);
     expect(crop.sh).toBe(630);
     expect(crop.sw).toBeCloseTo(1200);
     expect(crop.sx).toBeCloseTo((4000 - 1200) / 2);
   });
 
   it('takes an exact fit whole', () => {
-    expect(computeThumbnailCrop(2400, 1260)).toEqual({
+    expect(format.computeListingImageCrop(2400, 1260)).toEqual({
       sx: 0,
       sy: 0,
       sw: 2400,
@@ -69,21 +63,73 @@ describe('thumbnail crop', () => {
   });
 });
 
-describe('thumbnail validation', () => {
-  it('accepts only jpeg data urls within the limit', () => {
-    expect(isThumbnailDataUrl('data:image/jpeg;base64,/9j/')).toBe(true);
-    expect(isThumbnailDataUrl('data:image/png;base64,iVBO')).toBe(false);
-    expect(isThumbnailDataUrl('javascript:alert(1)')).toBe(false);
-    expect(isThumbnailDataUrl(undefined)).toBe(false);
+describe('listing format', () => {
+  it('tidies text into one line and drops empty fields', () => {
     expect(
-      isThumbnailDataUrl(
-        'data:image/jpeg;base64,' + 'A'.repeat(THUMBNAIL_MAX_DATA_URL_LENGTH),
-      ),
+      format.normalizeListingText({
+        title: '  Letter\n frequency\t',
+        description: '   ',
+      }),
+    ).toEqual({ title: 'Letter frequency' });
+    expect(format.normalizeListingText({})).toEqual({});
+  });
+
+  it('refuses text that is too long or not text', () => {
+    expect(
+      format.normalizeListingText({
+        title: 'x'.repeat(format.LISTING_TITLE_MAX_LENGTH + 1),
+      }),
+    ).toBeUndefined();
+    expect(
+      format.normalizeListingText({
+        description: 'x'.repeat(format.LISTING_DESCRIPTION_MAX_LENGTH + 1),
+      }),
+    ).toBeUndefined();
+    expect(format.normalizeListingText({ title: 3 })).toBeUndefined();
+    expect(format.normalizeListingText('title')).toBeUndefined();
+  });
+
+  it('accepts only jpegs within the limit as pictures', () => {
+    const jpeg = (size: number) =>
+      new Blob([new Uint8Array(size)], { type: 'image/jpeg' });
+    expect(format.isListingImage(jpeg(10))).toBe(true);
+    expect(
+      format.isListingImage(jpeg(format.LISTING_IMAGE_MAX_BYTES + 1)),
     ).toBe(false);
+    expect(format.isListingImage(jpeg(0))).toBe(false);
+    expect(format.isListingImage(new Blob(['x'], { type: 'image/png' }))).toBe(
+      false,
+    );
+    expect(format.isListingImage('data:image/jpeg;base64,/9j/')).toBe(false);
+  });
+
+  it('follows the same rules as the server', () => {
+    expect(linkPreview.LISTING_IMAGE_WIDTH).toBe(format.LISTING_IMAGE_WIDTH);
+    expect(linkPreview.LISTING_IMAGE_HEIGHT).toBe(format.LISTING_IMAGE_HEIGHT);
+    expect(linkPreview.LISTING_IMAGE_MAX_BYTES).toBe(
+      format.LISTING_IMAGE_MAX_BYTES,
+    );
+    expect(linkPreview.LISTING_TITLE_MAX_LENGTH).toBe(
+      format.LISTING_TITLE_MAX_LENGTH,
+    );
+    expect(linkPreview.LISTING_DESCRIPTION_MAX_LENGTH).toBe(
+      format.LISTING_DESCRIPTION_MAX_LENGTH,
+    );
+    for (const value of [
+      { title: ' a\u0000 b ', description: 'c\n\nd' },
+      { title: '', description: undefined },
+      { title: 'x'.repeat(71) },
+      { description: 5 },
+      null,
+    ]) {
+      expect(linkPreview.normalizeListingText(value)).toEqual(
+        format.normalizeListingText(value),
+      );
+    }
   });
 });
 
-describe('thumbnail endpoints', () => {
+describe('listing endpoints', () => {
   const originalFetch = global.fetch;
   afterEach(() => {
     global.fetch = originalFetch;
@@ -95,61 +141,94 @@ describe('thumbnail endpoints', () => {
     return fetchMock;
   };
   const client = () => new BackendApiClient({ origin: ORIGIN });
-  const PATH = `${ORIGIN}/storage/graph/My%20place/My%20app%20%26%20co/thumbnail`;
+  const PATH = `${ORIGIN}/storage/graph/My%20place/My%20app%20%26%20co/listing`;
+  const JPEG = new Blob([new Uint8Array([0xff, 0xd8, 0xff])], {
+    type: 'image/jpeg',
+  });
 
-  it('reads the picture beside the graph', async () => {
+  it('reads the listing beside the graph', async () => {
+    const listing = {
+      title: 'Letters',
+      description: 'Counts them',
+      imageUpdatedAt: '2026-12-06T10:00:00.000Z',
+    };
     const fetchMock = respondWith(
-      new Response(
-        JSON.stringify({
-          success: true,
-          data: { thumbnail: 'data:image/jpeg;base64,AAA' },
-        }),
-      ),
+      new Response(JSON.stringify({ success: true, data: listing })),
     );
     await expect(
-      client().getGraphThumbnail('My app & co', 'My place'),
-    ).resolves.toBe('data:image/jpeg;base64,AAA');
+      client().getGraphListing('My app & co', 'My place'),
+    ).resolves.toEqual(listing);
     expect(fetchMock.mock.calls[0][0]).toBe(PATH);
   });
 
-  it('reads no picture as null', async () => {
+  it('reads an app not in the cloud as null', async () => {
     respondWith(new Response('', { status: 404 }));
     await expect(
-      client().getGraphThumbnail('My app & co', 'My place'),
+      client().getGraphListing('My app & co', 'My place'),
+    ).resolves.toBeNull();
+    respondWith(new Response('', { status: 404 }));
+    await expect(
+      client().getGraphListingImage('My app & co', 'My place'),
     ).resolves.toBeNull();
   });
 
-  it('puts a picture and deletes it for null', async () => {
-    let fetchMock = respondWith(new Response('{"success":true}'));
+  it('replaces the whole text, empty for what is not set', async () => {
+    const fetchMock = respondWith(new Response('{"success":true}'));
     await expect(
-      client().setGraphThumbnail(
-        'My app & co',
-        'My place',
-        'data:image/jpeg;base64,AAA',
-      ),
+      client().setGraphListing('My app & co', 'My place', { title: 'Letters' }),
     ).resolves.toBe(true);
     expect(fetchMock.mock.calls[0][0]).toBe(PATH);
     expect(fetchMock.mock.calls[0][1].method).toBe('PUT');
+    expect(fetchMock.mock.calls[0][1].headers['Content-Type']).toBe(
+      'application/json',
+    );
     expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({
-      thumbnail: 'data:image/jpeg;base64,AAA',
+      title: 'Letters',
+      description: '',
     });
+  });
+
+  it('uploads the picture as raw jpeg, and deletes it for null', async () => {
+    let fetchMock = respondWith(new Response('{"success":true}'));
+    await expect(
+      client().setGraphListingImage('My app & co', 'My place', JPEG),
+    ).resolves.toBe(true);
+    expect(fetchMock.mock.calls[0][0]).toBe(`${PATH}/image`);
+    expect(fetchMock.mock.calls[0][1].method).toBe('PUT');
+    expect(fetchMock.mock.calls[0][1].headers['Content-Type']).toBe(
+      'image/jpeg',
+    );
+    expect(fetchMock.mock.calls[0][1].body).toBe(JPEG);
 
     fetchMock = respondWith(new Response('{"success":true}'));
-    await client().setGraphThumbnail('My app & co', 'My place', null);
+    await client().setGraphListingImage('My app & co', 'My place', null);
     expect(fetchMock.mock.calls[0][1].method).toBe('DELETE');
+  });
+
+  it('reads the picture as a jpeg blob', async () => {
+    respondWith(
+      new Response(new Uint8Array([0xff, 0xd8, 0xff]), {
+        headers: { 'Content-Type': 'application/octet-stream' },
+      }),
+    );
+    const image = await client().getGraphListingImage('x', 'y');
+    expect(image?.type).toBe('image/jpeg');
+    expect(image?.size).toBe(3);
   });
 
   it('reports an app not in the cloud as nothing stored, not an error', async () => {
     respondWith(new Response('', { status: 404 }));
-    await expect(
-      client().setGraphThumbnail('x', 'y', 'data:image/jpeg;base64,AAA'),
-    ).resolves.toBe(false);
+    await expect(client().setGraphListing('x', 'y', {})).resolves.toBe(false);
+    respondWith(new Response('', { status: 404 }));
+    await expect(client().setGraphListingImage('x', 'y', JPEG)).resolves.toBe(
+      false,
+    );
   });
 
   it('throws on other failures', async () => {
     respondWith(new Response('{"error":"too big"}', { status: 400 }));
     await expect(
-      client().setGraphThumbnail('x', 'y', 'data:image/jpeg;base64,AAA'),
+      client().setGraphListingImage('x', 'y', JPEG),
     ).rejects.toThrow();
   });
 });
@@ -168,6 +247,13 @@ describe('link preview server module', () => {
   ]
     .map(encodeURIComponent)
     .join(';;')}`;
+  const render = (listing: unknown) =>
+    linkPreview.renderAppPage(
+      INDEX_HTML,
+      shareUrl,
+      ORIGIN,
+      async () => listing,
+    );
 
   it('reads the public app a share link opens', () => {
     expect(linkPreview.parseAppReference(shareUrl)).toEqual(reference);
@@ -184,50 +270,44 @@ describe('link preview server module', () => {
 
   it('accepts only real jpegs within the limit', () => {
     const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
-    const decoded = linkPreview.decodeThumbnail(
-      `data:image/jpeg;base64,${jpeg.toString('base64')}`,
-    );
-    expect(decoded.contentType).toBe('image/jpeg');
-    expect(decoded.bytes.equals(jpeg)).toBe(true);
-
-    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47]).toString('base64');
+    expect(linkPreview.validateListingImage(jpeg)).toBe(jpeg);
     expect(
-      linkPreview.decodeThumbnail(`data:image/jpeg;base64,${png}`),
+      linkPreview.validateListingImage(Buffer.from([0x89, 0x50, 0x4e, 0x47])),
     ).toBeUndefined();
     expect(
-      linkPreview.decodeThumbnail(`data:image/svg+xml;base64,${png}`),
-    ).toBeUndefined();
-    const huge = Buffer.alloc(linkPreview.THUMBNAIL_MAX_BYTES + 1, 0xff);
-    expect(
-      linkPreview.decodeThumbnail(
-        `data:image/jpeg;base64,${huge.toString('base64')}`,
+      linkPreview.validateListingImage(
+        Buffer.alloc(linkPreview.LISTING_IMAGE_MAX_BYTES + 1, 0xff),
       ),
     ).toBeUndefined();
-    expect(linkPreview.decodeThumbnail(undefined)).toBeUndefined();
+    expect(linkPreview.validateListingImage(undefined)).toBeUndefined();
+    expect(linkPreview.validateListingImage('/9j/')).toBeUndefined();
   });
 
-  it('swaps the site tags for the app, once each, escaped', async () => {
-    const html = await linkPreview.renderAppPage(
-      INDEX_HTML,
-      shareUrl,
-      ORIGIN,
-      async () => ({
-        updatedAt: '2026-12-06T10:00:00.000Z',
-        hasThumbnail: true,
-      }),
-    );
+  it('swaps the site tags for the listing, once each, escaped', async () => {
+    const html = await render({
+      title: 'Weather <live>',
+      description: 'Forecasts & "radar"',
+      imageUpdatedAt: '2026-12-06T10:00:00.000Z',
+    });
     const image =
-      'https://tailrmade.app/public/thumbnail/uid%201/Default/Weather%20%26%20more?v=1796551200000';
+      'https://tailrmade.app/public/graph/uid%201/Default/Weather%20%26%20more/listing/image?v=1796551200000';
     expect(metaContents(html, 'og:image')).toEqual([image]);
     expect(metaContents(html, 'twitter:image')).toEqual([image]);
     expect(metaContents(html, 'image')).toEqual([image]);
     expect(metaContents(html, 'og:image:width')).toEqual(['1200']);
     expect(metaContents(html, 'og:image:height')).toEqual(['630']);
     expect(metaContents(html, 'twitter:card')).toEqual(['summary_large_image']);
-    expect(metaContents(html, 'og:title')).toEqual([
-      'Weather &amp; more | tailrmade',
+    expect(metaContents(html, 'og:title')).toEqual(['Weather &lt;live&gt;']);
+    expect(metaContents(html, 'twitter:title')).toEqual([
+      'Weather &lt;live&gt;',
     ]);
-    expect(html).toContain('<title>Weather &amp; more | tailrmade</title>');
+    expect(metaContents(html, 'og:description')).toEqual([
+      'Forecasts &amp; &quot;radar&quot;',
+    ]);
+    expect(metaContents(html, 'description')).toEqual([
+      'Forecasts &amp; &quot;radar&quot;',
+    ]);
+    expect(html).toContain('<title>Weather &lt;live&gt; | tailrmade</title>');
     expect(metaContents(html, 'og:url')).toEqual([
       'https://tailrmade.app/?loadGraph=uid%201;;Weather%20%26%20more;;Default;;public',
     ]);
@@ -238,20 +318,22 @@ describe('link preview server module', () => {
     expect(html.indexOf('og:image:alt')).toBeLessThan(html.indexOf('</head>'));
   });
 
-  it('keeps the site picture for an app saved before thumbnails', async () => {
-    const html = await linkPreview.renderAppPage(
-      INDEX_HTML,
-      shareUrl,
-      ORIGIN,
-      async () => ({ updatedAt: undefined, hasThumbnail: false }),
-    );
+  it('falls back to the app name and the site picture', async () => {
+    const html = await render({});
     expect(metaContents(html, 'og:image')).toEqual([
       'https://tailrmade.app/assets/site.jpg',
     ]);
     expect(metaContents(html, 'twitter:card')).toEqual(['summary']);
-    expect(metaContents(html, 'og:title')).toEqual([
-      'Weather &amp; more | tailrmade',
+    expect(metaContents(html, 'og:image:width')).toEqual([]);
+    expect(metaContents(html, 'og:title')).toEqual(['Weather &amp; more']);
+    expect(metaContents(html, 'og:description')).toEqual([
+      'Open &quot;Weather &amp; more&quot;, an app made with tailrmade.',
     ]);
+  });
+
+  it('ignores stored text it would not accept', async () => {
+    const html = await render({ title: 'x'.repeat(500) });
+    expect(metaContents(html, 'og:title')).toEqual(['Weather &amp; more']);
   });
 
   it('serves the plain page for anything it cannot preview', async () => {
@@ -260,14 +342,7 @@ describe('link preview server module', () => {
       expect(
         await linkPreview.renderAppPage(INDEX_HTML, '/', ORIGIN, jest.fn()),
       ).toBe(INDEX_HTML);
-      expect(
-        await linkPreview.renderAppPage(
-          INDEX_HTML,
-          shareUrl,
-          ORIGIN,
-          async () => undefined,
-        ),
-      ).toBe(INDEX_HTML);
+      expect(await render(undefined)).toBe(INDEX_HTML);
       expect(
         await linkPreview.renderAppPage(
           INDEX_HTML,

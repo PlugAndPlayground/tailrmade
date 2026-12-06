@@ -1,5 +1,9 @@
 import * as PIXI from 'pixi.js';
-import { isThumbnailDataUrl } from '../utils/appThumbnailFormat';
+import {
+  AppListingText,
+  isListingImage,
+  normalizeListingText,
+} from '../utils/appListingFormat';
 import { Viewport } from 'pixi-viewport';
 import { hri } from 'human-readable-ids';
 import { v4 as uuid } from 'uuid';
@@ -180,8 +184,9 @@ export default class PPGraph {
   date: Date;
   isRemote: boolean;
   access: AccessType = DEFAULT_ACCESS;
-  // set through PPStorage.setCurrentGraphThumbnail, which also stores it
-  thumbnail?: string;
+  // set through PPStorage.updateCurrentGraphListing, which also stores them
+  listing: AppListingText = {};
+  listingImage?: Blob;
 
   tempConnection: PIXI.Graphics;
   selection: PPSelection;
@@ -330,7 +335,8 @@ export default class PPGraph {
       owner: string;
       date: Date;
       isRemote: boolean;
-      thumbnail: string;
+      listing: AppListingText;
+      listingImage: Blob;
     }> = {},
   ): void {
     // Set with defaults, allowing overrides
@@ -341,9 +347,10 @@ export default class PPGraph {
     this.owner = metadata.owner ?? 'unknown';
     this.date = metadata.date ?? new Date();
     this.isRemote = metadata.isRemote ?? false;
-    // also arrives in files and content links, so only a real picture counts
-    this.thumbnail = isThumbnailDataUrl(metadata.thumbnail)
-      ? metadata.thumbnail
+    // also arrives in files and content links, so only a real listing counts
+    this.listing = normalizeListingText(metadata.listing) ?? {};
+    this.listingImage = isListingImage(metadata.listingImage)
+      ? metadata.listingImage
       : undefined;
   }
 
@@ -1542,7 +1549,8 @@ export default class PPGraph {
       date: new Date(),
       owner: this.owner,
       isRemote: this.isRemote,
-      thumbnail: this.thumbnail,
+      listing: this.listing,
+      listingImage: this.listingImage,
     };
   }
 

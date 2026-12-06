@@ -27,9 +27,11 @@ import PublicIcon from '@mui/icons-material/Public';
 import BusinessIcon from '@mui/icons-material/Business';
 import InterfaceController from '../InterfaceController';
 import {
-  AppThumbnailEditor,
-  useCurrentGraphThumbnail,
-} from './AppThumbnailEditor';
+  AppListingEditor,
+  ListingValue,
+  useCurrentGraphListing,
+} from './AppListingEditor';
+import type { AppListingChanges } from '../utils/appListingFormat';
 
 interface DeleteConfirmationDialogProps {
   graphToBeModified: IGraphSearch;
@@ -128,15 +130,17 @@ export const EditDialog = ({ graphToBeModified }: EditDialogProps) => {
     graphLocation ?? DEFAULT_LOCATION,
   );
   const showOrganizationOption = false; // Placeholder for organization option
-  const currentThumbnail = useCurrentGraphThumbnail();
-  // undefined until changed here; null once removed. Stored on Save only.
-  const [thumbnailDraft, setThumbnailDraft] = useState<
-    string | null | undefined
-  >(undefined);
-  const thumbnail =
-    thumbnailDraft === undefined
-      ? currentThumbnail
-      : (thumbnailDraft ?? undefined);
+  const { listing: currentListing } = useCurrentGraphListing();
+  // what was changed here; stored on Save only
+  const [listingDraft, setListingDraft] = useState<AppListingChanges>({});
+  const listing: ListingValue = {
+    title: listingDraft.title ?? currentListing.title,
+    description: listingDraft.description ?? currentListing.description,
+    image:
+      listingDraft.image === undefined
+        ? currentListing.image
+        : (listingDraft.image ?? undefined),
+  };
 
   useEffect(() => {
     setAccessLevel(graphAccess ?? DEFAULT_ACCESS);
@@ -158,7 +162,7 @@ export const EditDialog = ({ graphToBeModified }: EditDialogProps) => {
       name,
       accessLevel,
       location,
-      thumbnailDraft,
+      listingDraft,
     );
   };
 
@@ -266,9 +270,12 @@ export const EditDialog = ({ graphToBeModified }: EditDialogProps) => {
           </FormControl>
           <FormControl fullWidth sx={{ mt: 3 }}>
             <FormLabel sx={{ mb: 1 }}>Link preview</FormLabel>
-            <AppThumbnailEditor
-              value={thumbnail}
-              onChange={setThumbnailDraft}
+            <AppListingEditor
+              value={listing}
+              fallbackTitle={name}
+              onChange={(changes) =>
+                setListingDraft((draft) => ({ ...draft, ...changes }))
+              }
               suggest={accessLevel === 'public'}
               maxPreviewWidth={320}
             />
