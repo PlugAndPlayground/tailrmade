@@ -87,6 +87,8 @@ type WidgetNodeButtonProps = {
   connectors: CraftHandle;
   addToDashboard: (itemToAdd: any) => Promise<void> | void;
   onAdded: () => void;
+  // closes the toolbox where it floats over the page
+  onUsed: () => void;
 };
 
 // Creates a node on the graph and adds it to the surface as a widget.
@@ -96,6 +98,7 @@ const WidgetNodeButton: React.FC<WidgetNodeButtonProps> = ({
   connectors,
   addToDashboard,
   onAdded,
+  onUsed,
 }) => {
   const handleNodeSelection = async () => {
     try {
@@ -111,6 +114,7 @@ const WidgetNodeButton: React.FC<WidgetNodeButtonProps> = ({
       await addToDashboard(addedNode);
       // After successful creation, generate a fresh ID for the next widget of this type
       onAdded();
+      onUsed();
     } catch (error) {
       console.error('Error adding widget node:', error);
     }
@@ -169,6 +173,7 @@ type LayoutableNodeButtonProps = {
   node: any;
   connectors: CraftHandle;
   addToDashboard: (itemToAdd: any) => Promise<void> | void;
+  onUsed: () => void;
 };
 
 // Adds a node that already exists on the graph as a widget.
@@ -177,8 +182,10 @@ const LayoutableNodeButton: React.FC<LayoutableNodeButtonProps> = ({
   node,
   connectors,
   addToDashboard,
+  onUsed,
 }) => {
   const handleClick = () => {
+    onUsed();
     void addToDashboard(node);
   };
 
@@ -257,6 +264,7 @@ type StaticToolButtonProps = {
   connectors: CraftHandle;
   query: CraftHandle;
   actions: CraftHandle;
+  onUsed: () => void;
 };
 
 // Adds a static widget, not linked to any node.
@@ -265,6 +273,7 @@ const StaticToolButton: React.FC<StaticToolButtonProps> = ({
   connectors,
   query,
   actions,
+  onUsed,
 }) => {
   const { icon: Icon, tooltip, element, dataCy, nest = true } = tool;
 
@@ -289,6 +298,7 @@ const StaticToolButton: React.FC<StaticToolButtonProps> = ({
             nodeToAdd,
             dashboardItemId,
           );
+          onUsed();
         }}
         data-cy={dataCy}
         sx={{ ...rowStyles, cursor: 'pointer' }}
@@ -376,6 +386,16 @@ export const Toolbox: React.FC<ToolboxProps> = ({ addToDashboard }) => {
   const isOpen = useToolboxOpen();
 
   const staticTools = useMemo(() => getStaticTools(), []);
+
+  // Where the toolbox floats over the page it closes once a widget is added,
+  // by a click or a drag, so it does not stay over the page. As a sidebar it
+  // covers nothing and stays.
+  const closeIfFloating = useCallback(() => {
+    if (isCollapsed) {
+      setToolboxOpen(false);
+    }
+  }, [isCollapsed]);
+  const nodeCountAtDragStart = useRef(0);
 
   // Crossing the breakpoint resets the toolbox: a panel that just got too
   // narrow must not have it covering the surface, and one that just got wide
@@ -552,7 +572,23 @@ export const Toolbox: React.FC<ToolboxProps> = ({ addToDashboard }) => {
     >
       {/* the drawer's paper is the surface (position, width, background); this
           is the content that scrolls inside it */}
-      <Box data-cy="vertical-toolbox" sx={{ padding: '4px' }}>
+      <Box
+        data-cy="vertical-toolbox"
+        // a drag from any row starts and ends here; craft drops the widget
+        // in its own dragend, which runs first, so a drag that added a node
+        // closes the toolbox and a cancelled one keeps it open
+        onDragStart={() => {
+          nodeCountAtDragStart.current = Object.keys(query.getNodes()).length;
+        }}
+        onDragEnd={() => {
+          if (
+            Object.keys(query.getNodes()).length > nodeCountAtDragStart.current
+          ) {
+            closeIfFloating();
+          }
+        }}
+        sx={{ padding: '4px' }}
+      >
         {/* Static Tools Section */}
         <Typography
           variant="caption"
@@ -569,6 +605,7 @@ export const Toolbox: React.FC<ToolboxProps> = ({ addToDashboard }) => {
               connectors={connectors}
               query={query}
               actions={actions}
+              onUsed={closeIfFloating}
             />
           ))}
         </Box>
@@ -594,6 +631,7 @@ export const Toolbox: React.FC<ToolboxProps> = ({ addToDashboard }) => {
                   connectors={connectors}
                   addToDashboard={addToDashboard}
                   onAdded={() => regenerateWidgetId(node.key)}
+                  onUsed={closeIfFloating}
                 />
               ))}
             </Box>
@@ -619,6 +657,7 @@ export const Toolbox: React.FC<ToolboxProps> = ({ addToDashboard }) => {
                   node={node}
                   connectors={connectors}
                   addToDashboard={addToDashboard}
+                  onUsed={closeIfFloating}
                 />
               ))}
             </Box>
