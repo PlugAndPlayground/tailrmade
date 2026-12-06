@@ -59,15 +59,19 @@ function InspectorHeader(props) {
     previousCommentRef.current = value;
   };
 
+  // the selected nodes that can go on a page, added together in the order
+  // they were selected
+  const layoutableNodes = props.selectedNodes.filter((node) =>
+    node.isLayoutable(),
+  );
+
   const handleAddToDashboard = () => {
     InterfaceController.toggleShowDashboard(VISIBILITY_ACTION.OPEN);
     InterfaceController.notifyListeners(
       ListenEvent.AddToDashboard,
-      props.selectedNodes[0],
+      layoutableNodes,
     );
   };
-
-  const isLayoutable = props.selectedNodes[0].isLayoutable();
 
   return (
     <Box
@@ -85,11 +89,18 @@ function InspectorHeader(props) {
           alignItems: 'center',
         }}
       >
-        {isLayoutable && props.selectedNodes.length === 1 && (
-          <Tooltip title="Add node to user interface">
+        {layoutableNodes.length > 0 && (
+          <Tooltip
+            title={
+              layoutableNodes.length === 1
+                ? 'Add node to user interface'
+                : `Add ${layoutableNodes.length} nodes to user interface`
+            }
+          >
             <IconButton
               size="small"
               onClick={handleAddToDashboard}
+              data-cy="inspector-add-to-dashboard-btn"
               sx={{
                 borderRadius: 0,
               }}

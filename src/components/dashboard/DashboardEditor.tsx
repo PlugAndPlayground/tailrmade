@@ -749,14 +749,14 @@ export const DashboardEditor: React.FC<DashboardEditorProps> = ({
           });
           flushEditorTreeToSurface(displayedSurface);
           InterfaceController.toggleDashboardInEditMode(VISIBILITY_ACTION.OPEN);
-          void perform_action_connectNodeToSocket(
+          await perform_action_connectNodeToSocket(
             relatedNode.getOutputSocketByName(SOCKET_NAME_DASHBOARD_CONTENT),
             displayedSurface,
-          ).then(() => {
-            setTimeout(() => {
-              InterfaceController.selectDashboardItemByElementId(itemId);
-            }, 100);
-          });
+          );
+          // resolves once the new widget is selected: the next widget of a
+          // multi-node add is placed after the selected one, so it waits
+          await new Promise((resolve) => setTimeout(resolve, 100));
+          InterfaceController.selectDashboardItemByElementId(itemId);
         } catch (e) {
           console.error(e);
           InterfaceController.showSnackBar(
@@ -867,11 +867,21 @@ export const DashboardEditor: React.FC<DashboardEditorProps> = ({
     [getDisplayedSurface, flushEditorTreeToSurface],
   );
 
+  // the latest addToDashboard: adding several items takes a while, and the
+  // first one can create the surface the later ones must see
+  const addToDashboardRef = useRef(addToDashboard);
+  addToDashboardRef.current = addToDashboard;
+
   // Register add and remove functions
   useEffect(() => {
+    // one item, or several (a multi-selection), added in order one by one
     const addListenerId = InterfaceController.addListener(
       ListenEvent.AddToDashboard,
-      addToDashboard,
+      async (items: Layoutable | Layoutable[]) => {
+        for (const item of Array.isArray(items) ? items : [items]) {
+          await addToDashboardRef.current(item);
+        }
+      },
     );
     const removeListenerId = InterfaceController.addListener(
       ListenEvent.RemoveFromDashboard,

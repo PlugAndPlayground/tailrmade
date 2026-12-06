@@ -53,7 +53,7 @@ export enum ListenEvent {
   GlobalPointerUp, // data = event: PIXI.FederatedPointerEvent
   GraphChanged, // data = IGraphSearch
   DashboardLoaded,
-  AddToDashboard, // data = Layoutable
+  AddToDashboard, // data = Layoutable, or several to add in order
   RemoveFromDashboard, // data = string (itemId)
   GraphConfigured, // data = {id,name}
   ToggleTooltipInspector, // data = {event: PIXI.FederatedPointerEvent | KeyboardEvent, open?: boolean} => void: called when tooltip inspector is toggled
