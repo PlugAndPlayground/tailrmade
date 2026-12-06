@@ -430,6 +430,12 @@ export default class PPStorage {
       location,
       isPublic,
     );
+    // Where it was fetched from, not what the file says: the address is
+    // rewritten from these after loading, and a copy of it must open the same app.
+    data.name = name;
+    data.location = location;
+    data.owner = owner;
+    data.access = access;
     data.isRemote = true;
     console.log('data', data);
     await this.loadGraphFromData(data, options);
@@ -750,6 +756,16 @@ export default class PPStorage {
       storedGraph.owner = storedGraph.owner || 'unknown';
       storedGraph.isRemote = storedGraph.isRemote || false;
 
+      // An app opened from someone else's link is saved as your own private
+      // copy, never with the access it was shared with.
+      const currentUserId = BackendGateway.getInstance().getCurrentUserId();
+      const isOthersApp =
+        storedGraph.isRemote && storedGraph.owner !== currentUserId;
+      if (isOthersApp) {
+        storedGraph.owner = currentUserId || 'unknown';
+        storedGraph.access = 'private';
+      }
+
       // potentially save to cloud
       const savedToCloud = await this.potentiallySaveCloudGraph(
         storedGraph,
@@ -757,11 +773,18 @@ export default class PPStorage {
         oldName,
         oldLocation,
       );
+      // the copy lives in the cloud only if it was saved there
+      if (isOthersApp) storedGraph.isRemote = savedToCloud;
       const loadedGraphId = PPGraph.currentGraph.id;
       const existingGraphDB: StoredGraph | undefined =
         await this.db.graphs_data.get(loadedGraphId);
 
       const newId = this.graphIDFromNameAndLocation(newName, location);
+      if (setAsCurrentGraph && isOthersApp) {
+        PPGraph.currentGraph.owner = storedGraph.owner;
+        PPGraph.currentGraph.access = storedGraph.access;
+        PPGraph.currentGraph.isRemote = storedGraph.isRemote;
+      }
       if (saveNew || existingGraphDB === undefined) {
         storedGraph.id = newId;
         await this.saveGraphToDabase(storedGraph);
@@ -773,6 +796,8 @@ export default class PPStorage {
         // override old ID if exists
         storedGraph.id = existingGraphDB!.id;
         await this.saveGraphToDabase(storedGraph);
+        // the address still points at the app it was opened from
+        if (setAsCurrentGraph && isOthersApp) this.updateLocalURL(storedGraph);
       }
       if (savedApproval) rememberAppApproval(await savedApproval);
       if (setAsCurrentGraph) {
