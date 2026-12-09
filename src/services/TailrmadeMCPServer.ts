@@ -997,7 +997,8 @@ export class TailrmadeMCPServer {
           properties: {
             title: {
               type: 'string',
-              description: 'Short name of the section, shown to the user.',
+              description:
+                'Short name of the section, shown to the user, as plain text (write & rather than &amp;).',
             },
             node_ids: {
               type: 'array',
@@ -1036,7 +1037,8 @@ export class TailrmadeMCPServer {
             node_ids: { type: 'array', items: { type: 'string' } },
             name: {
               type: 'string',
-              description: 'Short title shown in the group header.',
+              description:
+                'Short title shown in the group header, as plain text (write & rather than &amp;).',
             },
             color: {
               type: 'string',

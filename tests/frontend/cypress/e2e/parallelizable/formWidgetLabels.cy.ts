@@ -418,6 +418,51 @@ describe('form labels on widgets', () => {
     cy.viewport(DEFAULT_VIEWPORT.width, DEFAULT_VIEWPORT.height);
   });
 
+  it('keeps a Left label beside the control on a widget that hugs', () => {
+    useWideWindow();
+    showOnPage('Left');
+    // hugging widgets in a row are as wide as their content, which the
+    // stacking switch used to read as too narrow for the label column
+    setSurfaceLayout('page', [
+      {
+        direction: 'row',
+        width: '100%',
+        children: [
+          { widget: 'text', width: 'auto' },
+          { widget: 'number', width: 'auto' },
+          { widget: 'switch', width: 'auto' },
+        ],
+      },
+    ]);
+    // the new layout is drawn once the three widgets share a row
+    waitForWidget('switch', (box) => {
+      const text = box.ownerDocument
+        .querySelector(`[data-cy="dashboard"] ${widgetBox('text')}`)!
+        .getBoundingClientRect();
+      near(box.getBoundingClientRect().top, text.top, 'same row');
+    });
+    for (const id of ['text', 'number', 'switch']) {
+      measure(
+        WIDGETS.find((w) => w.id === id)!,
+        ({ box, label, wrapper, control }) => {
+          near(label!.left, box.left, `${id} label left`);
+          near(
+            wrapper!.left - box.left,
+            LEFT_CONTROL_OFFSET,
+            `${id} control column`,
+          );
+          expect(label!.right).to.be.at.most(wrapper!.left);
+          // beside, not above: the widget is no taller than its control
+          near(box.height, wrapper!.height, `${id} height`);
+          near(wrapper!.height, control.height, `${id} control hugs`);
+          // and it hugs: the label column, the gap and the control
+          near(box.right, wrapper!.right, `${id} right edge`);
+        },
+      );
+    }
+    cy.viewport(DEFAULT_VIEWPORT.width, DEFAULT_VIEWPORT.height);
+  });
+
   it('keeps each widget as it was with Default, minus the baseline gap', () => {
     showOnPage('Default');
     // heights measured before Label position existed, at the default theme;
