@@ -431,6 +431,31 @@ const selectedButtonIndex = 'Selected Button';
 const isToggleGroupName = 'Toggle Mode';
 const orientationName = 'Vertical';
 
+const buttonGroupButtonSx = {
+  textTransform: 'none',
+  overflow: 'hidden',
+  px: 0.5,
+} as const;
+
+const ButtonGroupLabel = ({
+  children,
+}: {
+  children: React.ReactNode;
+}): React.ReactElement => (
+  <Box
+    component="span"
+    sx={{
+      display: 'block',
+      minWidth: 0,
+      overflow: 'hidden',
+      textOverflow: 'ellipsis',
+      whiteSpace: 'nowrap',
+    }}
+  >
+    {children}
+  </Box>
+);
+
 export class WidgetButtonGroup extends WidgetSelectionBase {
   public getName(): string {
     return 'Button Group';
@@ -594,7 +619,7 @@ export class WidgetButtonGroup extends WidgetSelectionBase {
                     width: '100%',
                     display: 'flex',
                     flexDirection: isVertical ? 'column' : 'row',
-                    justifyContent: 'center',
+                    justifyContent: 'safe center',
                     pointerEvents: props.disabled ? 'none' : undefined,
                   }}
                 >
@@ -606,6 +631,7 @@ export class WidgetButtonGroup extends WidgetSelectionBase {
                       <Button
                         {...getWidgetControlProps(props.disabled)}
                         key={index}
+                        title={String(option)}
                         variant={
                           selectedIndex === index ? 'contained' : 'outlined'
                         }
@@ -624,18 +650,12 @@ export class WidgetButtonGroup extends WidgetSelectionBase {
                             ? `${tokens.controlHeight}px`
                             : undefined,
                           flex: isVertical ? '0 0 auto' : '1 1 0',
-                          minWidth: isVertical ? '90%' : '30%',
+                          minWidth: isVertical ? '90%' : 0,
                           ...(selectedIndex === index && {
                             boxShadow: 2,
                           }),
                           py: props.inDashboard ? 0 : 1.5,
-                          textTransform: 'none',
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
-                          whiteSpace: 'nowrap',
-                          // the group reads as one control: only its outer
-                          // corners are rounded, and they follow the theme
-                          // radius rather than a fixed 4px
+                          ...buttonGroupButtonSx,
                           borderRadius: 0,
                           ...(isVertical
                             ? {
@@ -684,7 +704,7 @@ export class WidgetButtonGroup extends WidgetSelectionBase {
                           },
                         }}
                       >
-                        {option}
+                        <ButtonGroupLabel>{option}</ButtonGroupLabel>
                       </Button>
                     );
                   })}
@@ -702,7 +722,8 @@ export class WidgetButtonGroup extends WidgetSelectionBase {
                     pointerEvents: props.disabled ? 'none' : undefined,
                     width: '100%',
                     '& .MuiButtonGroup-grouped': {
-                      flex: 1,
+                      flex: '1 1 0',
+                      minWidth: 0,
                     },
                   }}
                   disabled={props.disabled}
@@ -711,6 +732,7 @@ export class WidgetButtonGroup extends WidgetSelectionBase {
                     <Button
                       {...getWidgetControlProps(props.disabled)}
                       key={index}
+                      title={String(option)}
                       onClick={() =>
                         void (node as WidgetButtonGroup).handleButtonClick(
                           index,
@@ -723,13 +745,10 @@ export class WidgetButtonGroup extends WidgetSelectionBase {
                           ? `${tokens.controlHeight}px`
                           : undefined,
                         py: props.inDashboard ? 0 : 1.5,
-                        textTransform: 'none',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap',
+                        ...buttonGroupButtonSx,
                       }}
                     >
-                      {option}
+                      <ButtonGroupLabel>{option}</ButtonGroupLabel>
                     </Button>
                   ))}
                 </ButtonGroup>
