@@ -28,7 +28,7 @@ import {
 import {
   dynamicWidgetDefaultProps,
   emptyLayout,
-  rootProps,
+  savedRootProps,
   SerializedCraftItem,
   SerializedCraftTree,
 } from '../../utils/surfaceTree';
@@ -201,7 +201,7 @@ export function coerceSurfaceTree(value: any): SerializedCraftTree {
       // self-heal surfaces saved before rootProps included every key in
       // Container.craft.props - any key missing here gets silently filled
       // in by craft's component defaults on deserialize (same divergence).
-      tree[RootName].props = { ...rootProps, ...tree[RootName].props };
+      tree[RootName].props = { ...savedRootProps, ...tree[RootName].props };
       return tree;
     }
   }

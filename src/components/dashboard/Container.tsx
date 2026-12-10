@@ -44,6 +44,7 @@ import {
   DEFAULT_CONTAINER_TONE,
 } from '../../utils/theme/emphasis';
 import { FORM_LABEL_WIDTH_VAR } from '../../utils/theme/cssVariables';
+import { withPageMargins } from '../../utils/pageMargins';
 
 const ROOT_PRESET_MAX_WIDTH: Record<string, false | string> = {
   fullscreen: false,
@@ -71,6 +72,10 @@ type ContainerWidgetProps = {
   // px width of the label column of every Left-labelled widget inside;
   // unset keeps the widgets' own default
   labelWidth?: number;
+  // root only: side margins on tablets and phones when this is the page the
+  // screen shows. Left out of the craft defaults on purpose - every container
+  // would store it then. Unset is off; new pages set it (rootProps).
+  pageMargins?: boolean;
   customStyles: Record<string, any>;
 };
 
@@ -150,6 +155,7 @@ export const ContainerView = (viewProps: ContainerViewProps) => {
     emphasis,
     tone,
     labelWidth,
+    pageMargins = false,
     customStyles = {},
   } = viewProps;
 
@@ -159,8 +165,14 @@ export const ContainerView = (viewProps: ContainerViewProps) => {
   // in device preview, `@media` width conditions in customStyles must
   // evaluate against the constrained preview width, not the window
   const devicePreviewWidth = useDevicePreviewWidth();
+  // Apply minimum padding values when in edit mode
+  const paddingValues = isEditMode
+    ? padding.map((p) => Math.max(editPadding, p))
+    : padding;
   const resolvedCustomStyles = resolveCustomStylesForPreviewWidth(
-    customStyles,
+    isRoot && pageMargins
+      ? withPageMargins(customStyles, paddingValues)
+      : customStyles,
     devicePreviewWidth,
   );
   const newDirection = getNewDirection(flexDirection, isMobile, mobileBehavior);
@@ -192,10 +204,6 @@ export const ContainerView = (viewProps: ContainerViewProps) => {
 
   const labelWidthSx = getLabelWidthSx(labelWidth);
 
-  // Apply minimum padding values when in edit mode
-  const paddingValues = isEditMode
-    ? padding.map((p) => Math.max(editPadding, p))
-    : padding;
   // flex-grow/shrink act along the parent's main axis, so which dimension
   // decides them depends on the parent's direction
   const shouldFillMainAxis =
@@ -314,7 +322,8 @@ const RootPageSection: React.FC<{
   setProp: (callback: (props: any) => void) => void;
   height: string;
   maxWidth: ContainerWidgetProps['maxWidth'];
-}> = ({ setProp, height, maxWidth }) => (
+  pageMargins: boolean | undefined;
+}> = ({ setProp, height, maxWidth, pageMargins }) => (
   <>
     <UIPresetSection
       setProp={setProp}
@@ -353,6 +362,21 @@ const RootPageSection: React.FC<{
         </ToggleButton>,
       ]}
     />
+    <AlignmentControl
+      value={pageMargins ? 'on' : 'off'}
+      onChange={(value) =>
+        setProp((p: any) => (p.pageMargins = value === 'on'))
+      }
+      label="Margins on tablet and phone"
+      options={[
+        <ToggleButton size="small" value="on" key="on">
+          On
+        </ToggleButton>,
+        <ToggleButton size="small" value="off" key="off">
+          Off
+        </ToggleButton>,
+      ]}
+    />
   </>
 );
 
@@ -381,6 +405,7 @@ const ContainerSettings = () => {
           setProp={setProp}
           height={props.height}
           maxWidth={props.maxWidth}
+          pageMargins={props.pageMargins}
         />
       ) : (
         <LayoutSection setProp={setProp} props={props} />
