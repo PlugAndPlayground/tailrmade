@@ -22,6 +22,7 @@ import {
 import * as styles from '../../utils/style.module.css';
 import PPGraph from '../../classes/GraphClass';
 import { useIsDashboardNarrow } from './hooks';
+import { useToolboxFloating } from './viewState';
 import {
   DynamicWidgetName,
   RootName,
@@ -101,6 +102,7 @@ export const RenderNode = ({ render }) => {
   }));
 
   const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
+  const isToolboxFloating = useToolboxFloating();
 
   // In surface mode a NODE_ widget is the single representation of one graph
   // link (maintained by SurfaceSync). Duplicating its craft item would create
@@ -456,7 +458,7 @@ export const RenderNode = ({ render }) => {
     PPGraph.currentGraph.graphConfiguredAndReady && (
       <>
         <Popper
-          open={Boolean(anchorEl)}
+          open={Boolean(anchorEl) && !isToolboxFloating}
           anchorEl={anchorEl}
           placement="top-start"
           modifiers={[

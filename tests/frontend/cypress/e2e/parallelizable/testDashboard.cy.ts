@@ -542,11 +542,21 @@ describe('Test dashboard', () => {
     cy.get(`[data-cy="widget of NODE_${existingNodeId}"]`).should('be.visible');
 
     // the surface scrolls down to the widget that was just added, which can
-    // leave the text widget clipped above the panel's visible area
+    // leave the text widget clipped above the panel's visible area. Not
+    // 'be.visible': the new widget is selected, and its chip sits on top of
+    // the text widget right above it, which Cypress counts as hidden
     getDashboardText('Hello world')
       .closest('[data-cy="static-text"]')
       .scrollIntoView()
-      .should('be.visible');
+      .should(($text) => {
+        const text = $text[0].getBoundingClientRect();
+        const panel = $text
+          .closest('[data-cy="dashboard"]')[0]
+          .getBoundingClientRect();
+        expect(text.height).to.be.greaterThan(0);
+        expect(text.top).to.be.at.least(panel.top);
+        expect(text.bottom).to.be.at.most(panel.bottom);
+      });
   });
 
   // it('Moves widgets up and down using keyboard shortcuts', () => {

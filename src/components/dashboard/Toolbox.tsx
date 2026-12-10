@@ -29,7 +29,11 @@ import { getAllNodeTypes } from '../../nodes/allNodes';
 import { PlaceholderWidget } from './PlaceholderWidget';
 import { NODE_SOURCE } from '../../utils/constants';
 import { useDashboardPanelWidth } from './hooks';
-import { setToolboxOpen, useToolboxOpen } from './viewState';
+import {
+  setToolboxFloating,
+  setToolboxOpen,
+  useToolboxOpen,
+} from './viewState';
 import { MAIN_COLOR } from '../../utils/constants';
 
 export const draggedWidgetType = 'widget-node';
@@ -402,6 +406,11 @@ export const Toolbox: React.FC<ToolboxProps> = ({ addToDashboard }) => {
   useEffect(() => {
     setToolboxOpen(!isCollapsed);
   }, [isCollapsed]);
+
+  useEffect(() => {
+    setToolboxFloating(isCollapsed && isOpen);
+    return () => setToolboxFloating(false);
+  }, [isCollapsed, isOpen]);
 
   const regenerateWidgetId = useCallback((key: string) => {
     nodeIdMapRef.current.set(key, `NODE_${hri.random()}`);
