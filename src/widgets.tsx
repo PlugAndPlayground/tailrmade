@@ -484,6 +484,7 @@ export const SelectWidget: React.FunctionComponent<EnumTypeProps> = (props) => {
       options.some(
         (option, index) =>
           option.text !== nextOptions[index]?.text ||
+          option.label !== nextOptions[index]?.label ||
           option.disabled !== nextOptions[index]?.disabled,
       );
     if (optionsChanged) {
@@ -540,12 +541,12 @@ export const SelectWidget: React.FunctionComponent<EnumTypeProps> = (props) => {
             },
           }}
         >
-          {options?.map(({ text, disabled }, index) => {
+          {options?.map(({ text, label = text, disabled }, index) => {
             return (
               <ToggleButton
                 key={index}
                 value={text}
-                title={text}
+                title={label}
                 disabled={disabled}
               >
                 <Box
@@ -558,7 +559,7 @@ export const SelectWidget: React.FunctionComponent<EnumTypeProps> = (props) => {
                     overflowWrap: 'anywhere',
                   }}
                 >
-                  {text}
+                  {label}
                 </Box>
               </ToggleButton>
             );
@@ -581,7 +582,7 @@ export const SelectWidget: React.FunctionComponent<EnumTypeProps> = (props) => {
           }}
           displayEmpty
         >
-          {options?.map(({ text, disabled }, index) => {
+          {options?.map(({ text, label = text, disabled }, index) => {
             return (
               <MenuItem
                 key={index}
@@ -593,7 +594,7 @@ export const SelectWidget: React.FunctionComponent<EnumTypeProps> = (props) => {
                   },
                 }}
               >
-                {text}
+                {label}
               </MenuItem>
             );
           })}

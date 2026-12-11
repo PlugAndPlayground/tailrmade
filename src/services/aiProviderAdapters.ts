@@ -1,4 +1,8 @@
-import { getAIModelDefinition, type AIProvider } from './aiModels';
+import {
+  getAIModelDefinition,
+  getAIResponseText,
+  type AIProvider,
+} from './aiModels';
 
 export interface AIProviderTool {
   name: string;
@@ -291,7 +295,9 @@ function buildOpenAI(request: AIProviderTurnRequest): PreparedAIProviderTurn {
   };
 }
 
-function buildKimi(request: AIProviderTurnRequest): PreparedAIProviderTurn {
+function buildChatCompletions(
+  request: AIProviderTurnRequest,
+): PreparedAIProviderTurn {
   let messages = request.state?.messages
     ? [...request.state.messages]
     : [
@@ -325,6 +331,8 @@ function buildKimi(request: AIProviderTurnRequest): PreparedAIProviderTurn {
   const tools = openAITools(request.tools || []).map(
     ({ type, ...definition }) => ({ type, function: definition }),
   );
+  const tokenLimit =
+    request.provider === 'custom' ? 'max_tokens' : 'max_completion_tokens';
   return {
     state: { messages },
     body: {
@@ -339,7 +347,7 @@ function buildKimi(request: AIProviderTurnRequest): PreparedAIProviderTurn {
       model: request.model,
       messages,
       ...(tools.length ? { tools } : {}),
-      max_completion_tokens: request.maxTokens || 16384,
+      [tokenLimit]: request.maxTokens || 16384,
     },
   };
 }
@@ -427,7 +435,8 @@ export function prepareAIProviderTurn(
     case 'openai':
       return buildOpenAI(request);
     case 'kimi':
-      return buildKimi(request);
+    case 'custom':
+      return buildChatCompletions(request);
     case 'gemini':
       return buildGemini(request);
   }
@@ -489,7 +498,7 @@ export function parseAIProviderTurn(
     };
   }
 
-  if (provider === 'kimi') {
+  if (provider === 'kimi' || provider === 'custom') {
     const choice = data.choices?.[0] || {};
     const message = choice.message || {};
     state.messages.push(message);
@@ -498,7 +507,10 @@ export function parseAIProviderTurn(
         data.usage?.prompt_tokens_details?.cached_tokens,
     );
     return {
-      text: message.content || '',
+      text:
+        provider === 'custom'
+          ? getAIResponseText(provider, data)
+          : message.content || '',
       toolCalls: (message.tool_calls || []).map((call: any) => ({
         id: call.id,
         name: call.function?.name,

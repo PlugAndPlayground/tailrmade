@@ -1236,6 +1236,18 @@ export class AIBackend {
     images?: string[],
     options: Record<string, unknown> = {},
   ): Promise<AIResponse> {
+    if (provider === 'custom') {
+      if (!this.isLocalAI()) {
+        return this.buildFailedAIResponse(
+          new AIRequestError('Set AI location to Local to use Custom AI.', 400),
+        );
+      }
+      if (!model.trim()) {
+        return this.buildFailedAIResponse(
+          new AIRequestError('Enter the model name for Custom AI.', 400),
+        );
+      }
+    }
     if (!this.canUseAI()) {
       return {
         success: false,
