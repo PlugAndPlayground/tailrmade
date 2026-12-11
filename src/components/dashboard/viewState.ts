@@ -129,6 +129,14 @@ export const useToolboxOpen = toolboxOpenStore.useStore;
 
 export const toggleToolbox = (): void => toolboxOpenStore.set((open) => !open);
 
+// True while the toolbox is open as an overlay drawer over a narrow panel.
+// The selection chips are portaled above the whole page, so they hide then
+// rather than sit on top of the toolbox.
+const toolboxFloatingStore = createStore(false);
+
+export const setToolboxFloating = toolboxFloatingStore.set;
+export const useToolboxFloating = toolboxFloatingStore.useStore;
+
 // --- surface stack --------------------------------------------------------
 // The dive path of nested UI pages (first entry = the top-level selected
 // surface, last = the one currently displayed). Maintained by DashboardEditor,
