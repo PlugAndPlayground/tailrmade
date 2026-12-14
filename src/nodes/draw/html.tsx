@@ -471,10 +471,17 @@ const HtmlComponent = (props): React.ReactElement => {
     const container = contentRef.current;
     if (!container) return;
 
+    const preview = container.closest<HTMLElement>(
+      '[data-keyboard-scope="app"]',
+    );
+    const hadFocus = preview && container.contains(document.activeElement);
     // Clear existing content
     container.innerHTML = '';
 
     node.safeInsertFragment(container, htmlContent, document);
+    // Replacing an on-screen game key removes the focused button. Keep
+    // keyboard input in its live preview instead of falling back to the graph.
+    if (hadFocus) preview.focus({ preventScroll: true });
 
     const allElements = container.querySelectorAll('*');
     const elementsWithEvents: Element[] = [];

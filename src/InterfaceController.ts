@@ -42,6 +42,11 @@ import {
 } from './actions/graphActions';
 import { removeNodesFromGroups } from './classes/groups/groupActions';
 import type { UISurfaceNode } from './nodes/layout/uiSurface';
+import {
+  focusGraphCanvas,
+  getInputOwner,
+  isEditorTextInput,
+} from './utils/keyboardRouting';
 
 export enum ListenEvent {
   SelectionChanged, // data = PPNode[]
@@ -395,7 +400,37 @@ export default class InterfaceController {
   }
 
   static keysDown = async (e: KeyboardEvent): Promise<void> => {
+    const owner = getInputOwner(e, this.isInAppView());
+    if (e.defaultPrevented || e.isComposing) return;
     const modKey = isMac() ? e.metaKey : e.ctrlKey;
+    // Save is a host command in either view. Mark it handled before awaiting
+    // storage so neither another editor listener nor the app receives it.
+    if (modKey && e.key.toLowerCase() === 's') {
+      e.preventDefault();
+      await PPStorage.getInstance().saveGraphAction(e.shiftKey);
+      return;
+    }
+    if (owner === 'app') {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        if (!e.repeat) {
+          if (this.isInAppView()) {
+            this.toggleAppView(VISIBILITY_ACTION.CLOSE);
+          }
+          focusGraphCanvas();
+        }
+      }
+      return;
+    }
+    // Controls and dialogs get first refusal, including Escape.
+    if (owner !== 'editor') {
+      // Canvas text/code editors use this signal to finish editing. An app's
+      // text field or a dialog must not also dismiss the surrounding view.
+      if (e.key === 'Escape' && isEditorTextInput(e, this.isInAppView())) {
+        this.notifyListeners(ListenEvent.EscapeKeyUsed, e);
+      }
+      return;
+    }
     if (!isEventComingFromWithinTextInput(e)) {
       if (modKey) {
         // e.code, as Option turns e.key into another character on a Mac
@@ -587,28 +622,18 @@ export default class InterfaceController {
             break;
           case 'KeyE':
             e.preventDefault();
-            if (this.isInAppView()) {
-              this.toggleAppView(VISIBILITY_ACTION.CLOSE);
-              this.openDashboardInEditMode();
-            } else if (overlayState.dashboard.visible) {
+            if (overlayState.dashboard.visible) {
               this.toggleDashboardInEditMode(VISIBILITY_ACTION.TOGGLE);
             }
             break;
           case 'KeyT':
             e.preventDefault();
-            this.toggleAppView(VISIBILITY_ACTION.TOGGLE);
+            if (!e.repeat) this.toggleAppView(VISIBILITY_ACTION.OPEN);
             break;
         }
       }
     }
-    if (modKey && e.key.toLowerCase() === 's') {
-      e.preventDefault();
-      if (e.shiftKey) {
-        await PPStorage.getInstance().saveGraphAction(true);
-      } else {
-        await PPStorage.getInstance().saveGraphAction(false);
-      }
-    } else if (e.key === 'Escape') {
+    if (e.key === 'Escape') {
       this.notifyListeners(ListenEvent.EscapeKeyUsed, e);
       this.setIsGraphSearchOpen(false);
       this.setIsNodeSearchVisible(false);

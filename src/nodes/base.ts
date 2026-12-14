@@ -29,6 +29,8 @@ import { EnumType } from './datatypes/enumType';
 import { BOOLEAN_COLOR, BooleanType } from './datatypes/booleanType';
 import TimeAgo from 'javascript-time-ago';
 import en from 'javascript-time-ago/locale/en';
+import InterfaceController from '../InterfaceController';
+import { shouldHandleInput } from '../utils/keyboardRouting';
 
 // Initialize TimeAgo with English locale
 TimeAgo.addLocale(en);
@@ -99,9 +101,20 @@ export class Mouse extends PPNode {
 }
 
 export class Keyboard extends PPNode {
+  private pressedKeys = new Set<string>();
   onKeyDownHandler: (event?: KeyboardEvent) => void = () => {};
   onKeyUpHandler: (event?: KeyboardEvent) => void = () => {};
   onKeyDown = (event: KeyboardEvent): void => {
+    const keyId = event.code || event.key;
+    if (
+      !shouldHandleInput(event, 'app', InterfaceController.isInAppView()) ||
+      (event.repeat && !this.pressedKeys.has(keyId)) ||
+      event.metaKey ||
+      ((event.ctrlKey || event.altKey) && !event.getModifierState('AltGraph'))
+    ) {
+      return;
+    }
+    this.pressedKeys.add(keyId);
     this.setOutputData('key', event.key);
     this.setOutputData('code', event.code);
     this.setOutputData('shiftKey', event.shiftKey);
@@ -111,7 +124,13 @@ export class Keyboard extends PPNode {
     this.setOutputData('repeat', event.repeat);
     this.executeChildren();
   };
-  onKeyUp = (): void => {
+  onKeyUp = (event: KeyboardEvent): void => {
+    // A release belongs to the node only if it received the matching press.
+    // Still release held keys after focus moves into a text field.
+    if (!this.pressedKeys.delete(event.code || event.key)) return;
+    if (this.pressedKeys.size === 0) this.clearKeys();
+  };
+  private clearKeys = (): void => {
     if (!this.getInputData('keep last')) {
       this.setOutputData('key', '');
       this.setOutputData('code', '');
@@ -123,13 +142,23 @@ export class Keyboard extends PPNode {
       this.executeChildren();
     }
   };
+  private onBlur = (): void => {
+    if (this.pressedKeys.size === 0) return;
+    this.pressedKeys.clear();
+    this.clearKeys();
+  };
+  private onFocus = (event: FocusEvent): void => {
+    if (!shouldHandleInput(event, 'app', InterfaceController.isInAppView())) {
+      this.onBlur();
+    }
+  };
 
   public getName(): string {
     return 'Keyboard';
   }
 
   public getDescription(): string {
-    return 'Get keyboard input';
+    return 'Get keyboard input in App view or a focused live preview. Text fields and browser shortcuts keep their own input.';
   }
 
   public getTags(): string[] {
@@ -165,11 +194,15 @@ export class Keyboard extends PPNode {
     window.addEventListener('keydown', (this as any).onKeyDownHandler);
     this.onKeyUpHandler = this.onKeyUp.bind(this);
     window.addEventListener('keyup', (this as any).onKeyUpHandler);
+    window.addEventListener('blur', this.onBlur);
+    document.addEventListener('focusin', this.onFocus);
   }
 
   onNodeRemoved = (): void => {
     window.removeEventListener('keydown', this.onKeyDownHandler);
     window.removeEventListener('keyup', this.onKeyUpHandler);
+    window.removeEventListener('blur', this.onBlur);
+    document.removeEventListener('focusin', this.onFocus);
   };
 }
 

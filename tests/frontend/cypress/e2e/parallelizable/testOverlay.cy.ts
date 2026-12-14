@@ -90,7 +90,7 @@ describe('testOverlays', () => {
     cy.get('[data-cy="toggle-app-button"]').click({ force: true });
     cy.get('[data-cy="helpButton"]').should('not.exist');
 
-    // the floating logo is the only way back out
+    // the floating logo offers a pointer-accessible way back out
     cy.get('[data-cy="app-view-exit-button"]').should('be.visible');
     cy.get('[data-cy="app-view-exit-button"]').click({ force: true });
 
@@ -98,19 +98,15 @@ describe('testOverlays', () => {
     cy.get('[data-cy="app-view-exit-button"]').should('not.exist');
   });
 
-  it('T toggles app view, and E leaves it for the editor', () => {
+  it('T enters app view, letters stay in the app, and Escape leaves', () => {
     cy.get('body').type('t');
     cy.get('[data-cy="app-view-exit-button"]').should('be.visible');
 
-    cy.get('body').type('e');
+    cy.get('[data-cy="dashboard"]').type('tem');
+    cy.get('[data-cy="app-view-exit-button"]').should('be.visible');
+    cy.realPress('Escape');
     cy.get('[data-cy="app-view-exit-button"]').should('not.exist');
     cy.get('[data-cy="shell-rail"]').should('be.visible');
-
-    cy.get('[data-cy="toggle-edit-mode-btn"] svg[data-testid="CloseIcon"]')
-      .first()
-      .should('exist');
-
-    cy.get('body').type('e');
   });
 
   it('the empty app view says so instead of showing build steps', () => {

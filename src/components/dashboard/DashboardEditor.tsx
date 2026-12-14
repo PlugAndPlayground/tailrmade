@@ -54,6 +54,7 @@ import { useDevicePreviewWidth, useDisplayedSurfaceLocked } from './hooks';
 import { useIsStackLayout } from '../../utils/layoutModel';
 import { setSurfaceStack } from './viewState';
 import { MAIN_COLOR } from '../../utils/constants';
+import { focusGraphCanvas } from '../../utils/keyboardRouting';
 
 // example structure of a dashboard item
 // {
@@ -358,6 +359,19 @@ export const DashboardEditor: React.FC<DashboardEditorProps> = ({
   overlayState,
   updateOverlayState,
 }) => {
+  const previewRef = useRef<HTMLDivElement>(null);
+  const livePreview = isVisible && !isEditMode;
+  useEffect(() => {
+    if (appView && livePreview) {
+      previewRef.current?.focus({ preventScroll: true });
+    } else if (
+      !livePreview &&
+      previewRef.current?.contains(document.activeElement)
+    ) {
+      focusGraphCanvas();
+    }
+  }, [appView, livePreview]);
+
   const { actions, query, rootLength } = useEditor((state) => {
     const rootNode = state.nodes[RootName];
     return { rootLength: rootNode?.data.nodes.length };
@@ -1011,6 +1025,30 @@ export const DashboardEditor: React.FC<DashboardEditorProps> = ({
     <Box
       className="page-container"
       data-cy="dashboard"
+      ref={previewRef}
+      data-keyboard-scope={livePreview ? 'app' : 'editor'}
+      tabIndex={livePreview ? 0 : -1}
+      role="group"
+      aria-label={isEditMode ? 'User interface editor' : 'App preview'}
+      aria-description={
+        livePreview
+          ? 'Keyboard input goes to the app. Press Escape to return to the graph.'
+          : undefined
+      }
+      onPointerDownCapture={(event) => {
+        if (!livePreview || event.button !== 0) return;
+        const target = event.target as HTMLElement;
+        const control = target.closest<HTMLElement>(
+          'input, textarea, select, button, a[href], [tabindex], [contenteditable="true"]',
+        );
+        // Some browsers do not focus buttons on pointer clicks. Give the
+        // clicked control focus without cancelling its native behavior.
+        const focusTarget =
+          control && !control.matches(':disabled')
+            ? control
+            : event.currentTarget;
+        focusTarget.focus({ preventScroll: true });
+      }}
       sx={{
         // fills whatever the dashboard column has left below its header,
         // rather than claiming the full viewport height
@@ -1021,6 +1059,19 @@ export const DashboardEditor: React.FC<DashboardEditorProps> = ({
         overscrollBehavior: 'contain',
         background: `${getDashboardBackground()}`,
         position: 'relative',
+        ...(!appView &&
+          livePreview && {
+            '&:focus-within': {
+              outline: '2px solid',
+              outlineColor: 'primary.main',
+              outlineOffset: '-2px',
+            },
+            '&:focus-visible': {
+              outline: '2px solid',
+              outlineColor: 'primary.main',
+              outlineOffset: '-2px',
+            },
+          }),
       }}
       onDragOver={(e) => e.preventDefault()}
       onDrop={handleDrop}
@@ -1179,7 +1230,7 @@ export const EmptyState: React.FC<{ appView?: boolean }> = ({
                   This Tailrmade app has no user interface yet.
                   <br />
                   To build one, click the logo on the top left or press{' '}
-                  <em>T</em>.
+                  <em>Escape</em>.
                 </>
               )}
             </Typography>

@@ -11,7 +11,6 @@ import PPSocket from '../classes/SocketClass';
 import HybridNode2 from '../classes/HybridNode2';
 import {
   CONDITION_OPTIONS,
-  DATA_DASHBOARD_EDITABLE,
   DEFAULT_2DVECTOR,
   DEFAULT_3DVECTOR,
   DRAWER_CONSTANTS,
@@ -59,6 +58,12 @@ import {
 import { BackendGateway } from '../services/BackendGateway';
 import { ActionHandler } from '../classes/Action';
 import { getEmbeddableAddress } from './appHtml';
+
+import {
+  isEventComingFromWithinTextInput,
+  shouldHandleInput,
+} from './keyboardRouting';
+export { isEventComingFromWithinTextInput } from './keyboardRouting';
 
 const numberFormatter = new Intl.NumberFormat();
 
@@ -419,53 +424,6 @@ export const getNodeDataFromHtml = (html: string): SerializedSelection => {
 
 export const getNodeDataFromText = (text: string): SerializedSelection => {
   return JSON.parse(text) as SerializedSelection;
-};
-
-export const isEventComingFromWithinTextInput = (event: any): boolean => {
-  try {
-    const id = event.target?.id;
-    const localName = event.target?.localName;
-    const classList = event.target?.classList;
-    const attributes = event.target?.attributes;
-
-    const result =
-      (typeof id === 'string' && id.endsWith('Input')) ||
-      localName === 'textarea' ||
-      (localName === 'input' &&
-        (!event.target?.type ||
-          [
-            'text',
-            'number',
-            'search',
-            'url',
-            'tel',
-            'email',
-            'password',
-          ].includes(event.target.type))) ||
-      (classList &&
-        (classList.contains('editor-input') || // texteditor2
-          classList.contains('native-edit-context') || // monaco editor
-          classList.contains('MuiInputBase-input') ||
-          classList.contains('MuiInput-input') ||
-          classList.contains('contenteditable'))) ||
-      (attributes && attributes[DATA_DASHBOARD_EDITABLE] !== undefined);
-
-    // Debug logs
-    //console.log('isEventComingFromWithinTextInput: id', id);
-    //console.log('isEventComingFromWithinTextInput: localName', localName);
-    //console.log('isEventComingFromWithinTextInput: classList', classList);
-    //console.log('isEventComingFromWithinTextInput: attributes', attributes);
-    //console.log('isEventComingFromWithinTextInput: result', result);
-    //console.log(
-    //  'DETERMINING IF EVENT IS COMING FROM WITHIN TEXT INPUT',
-    // result,
-    //);
-
-    return result;
-  } catch (err) {
-    console.error('Error in isEventComingFromWithinTextInput:', err);
-    return false;
-  }
 };
 
 export const clearDocumentSelection = (): void => {
@@ -922,6 +880,9 @@ export function sortCompare(a: string, b: string, desc: boolean): number {
 }
 
 export const cutOrCopyClipboard = async (e: ClipboardEvent): Promise<void> => {
+  if (!shouldHandleInput(e, 'editor', InterfaceController.isInAppView())) {
+    return;
+  }
   const selection = document.getSelection();
   // If text selection is empty and event is not from a text input element,
   // prevent default and copy selected nodes instead.
@@ -944,6 +905,9 @@ export const cutOrCopyClipboard = async (e: ClipboardEvent): Promise<void> => {
 };
 
 export const pasteClipboard = async (e: ClipboardEvent): Promise<void> => {
+  if (!shouldHandleInput(e, 'editor', InterfaceController.isInAppView())) {
+    return;
+  }
   console.log('pasteClipboard', e);
   const currPos = getCurrentCursorPosition();
   if (!isEventComingFromWithinTextInput(e)) {

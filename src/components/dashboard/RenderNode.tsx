@@ -9,10 +9,7 @@ import SubdirectoryArrowLeftIcon from '@mui/icons-material/SubdirectoryArrowLeft
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import TuneIcon from '@mui/icons-material/Tune';
 import InterfaceController, { ListenEvent } from '../../InterfaceController';
-import {
-  getLayoutableElement,
-  isEventComingFromWithinTextInput,
-} from '../../utils/utils';
+import { getLayoutableElement } from '../../utils/utils';
 import { DashboardContainerName } from './DashboardContainer';
 import {
   getDisplayedSurfaceElement,
@@ -33,6 +30,7 @@ import {
   RightDrawerView,
 } from '../../utils/constants';
 import { getDashboardItemLabel } from '../../text/migrations';
+import { shouldHandleInput } from '../../utils/keyboardRouting';
 
 const IndicatorBox = styled(Box)<{ isActive?: boolean }>(
   ({ theme, isActive }) => ({
@@ -128,7 +126,11 @@ export const RenderNode = ({ render }) => {
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       // Skip if event is coming from within a text input or node is not active
-      if (!isEditMode || isEventComingFromWithinTextInput(e) || !isActive)
+      if (
+        !isEditMode ||
+        !isActive ||
+        !shouldHandleInput(e, 'editor', InterfaceController.isInAppView())
+      )
         return;
 
       // Handle keys with Alt/Option modifier (for MOVING nodes)

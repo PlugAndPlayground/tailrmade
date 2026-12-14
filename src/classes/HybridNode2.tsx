@@ -827,7 +827,10 @@ const DynamicWidgetContainerHybridNodeInner: React.FunctionComponent<
     const listenerId = InterfaceController.addListener(
       ListenEvent.OverlayStateChanged,
       (newState: IOverlay) => {
-        setShowDashboard(newState.dashboard.visible);
+        // app view shows the page fullscreen without marking the panel visible
+        setShowDashboard(
+          newState.dashboard.visible || newState.dashboard.fullscreen,
+        );
       },
     );
     return () => {

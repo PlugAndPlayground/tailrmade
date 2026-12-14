@@ -17,7 +17,8 @@ Master Tailrmade with these keyboard shortcuts.
 | Open user interface       | `2`                        | `2`                  |
 | Edit user interface       | `E`                        | `E`                  |
 | Maximise user interface   | `M`                        | `M`                  |
-| Toggle app view           | `T`                        | `T`                  |
+| Enter app view            | `T`                        | `T`                  |
+| Leave app view / preview  | `Escape`                   | `Escape`             |
 | Inspector: Graph          | `3`                        | `3`                  |
 | Inspector: User interface | `4`                        | `4`                  |
 | Inspector: App            | `5`                        | `5`                  |
@@ -25,6 +26,17 @@ Master Tailrmade with these keyboard shortcuts.
 :::info
 Undo/Redo history for the canvas is separate from the one in the user interface editor.
 :::
+
+In App view, keyboard input belongs to the app. In Build view, click or tab into
+the live preview to give it keyboard control; its outline shows when it has
+focus. Click the graph or press `Escape` to return control to the editor.
+Editor shortcuts, including node deletion and cut/copy/paste, do not act on the
+graph while the app has keyboard control. Save remains available in both views.
+
+Text fields, native controls, and dialogs handle their own input first. Closing
+a menu or dialog with `Escape` does not also leave App view. Keyboard nodes do
+not receive editor commands, text-field input, Tab navigation, or browser
+shortcuts using Ctrl, Command, or Alt (Shift and AltGr typing are supported).
 
 ## Canvas Navigation
 

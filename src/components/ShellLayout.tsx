@@ -268,9 +268,10 @@ const ShellLayout: React.FunctionComponent<ShellLayoutProps> = (props) => {
       />
 
       {appView && (
-        <Tooltip title="Back to Build view (T)" placement="right">
+        <Tooltip title="Back to Build view (Esc)" placement="right">
           <IconButton
             data-cy="app-view-exit-button"
+            aria-label="Back to Build view"
             size="small"
             onClick={() => props.toggleAppView(VISIBILITY_ACTION.CLOSE)}
             sx={{

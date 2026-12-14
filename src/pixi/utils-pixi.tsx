@@ -187,10 +187,7 @@ const getBusiestCenter = (
 ): PIXI.Point => {
   const centers = nodes.map(
     (node) =>
-      new PIXI.Point(
-        node.x + node.nodeWidth / 2,
-        node.y + node.nodeHeight / 2,
-      ),
+      new PIXI.Point(node.x + node.nodeWidth / 2, node.y + node.nodeHeight / 2),
   );
   let busiest: PIXI.Point[] = [];
   centers.forEach((candidate) => {
@@ -497,6 +494,13 @@ export const createPixiApp = (
 
     // add pixiApp to canvas
     pixiContext.current.appendChild(pixiApp.current.canvas as any);
+    const canvas = pixiApp.current.canvas as HTMLCanvasElement;
+    canvas.tabIndex = 0;
+    canvas.setAttribute('data-keyboard-scope', 'editor');
+    canvas.setAttribute('aria-label', 'Graph canvas');
+    canvas.addEventListener('pointerdown', () => {
+      canvas.focus({ preventScroll: true });
+    });
 
     // add background tiles
     await PIXI.Assets.load(CANVAS_BACKGROUND_TEXTURE);
@@ -594,6 +598,7 @@ export const createPixiApp = (
     window.addEventListener('keyup', (e: KeyboardEvent) => {
       InputParser.parseKeyUp(e);
     });
+    window.addEventListener('blur', () => InputParser.keysPressed.clear());
 
     // very hacky, but if we finish loading the graph while the window is hidden the nodes wont have information, so refresh when we tab in, this is only a problem for hybrid nodes
     window.addEventListener('visibilitychange', () => {

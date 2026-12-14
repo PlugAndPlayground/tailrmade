@@ -53,6 +53,7 @@ import { DynamicWidget } from './dashboard/DynamicWidget';
 import { DashboardContainer } from './dashboard/DashboardContainer';
 import { PlaceholderWidget } from './dashboard/PlaceholderWidget';
 import { useDisplayedSurfaceLocked } from './dashboard/hooks';
+import { focusGraphCanvas } from '../utils/keyboardRouting';
 
 type GraphOverlayProps = {
   setContextMenuPosition: React.Dispatch<React.SetStateAction<number[]>>;
@@ -134,6 +135,10 @@ const GraphOverlay: React.FunctionComponent<GraphOverlayProps> = (props) => {
       ? stackView !== 'graph'
       : appView ||
         (overlayState.dashboard.maximized && overlayState.dashboard.visible);
+    // Keep the covered graph out of sequential keyboard navigation. Escape
+    // can still focus it programmatically when returning to Build view.
+    (PPGraph.currentGraph.app.canvas as HTMLCanvasElement).tabIndex =
+      canvasIsHidden ? -1 : 0;
 
     if (canvasIsHidden && PPGraph.currentGraph.app.ticker.started) {
       PPGraph.currentGraph.app.ticker.stop();
@@ -214,15 +219,12 @@ const GraphOverlay: React.FunctionComponent<GraphOverlayProps> = (props) => {
   );
 
   // Set the active right drawer tab without changing the drawer's visibility
-  const setRightDrawerView = useCallback(
-    (view: RightDrawerView) => {
-      setOverlayState((state) => ({
-        ...state,
-        rightSide: { ...state.rightSide, activeView: view },
-      }));
-    },
-    [],
-  );
+  const setRightDrawerView = useCallback((view: RightDrawerView) => {
+    setOverlayState((state) => ({
+      ...state,
+      rightSide: { ...state.rightSide, activeView: view },
+    }));
+  }, []);
 
   const toggleDashboard = useCallback((action: TVisibilityAction) => {
     setOverlayState((state) => ({
@@ -277,6 +279,7 @@ const GraphOverlay: React.FunctionComponent<GraphOverlayProps> = (props) => {
           },
         }));
       } else {
+        focusGraphCanvas();
         const snapshot = preAppViewStateRef.current;
         setOverlayState((state) => ({
           ...state,

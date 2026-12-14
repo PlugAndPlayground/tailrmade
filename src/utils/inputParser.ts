@@ -1,6 +1,8 @@
+import InterfaceController from '../InterfaceController';
 import PPGraph from '../classes/GraphClass';
 import PPNode from '../classes/NodeClass';
 import { isEventComingFromWithinTextInput } from './utils';
+import { shouldHandleInput } from './keyboardRouting';
 
 // This class didnt really work out TODO deprecate entirely
 
@@ -88,6 +90,11 @@ export class InputParser {
 
   static parseKeyDown(event: KeyboardEvent, graph: PPGraph): void {
     // console.log('parsed keykey: ' + JSON.stringify(event.key));
+    if (
+      !shouldHandleInput(event, 'editor', InterfaceController.isInAppView())
+    ) {
+      return;
+    }
     this.keysPressed.add(event.key);
     const wasHandled = activeHotkeys.some((hotkey) =>
       hotkey.potentiallyExecute(event, this.keysPressed, graph),
