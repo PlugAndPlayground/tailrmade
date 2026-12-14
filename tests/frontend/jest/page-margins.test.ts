@@ -1,6 +1,11 @@
 import { neutralizeEmbeddedRootProps } from '../../../src/components/dashboard/embeddedRoot';
 import { resolveCustomStylesForPreviewWidth } from '../../../src/components/dashboard/viewState';
 import {
+  compileSurfaceSpec,
+  decompileSurfaceTree,
+} from '../../../src/nodes/layout/surfaceLayoutSpec';
+import { RootName } from '../../../src/utils/constants_shared';
+import {
   PAGE_MARGIN_RULES,
   withPageMargins,
 } from '../../../src/utils/pageMargins';
@@ -64,4 +69,60 @@ describe('page margins', () => {
       Object.keys(rootProps).length - 1,
     );
   });
+
+  it.each([
+    ['fullscreen', {}],
+    [
+      'website',
+      {
+        [TABLET]: { padding: '0px 16px' },
+        [PHONE]: { padding: '0px 8px' },
+      },
+    ],
+  ])(
+    'preserves legacy %s margins through inspect -> set',
+    (preset, customStyles) => {
+      const { tree } = compileSurfaceSpec(
+        { direction: 'column', children: [] },
+        new Set(),
+      );
+      tree[RootName].props = {
+        ...savedRootProps,
+        height: preset === 'fullscreen' ? '100dvh' : 'auto',
+        maxWidth: preset === 'fullscreen' ? false : 'lg',
+        customStyles,
+      };
+
+      const { root } = decompileSurfaceTree(tree);
+      const recompiled = compileSurfaceSpec(root, new Set()).tree;
+
+      expect(root.props?.pageMargins).toBe(false);
+      expect(recompiled[RootName].props).toEqual({
+        ...tree[RootName].props,
+        pageMargins: false,
+      });
+    },
+  );
+
+  it.each([true, false])(
+    'preserves pageMargins=%s without adding it to child containers',
+    (pageMargins) => {
+      const { tree } = compileSurfaceSpec(
+        {
+          direction: 'column',
+          props: { pageMargins },
+          children: [{ direction: 'column', children: [] }],
+        },
+        new Set(),
+      );
+      const { root } = decompileSurfaceTree(tree);
+      const recompiled = compileSurfaceSpec(root, new Set()).tree;
+
+      expect(recompiled).toEqual(tree);
+      expect(recompiled[RootName].props.pageMargins).toBe(pageMargins);
+      expect(recompiled[tree[RootName].nodes[0]].props).not.toHaveProperty(
+        'pageMargins',
+      );
+    },
+  );
 });
