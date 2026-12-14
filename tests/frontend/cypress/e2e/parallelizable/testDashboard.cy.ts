@@ -521,7 +521,10 @@ describe('Test dashboard', () => {
       }
     });
 
-    cy.get('[data-cy="vertical-toolbox"]').should('be.visible');
+    // not the whole toolbox: its scrolling list is taller than a narrow
+    // panel, so its center - where Cypress tests visibility - is clipped
+    // and lands on the dashboard behind it. The first tool is always shown.
+    cy.get('[data-cy="tool-vertical-container"]').should('be.visible');
 
     cy.get('[data-cy="tool-vertical-container"]').click({ force: true });
     cy.get('[data-cy="tool-text"]').click({ force: true });
