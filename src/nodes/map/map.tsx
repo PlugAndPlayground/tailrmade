@@ -63,7 +63,7 @@ const defaultData = [
 
 type MapCommand = 'flyTo' | 'fitToData';
 
-export class MapNode extends HybridNode2 {
+export class GeoMap extends HybridNode2 {
   // Fly to and Fit to data reach every open view of this node: the canvas and
   // each UI page it is on.
   public readonly commands = new EventTarget();
@@ -340,7 +340,7 @@ function setInteractive(map: MapLibre.Map, interactive: boolean): void {
 }
 
 function MapView(props: WidgetContentProps) {
-  const node = props.node as unknown as MapNode;
+  const node = props.node as unknown as GeoMap;
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibre.Map>(undefined);
   const cameraRef = useRef<MapCamera>(undefined);

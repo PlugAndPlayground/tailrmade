@@ -22,7 +22,7 @@ jest.mock('../../../src/nodes/datatypes/stringType', () => ({}));
 jest.mock('../../../src/nodes/datatypes/triggerType', () => ({}));
 jest.mock('../../../src/nodes/datatypes/twoDVectorType', () => ({}));
 
-import { MapNode } from '../../../src/nodes/map/map';
+import { GeoMap } from '../../../src/nodes/map/map';
 import FlowLogic from '../../../src/classes/FlowLogic';
 import PPGraph from '../../../src/classes/GraphClass';
 import {
@@ -82,7 +82,7 @@ it('runs a shared downstream node once with both branches updated and leaves unr
   paused.updateBehaviour.update = false;
   connect(a, join);
   connect(b, join);
-  const map = Object.create(MapNode.prototype) as MapNode;
+  const map = Object.create(GeoMap.prototype) as GeoMap;
   map.setOutputData = jest.fn();
   map.getOutputSocketByName = jest.fn((name) => ({
     links: (name === 'View' ? [a, b, paused] : [unrelated]).map((n) => ({

@@ -23,7 +23,7 @@ const dashboard = '[data-cy="dashboard"]';
 
 function addMap() {
   return doWithTestController(async (tc) => {
-    await tc.addNode('MapNode', 'map');
+    await tc.addNode('GeoMap', 'map');
     await tc.addNode('UISurfaceNode', 'map-surface');
     await tc.connectNodesByID('map', 'map-surface', 'ReactUI');
     await tc.executeNodeByID('map');
