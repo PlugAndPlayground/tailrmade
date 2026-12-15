@@ -12,7 +12,6 @@ import {
   openEditGraph,
   openNewGraph,
   saveGraph,
-  closeBothDrawers,
 } from '../helpers';
 
 describe('dialogs (local graph storage)', () => {
@@ -72,7 +71,7 @@ describe('dialogs (local graph storage)', () => {
   it('Opens and closes edit graph dialog via clicking outside', () => {
     openEditGraph();
     getEditDialog().contains('Edit app details');
-    cy.get('body').click(500, 100); // click outside
+    getEditDialog().find('.MuiDialog-container').click('topLeft');
     getEditDialog().should('not.exist');
   });
 
@@ -136,7 +135,7 @@ describe('dialogs (local graph storage)', () => {
   it('Opens and closes delete graph dialog via clicking outside', () => {
     clickDeleteButtonOfGraph(newGraphName);
     getDeleteDialog().contains('Delete app');
-    cy.get('body').click(500, 100); // click outside
+    getDeleteDialog().find('.MuiDialog-container').click('topLeft');
     getDeleteDialog().should('not.exist');
   });
 

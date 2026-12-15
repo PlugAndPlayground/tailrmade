@@ -43,6 +43,19 @@ describe('app risk review', () => {
     cy.then(() => loading).should('equal', true);
   };
 
+  const openRiskSummary = () => {
+    cy.get('[data-cy="app-risk-summary"]')
+      .contains('button', 'App risk review')
+      .then(($heading) => {
+        if ($heading.attr('aria-expanded') === 'false') {
+          cy.wrap($heading).click();
+        }
+      });
+    cy.get('[data-cy="app-risk-summary"] [data-cy="app-risk-source"]').should(
+      'be.visible',
+    );
+  };
+
   const codeNode = (version = 3) => ({
     ...serializedNode('customfunction', 'code', [
       serializedSocket(
@@ -993,6 +1006,15 @@ describe('app risk review', () => {
         cy.get('[data-cy="right-drawer-toggle-btn"]').click();
     });
     cy.get('[data-cy="app-info-tab"]').click();
+    // The verdict stays visible while the details are collapsed.
+    cy.get('[data-cy="app-risk-summary"]')
+      .contains('button', 'App risk review')
+      .should('have.attr', 'aria-expanded', 'false')
+      .and('contain', 'No access');
+    cy.get('[data-cy="app-risk-summary"] [data-cy="app-risk-source"]').should(
+      'not.exist',
+    );
+    openRiskSummary();
     cy.get('[data-cy="app-risk-summary"]')
       .should('contain', 'No access')
       .and('not.contain', 'to review')
@@ -1028,6 +1050,7 @@ describe('app risk review', () => {
     doWithTestController((controller) => controller.removeNode('code'));
     cy.get('[data-cy="app-info-tab"]').click();
     cy.get('[data-cy="app-risk-summary"]').should('contain', 'No access');
+    openRiskSummary();
     cy.get('[data-cy="open-risk-review"]').click();
     cy.get('[data-cy="app-risk-dialog"]').should('contain', 'No access');
     cy.get('[data-cy="app-risk-dialog"]').contains('button', 'Close').click();
@@ -1071,6 +1094,7 @@ describe('app risk review', () => {
           cy.get('[data-cy="right-drawer-toggle-btn"]').click();
       });
       cy.get('[data-cy="app-info-tab"]').click();
+      openRiskSummary();
     };
 
     openPublicApp('publicUser');
