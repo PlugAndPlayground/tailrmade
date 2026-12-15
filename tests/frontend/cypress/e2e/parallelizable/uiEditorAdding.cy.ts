@@ -13,7 +13,11 @@ const showToolbox = () => {
       cy.get('[data-cy="toggle-toolbox-btn"]').click({ force: true });
     }
   });
-  cy.get('[data-cy="vertical-toolbox"]').should('be.visible');
+  // not the whole toolbox: its scrolling list is taller than a narrow
+  // panel, so its center - where Cypress tests visibility - is clipped
+  // and lands on the dashboard behind it. Check the tool the test uses,
+  // scrolled into view: the list keeps its scroll position between opens.
+  cy.get('[data-cy="tool-text"]').scrollIntoView().should('be.visible');
 };
 
 describe('adding to the user interface', () => {
