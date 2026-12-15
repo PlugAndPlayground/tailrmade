@@ -21,7 +21,7 @@ export class RawSpreadsheet extends HybridNode2 {
     return 'Spreadsheet cells with original addresses, values, formulas and sheet metadata.';
   }
   getTags() {
-    return ['Input', 'Excel', 'Spreadsheet'].concat(super.getTags());
+    return ['Input', 'Spreadsheet'].concat(super.getTags());
   }
   getDefaultNodeWidth() {
     return 800;

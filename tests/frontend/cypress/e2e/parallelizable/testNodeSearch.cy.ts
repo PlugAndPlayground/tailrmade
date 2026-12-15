@@ -140,6 +140,37 @@ describe('Node Search Functionality', () => {
     cy.contains('.MuiChip-root', 'App').last().click();
   });
 
+  it('tag filter row is collapsed by default and can be toggled', () => {
+    cy.window().then((win) =>
+      win.localStorage.removeItem('tailrmade-node-search-tags-expanded'),
+    );
+    openNodeSearch();
+    cy.get('[data-cy="node-search-tags"]').should('not.exist');
+
+    cy.get('[data-cy="node-search-tags-toggle"]').click();
+    cy.get('[data-cy="node-search-tags"]')
+      .should('be.visible')
+      .invoke('outerHeight')
+      .then((commonTagsHeight) => {
+        cy.get('[data-cy="node-search-tags-more"]')
+          .should('be.visible')
+          .and('contain.text', 'more')
+          .click();
+        // showing all tags keeps the row's height and scrolls instead
+        cy.get('[data-cy="node-search-tags"]')
+          .invoke('outerHeight')
+          .should('eq', commonTagsHeight);
+      });
+    cy.contains('[data-cy="node-search-tags"] .MuiChip-root', 'Fewer tags')
+      .scrollIntoView()
+      .should('be.visible');
+    getSearchInput().should('be.visible');
+
+    cy.get('[data-cy="node-search-tags-toggle"]').click();
+    cy.get('[data-cy="node-search-tags"]').should('not.exist');
+    cy.get('body').type('{esc}');
+  });
+
   it('creates custom node with entered text', () => {
     openNodeSearch();
     clearSearch();

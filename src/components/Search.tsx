@@ -1,4 +1,4 @@
-import React, { memo, useMemo, useCallback } from 'react';
+import React, { memo, useMemo, useCallback, useRef, useState } from 'react';
 import { TRgba } from '../utils/color';
 import { v4 as uuid } from 'uuid';
 import {
@@ -38,6 +38,40 @@ export {
 // the tags of node types and presets alike, each once
 const getSearchTagNames = (): string[] =>
   [...new Set([...getAllTagNames(), ...getPresetTagNames()])].sort();
+
+// Tags shared by fewer entries than this sit behind a "+N more" chip in the
+// tag filter row; they stay reachable by typing their name
+const COMMON_TAG_MIN_COUNT = 3;
+
+// How many searchable node types and presets carry each tag
+const getSearchTagCounts = (): Map<string, number> => {
+  const counts = new Map<string, number>();
+  const add = (tags: string[] = []) =>
+    new Set(tags).forEach((tag) => counts.set(tag, (counts.get(tag) ?? 0) + 1));
+  Object.values(getAllNodeTypes())
+    .filter((node) => node.showInNodeSearch)
+    .forEach((node) => add(node.tags));
+  PRESETS.forEach((preset) => add(preset.tags));
+  return counts;
+};
+
+const TAGS_EXPANDED_STORAGE_KEY = 'tailrmade-node-search-tags-expanded';
+
+const readTagsExpanded = (): boolean => {
+  try {
+    return localStorage.getItem(TAGS_EXPANDED_STORAGE_KEY) === 'true';
+  } catch {
+    return false;
+  }
+};
+
+const writeTagsExpanded = (expanded: boolean) => {
+  try {
+    localStorage.setItem(TAGS_EXPANDED_STORAGE_KEY, String(expanded));
+  } catch {
+    // storage unavailable: the choice just isn't remembered
+  }
+};
 
 export enum NodeListOptionType {
   NODE,
@@ -563,22 +597,65 @@ interface ResultsWithHeaderProps {
   nodeSearchCount: number;
   onTagClick: (event, tag: string) => void;
   selectedTags: string[];
+  tagsExpanded: boolean;
+  onToggleTags: () => void;
+  allTagsHeight: number | null;
+  onToggleAllTags: (commonTagsHeight: number | null) => void;
   [key: string]: any; // For other props
 }
 
+const tagToggleSx = {
+  cursor: 'pointer',
+  userSelect: 'none',
+  '&:hover': { opacity: 1 },
+} as const;
+
 export const ResultsWithHeader = memo<ResultsWithHeaderProps>(
-  ({ children, nodeSearchCount, onTagClick, selectedTags = [], ...other }) => {
-    // Get unique tags from all nodes
-    const allTags = useMemo(() => {
-      return getSearchTagNames();
+  ({
+    children,
+    nodeSearchCount,
+    onTagClick,
+    selectedTags = [],
+    tagsExpanded,
+    onToggleTags,
+    allTagsHeight,
+    onToggleAllTags,
+    ...other
+  }) => {
+    const showAllTags = allTagsHeight !== null;
+    const tagRowRef = useRef<HTMLDivElement>(null);
+    // Common tags first in the row, rare ones behind "+N more"
+    const [commonTags, rareTags] = useMemo(() => {
+      const counts = getSearchTagCounts();
+      const tags = getSearchTagNames();
+      return [
+        tags.filter((tag) => (counts.get(tag) ?? 0) >= COMMON_TAG_MIN_COUNT),
+        tags.filter((tag) => (counts.get(tag) ?? 0) < COMMON_TAG_MIN_COUNT),
+      ];
     }, []);
 
-    const searchableNodeCount = useMemo(
+    // A selected rare tag stays visible even while the rare ones are hidden
+    const visibleTags = showAllTags
+      ? [...commonTags, ...rareTags]
+      : [
+          ...commonTags,
+          ...rareTags.filter((tag) => selectedTags.includes(tag)),
+        ];
+    const hiddenTagCount =
+      commonTags.length + rareTags.length - visibleTags.length;
+
+    const searchableNodeTypeCount = useMemo(
       () =>
         Object.values(getAllNodeTypes()).filter((node) => node.showInNodeSearch)
           .length,
       [],
     );
+    // same entries the result count includes: node types, presets and the
+    // two execute entries per macro of the current graph (see getNodes)
+    const searchableNodeCount =
+      searchableNodeTypeCount +
+      PRESETS.length +
+      2 * (PPGraph.currentGraph?.macros.length ?? 0);
 
     return (
       <Paper
@@ -595,30 +672,66 @@ export const ResultsWithHeader = memo<ResultsWithHeaderProps>(
             pt: 0.5,
             pb: 0.25,
             fontSize: '10px',
-            opacity: '0.5',
+            display: 'flex',
+            justifyContent: 'space-between',
           }}
         >
-          {`${nodeSearchCount} of ${searchableNodeCount}`}
+          <Box sx={{ opacity: 0.5 }}>
+            {`${nodeSearchCount} of ${searchableNodeCount}`}
+          </Box>
+          <Box
+            component="span"
+            data-cy="node-search-tags-toggle"
+            role="button"
+            aria-expanded={tagsExpanded}
+            sx={{ ...tagToggleSx, opacity: 0.5 }}
+            // keep focus in the search input so the popper stays open
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={onToggleTags}
+          >
+            {tagsExpanded ? 'Hide tags ▴' : 'Filter by tag ▾'}
+          </Box>
         </Box>
         {/* Tag filter section */}
-        <Box
-          sx={{
-            px: 2,
-            py: 0.5,
-            display: 'flex',
-            flexWrap: 'wrap',
-            gap: 0.5,
-          }}
-        >
-          {allTags.map((tag) => (
-            <TagChip
-              key={tag}
-              label={tag}
-              selected={selectedTags.includes(tag)}
-              onClick={onTagClick}
-            />
-          ))}
-        </Box>
+        {tagsExpanded && (
+          <Box
+            ref={tagRowRef}
+            data-cy="node-search-tags"
+            sx={{
+              px: 2,
+              py: 0.5,
+              display: 'flex',
+              flexWrap: 'wrap',
+              gap: 0.5,
+              boxSizing: 'border-box',
+              ...(showAllTags && {
+                maxHeight: `${allTagsHeight}px`,
+                overflowY: 'auto',
+              }),
+            }}
+          >
+            {visibleTags.map((tag) => (
+              <TagChip
+                key={tag}
+                label={tag}
+                selected={selectedTags.includes(tag)}
+                onClick={onTagClick}
+              />
+            ))}
+            {(hiddenTagCount > 0 || showAllTags) && rareTags.length > 0 && (
+              <TagChip
+                data-cy="node-search-tags-more"
+                label={showAllTags ? 'Fewer tags' : `+${hiddenTagCount} more`}
+                variant="outlined"
+                onClick={() =>
+                  onToggleAllTags(
+                    showAllTags ? null : (tagRowRef.current?.offsetHeight ?? 0),
+                  )
+                }
+              />
+            )}
+          </Box>
+        )}
         {children}
       </Paper>
     );
@@ -648,6 +761,20 @@ export const NodeSearch: React.FC<NodeSearchProps> = ({
   nodeSearchActiveItem,
   theme,
 }) => {
+  // the tag filter row is folded away by default so the list keeps its room
+  const [tagsExpanded, setTagsExpanded] = useState(readTagsExpanded);
+  const [allTagsHeight, setAllTagsHeight] = useState<number | null>(null);
+  const toggleTags = useCallback(() => {
+    setTagsExpanded((expanded) => {
+      writeTagsExpanded(!expanded);
+      return !expanded;
+    });
+  }, []);
+  const toggleAllTags = useCallback(
+    (commonTagsHeight: number | null) => setAllTagsHeight(commonTagsHeight),
+    [],
+  );
+
   const handleTagClick = useCallback(
     (event: any, tag: string) => {
       console.log('handleTagClick', tag);
@@ -954,6 +1081,10 @@ export const NodeSearch: React.FC<NodeSearchProps> = ({
               nodeSearchCount={nodeSearchCountRef.current}
               selectedTags={selectedTags}
               onTagClick={handleTagClick}
+              tagsExpanded={tagsExpanded}
+              onToggleTags={toggleTags}
+              allTagsHeight={allTagsHeight}
+              onToggleAllTags={toggleAllTags}
               {...props}
             >
               {props.children}
