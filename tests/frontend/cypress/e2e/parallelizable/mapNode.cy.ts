@@ -4,7 +4,7 @@ import {
   shouldWithTestController,
 } from '../helpers';
 
-const defaultStyle = 'https://tiles.openfreemap.org/styles/liberty';
+const defaultStyle = 'https://tiles.openfreemap.org/styles/bright';
 const goodStyle = 'https://map.test/valid.json';
 const badStyle = 'https://map.test/broken.json';
 // No external tile/font requests: these tests exercise the map lifecycle.

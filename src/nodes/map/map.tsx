@@ -22,7 +22,7 @@ import { TwoDVectorType } from '../datatypes/twoDVectorType';
 import {
   LABEL_PROPERTY,
   MapData,
-  OPENFREEMAP_LIBERTY,
+  OPENFREEMAP_BRIGHT,
   ROW_INDEX_PROPERTY,
   getBounds,
   parseMapData,
@@ -113,7 +113,7 @@ row (or GeoJSON feature) of the last clicked pin or shape. "View" is
 
 ## Map style
 "Style URL" points to a MapLibre style. The default is OpenFreeMap's
-"liberty" style: free, no API key, data from OpenStreetMap. Other free or paid
+"bright" style: free, no API key, data from OpenStreetMap. Other free or paid
 providers (MapTiler, Stadia, Maptoolkit, a self-hosted style) work the same
 way. The map's attribution stays visible.`;
   }
@@ -137,7 +137,7 @@ way. The map's attribution stays visible.`;
         SOCKET_TYPE.IN,
         styleURLName,
         new StringType(),
-        OPENFREEMAP_LIBERTY,
+        OPENFREEMAP_BRIGHT,
         false,
       ),
       new Socket(SOCKET_TYPE.IN, dataName, new JSONType(), defaultData, true),
@@ -350,7 +350,7 @@ function MapView(props: WidgetContentProps) {
   const [loaded, setLoaded] = useState(false);
   const styleReady = useRef(false);
 
-  const styleURL: string = props[styleURLName] || OPENFREEMAP_LIBERTY;
+  const styleURL: string = props[styleURLName] || OPENFREEMAP_BRIGHT;
   const center = readCenter(props[centerName]);
   const zoom = Number.isFinite(props[zoomName]) ? props[zoomName] : 0;
   const mapData = useMemo(

@@ -3,8 +3,7 @@
 // No MapLibre imports: the node loads MapLibre lazily, and tests run this
 // without a browser.
 
-export const OPENFREEMAP_LIBERTY =
-  'https://tiles.openfreemap.org/styles/liberty';
+export const OPENFREEMAP_BRIGHT = 'https://tiles.openfreemap.org/styles/bright';
 
 // Each drawn feature carries its row's index and label in these properties.
 export const ROW_INDEX_PROPERTY = '__tmRow';
