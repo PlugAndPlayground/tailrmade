@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type * as MapLibre from 'maplibre-gl';
 import HybridNode2 from '../../classes/HybridNode2';
+import FlowLogic from '../../classes/FlowLogic';
+import { WidgetStatusOverlay } from '../../components/WidgetStatusOverlay';
 import Socket from '../../classes/SocketClass';
 import { NodeExecutionError, PNPSuccess } from '../../classes/ErrorClass';
 import {
@@ -23,11 +25,11 @@ import {
   OPENFREEMAP_LIBERTY,
   ROW_INDEX_PROPERTY,
   getBounds,
-  isSameView,
   parseMapData,
   readCenter,
 } from './mapData';
 import { loadMapLibre } from './loadMapLibre';
+import { MapCamera } from './mapCamera';
 
 const styleURLName = 'Style URL';
 const dataName = 'Data';
@@ -221,9 +223,7 @@ way. The map's attribution stays visible.`;
           .filter((node) => node.updateBehaviour.update),
       ),
     );
-    await Promise.all(
-      [...dependents].map((node) => node.executeOptimizedChain()),
-    );
+    await FlowLogic.executeOptimizedChainBatch([...dependents]);
   }
 
   getWidgetContent(props: WidgetContentProps): React.ReactElement {
@@ -343,6 +343,8 @@ function MapView(props: WidgetContentProps) {
   const node = props.node as unknown as MapNode;
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibre.Map>(undefined);
+  const cameraRef = useRef<MapCamera>(undefined);
+  const appliedStyle = useRef<string>(undefined);
   const [library, setLibrary] = useState<MapLibreModule>();
   const [message, setMessage] = useState('Loading map...');
   const [loaded, setLoaded] = useState(false);
@@ -392,11 +394,15 @@ function MapView(props: WidgetContentProps) {
       attributionControl: { compact: true },
     });
     mapRef.current = map;
+    cameraRef.current = new MapCamera(map);
+    appliedStyle.current = styleURL;
     setInteractive(map, allowedRef.current);
 
     map.on('style.load', () => {
       styleReady.current = true;
       addDataLayers(map, mapDataRef.current);
+      setMessage('');
+      node.setStatus(new PNPSuccess());
     });
     map.on('load', () => {
       setLoaded(true);
@@ -445,6 +451,9 @@ function MapView(props: WidgetContentProps) {
       observer.disconnect();
       map.remove();
       mapRef.current = undefined;
+      cameraRef.current = undefined;
+      appliedStyle.current = undefined;
+      styleReady.current = false;
       setLoaded(false);
     };
     // The map is built once; the effects below follow input changes.
@@ -452,12 +461,14 @@ function MapView(props: WidgetContentProps) {
 
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !loaded) return;
+    if (!map || appliedStyle.current === styleURL) return;
+    appliedStyle.current = styleURL;
     styleReady.current = false;
+    setMessage('Loading map...');
     // Without diffing the style reloads whole and fires style.load, which
     // puts the data layers back.
     map.setStyle(styleURL, { diff: false });
-  }, [styleURL]);
+  }, [styleURL, library]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -470,18 +481,8 @@ function MapView(props: WidgetContentProps) {
   // Moves to Center/Zoom when they change, unless the map already shows them,
   // which is the case when View is wired back into them.
   useEffect(() => {
-    const map = mapRef.current;
-    if (!map || !loaded) return;
-    const current = map.getCenter();
-    if (
-      isSameView(
-        { center: [current.lng, current.lat], zoom: map.getZoom() },
-        { center, zoom },
-      )
-    ) {
-      return;
-    }
-    map.jumpTo({ center, zoom });
+    if (!loaded) return;
+    cameraRef.current?.followInputs({ center, zoom });
   }, [center[0], center[1], zoom, loaded]);
 
   useEffect(() => {
@@ -495,14 +496,16 @@ function MapView(props: WidgetContentProps) {
   useEffect(() => {
     let frame = 0;
     const onCommand = (event: Event) => {
+      cameraRef.current?.beginCommand();
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
         const map = mapRef.current;
+        cameraRef.current?.endCommand();
         if (!map) return;
         if ((event.type as MapCommand) === 'flyTo') {
           const target = readCenter(node.getInputData(centerName));
           const targetZoom = node.getInputData(zoomName);
-          map.flyTo({
+          cameraRef.current?.flyTo({
             center: target,
             zoom: Number.isFinite(targetZoom) ? targetZoom : map.getZoom(),
           });
@@ -554,23 +557,7 @@ function MapView(props: WidgetContentProps) {
           pointerEvents: canvasLive ? 'auto' : 'none',
         }}
       />
-      {message && (
-        <div
-          role="status"
-          style={{
-            position: 'absolute',
-            inset: 0,
-            display: 'grid',
-            placeItems: 'center',
-            padding: 12,
-            background: '#f2efe9',
-            color: '#333',
-            overflow: 'auto',
-          }}
-        >
-          {message}
-        </div>
-      )}
+      <WidgetStatusOverlay message={message} background="#f2efe9" />
     </div>
   );
 }
