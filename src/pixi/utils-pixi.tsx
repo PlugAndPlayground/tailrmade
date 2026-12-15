@@ -291,6 +291,12 @@ export const ensureVisible = async (
   undoable = false,
 ): Promise<void> => {
   const currentGraph = PPGraph.currentGraph;
+  // Callers often defer this a frame. A node deleted in between has no
+  // children left to measure, so there is nothing to move to.
+  if (nodes.length > 0) {
+    nodes = nodes.filter((node) => !node.destroyed);
+    if (nodes.length < 1) return;
+  }
 
   const action = async () => {
     let boundsToZoomTo: PIXI.Rectangle;
