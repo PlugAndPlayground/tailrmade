@@ -20,7 +20,10 @@ import { GRAPH_DATA_VERSION } from '../utils/graphMigrations';
 import PPGraph from '../classes/GraphClass';
 import PPNode from '../classes/NodeClass';
 import PPStorage from '../PPStorage';
+import InterfaceController, { ListenEvent } from '../InterfaceController';
 import CodeEditor from './Editor';
+import { InspectorSection } from './InspectorSection';
+import { AppListingPanel } from './AppListingEditor';
 
 type ActionButtonProps = {
   source: PPGraph | PPNode;
@@ -93,6 +96,11 @@ type SourceContentProps = {
   header: string;
   editable: boolean;
   source: PPGraph | PPNode | string;
+  /**
+   * inside a section that already shows the header and the background:
+   * only the buttons and the editor
+   */
+  embedded?: boolean;
 };
 
 export function SourceContent(props: SourceContentProps) {
@@ -113,7 +121,7 @@ export function SourceContent(props: SourceContentProps) {
   return (
     <Box
       id={`inspector-source-content-${props.header}`}
-      sx={{ bgcolor: 'background.paper' }}
+      sx={{ bgcolor: props.embedded ? undefined : 'background.paper' }}
     >
       <Box
         sx={{
@@ -130,7 +138,9 @@ export function SourceContent(props: SourceContentProps) {
             alignItems: 'center',
           }}
         >
-          <Box sx={{ pl: 0, color: 'text.primary' }}>{props.header}</Box>
+          {!props.embedded && (
+            <Box sx={{ pl: 0, color: 'text.primary' }}>{props.header}</Box>
+          )}
           {!props.editable && (
             <LockIcon sx={{ pl: '2px', fontSize: '16px', opacity: 0.5 }} />
           )}
@@ -188,39 +198,36 @@ export function SourceContent(props: SourceContentProps) {
   );
 }
 
-export const InfoContent = ({ graph }) => {
+export const InfoContent = ({ graph }: { graph: PPGraph }) => {
+  // a save changes the date on the same graph object, so redraw on it
+  const [, setVersion] = useState(0);
+  useEffect(() => {
+    const listener = InterfaceController.addListener(
+      ListenEvent.GraphChanged,
+      () => setVersion((version) => version + 1),
+    );
+    return () => InterfaceController.removeListener(listener);
+  }, []);
+  const saved = graph.date ? graph.date.toLocaleString() : 'not saved yet';
   return (
-    <Box id="info-content" sx={{ bgcolor: 'background.paper', mb: 2 }}>
-      <Box
-        sx={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          px: 2,
-          py: 1,
-        }}
+    <InspectorSection
+      data-cy="info-content"
+      title="App information"
+      summary={
+        <Typography variant="caption" noWrap sx={{ color: 'text.secondary' }}>
+          {saved}
+        </Typography>
+      }
+    >
+      <Typography
+        variant="caption"
+        sx={{ display: 'block', color: 'text.secondary' }}
       >
-        <Box sx={{ color: 'text.primary' }}>App information</Box>
-      </Box>
-      <Box sx={{ p: 2, bgcolor: 'background.default' }}>
-        <Typography variant="body2">
-          {graph.description || 'No description available'}
-        </Typography>
-        <Typography
-          variant="caption"
-          sx={{ display: 'block', mt: 1, color: 'text.secondary' }}
-        >
-          ID: {graph.id || 'N/A'}
-          <br />
-          Created:{' '}
-          {graph.createdAt ? new Date(graph.createdAt).toLocaleString() : 'N/A'}
-          <br />
-          Modified:{' '}
-          {graph.modifiedAt
-            ? new Date(graph.modifiedAt).toLocaleString()
-            : 'N/A'}
-        </Typography>
-      </Box>
-    </Box>
+        ID: {graph.id || 'N/A'}
+        <br />
+        Saved: {saved}
+      </Typography>
+      <AppListingPanel />
+    </InspectorSection>
   );
 };

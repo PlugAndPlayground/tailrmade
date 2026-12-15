@@ -160,6 +160,7 @@ export function AppListingEditor({
     stored: string | undefined,
   ) => (
     <TextField
+      variant="filled"
       size="small"
       fullWidth
       label={label}
@@ -169,6 +170,7 @@ export function AppListingEditor({
       placeholder={field === 'title' ? fallbackTitle : undefined}
       helperText={`${text.length}/${maxLength}`}
       slotProps={{
+        input: { disableUnderline: true },
         htmlInput: { maxLength, 'data-cy': `app-listing-${field}` },
         inputLabel: { shrink: true },
       }}
@@ -310,7 +312,7 @@ export function AppListingEditor({
             onClick={() => void capture('User interface')}
             data-cy="app-listing-capture-ui"
           >
-            Capture app
+            Capture user interface
           </Button>
           <Button
             size="small"
@@ -321,7 +323,7 @@ export function AppListingEditor({
             onClick={() => void capture('Graph')}
             data-cy="app-listing-capture-graph"
           >
-            Capture canvas
+            Capture graph
           </Button>
           <Button
             size="small"
@@ -370,7 +372,7 @@ export function AppListingEditor({
   );
 }
 
-/** the app tab's section: changes are stored right away */
+/** the link preview in the App information section: changes are stored right away */
 export function AppListingPanel(): React.ReactElement {
   const { listing, name } = useCurrentGraphListing();
   const [readOnly, setReadOnly] = useState(
@@ -391,19 +393,19 @@ export function AppListingPanel(): React.ReactElement {
     return <></>;
   }
   return (
-    <Box data-cy="app-listing-panel" sx={{ bgcolor: 'background.paper' }}>
-      <Box sx={{ px: 2, py: 1, color: 'text.primary' }}>Link preview</Box>
-      <Box sx={{ p: 2, bgcolor: 'background.default' }}>
-        <AppListingEditor
-          value={listing}
-          fallbackTitle={name}
-          commitText="blur"
-          readOnly={readOnly}
-          onChange={(changes) =>
-            PPStorage.getInstance().updateCurrentGraphListing(changes)
-          }
-        />
-      </Box>
+    <Box data-cy="app-listing-panel" sx={{ mt: 2 }}>
+      <Typography variant="subtitle2" sx={{ mb: 1, color: 'text.primary' }}>
+        Link preview
+      </Typography>
+      <AppListingEditor
+        value={listing}
+        fallbackTitle={name}
+        commitText="blur"
+        readOnly={readOnly}
+        onChange={(changes) =>
+          PPStorage.getInstance().updateCurrentGraphListing(changes)
+        }
+      />
     </Box>
   );
 }

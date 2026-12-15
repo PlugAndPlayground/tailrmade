@@ -1063,6 +1063,7 @@ export default class PPStorage {
       if (setAsCurrentGraph) {
         PPGraph.currentGraph.name = newName;
         PPGraph.currentGraph.location = location;
+        PPGraph.currentGraph.date = savedDate;
         PPStorage.getInstance().dateOfLastGraphLoaded = savedDate;
         InterfaceController.notifyListeners(
           ListenEvent.GraphChanged,
@@ -1132,7 +1133,7 @@ export default class PPStorage {
       name: graph.name,
       location: graph.location || DEFAULT_LOCATION,
       owner: graph.owner || 'unknown',
-      date: graph.date,
+      date: graph.date ?? new Date(),
       access: graph.access || DEFAULT_ACCESS,
       isRemote: graph.isRemote || false,
     };

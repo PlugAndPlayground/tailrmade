@@ -181,7 +181,8 @@ export default class PPGraph {
   name: string;
   location: string;
   owner: string;
-  date: Date;
+  /** when the app was last saved; unset for an app never saved */
+  date?: Date;
   isRemote: boolean;
   access: AccessType = DEFAULT_ACCESS;
   // set through PPStorage.updateCurrentGraphListing, which also stores them
@@ -345,7 +346,7 @@ export default class PPGraph {
     this.location = metadata.location ?? DEFAULT_LOCATION;
     this.access = metadata.access ?? DEFAULT_ACCESS;
     this.owner = metadata.owner ?? 'unknown';
-    this.date = metadata.date ?? new Date();
+    this.date = metadata.date;
     this.isRemote = metadata.isRemote ?? false;
     // also arrives in files and content links, so only a real listing counts
     this.listing = normalizeListingText(metadata.listing) ?? {};

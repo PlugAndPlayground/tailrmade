@@ -311,7 +311,7 @@ export const ThemeSettings: React.FC = () => {
       data-cy="theme-panel"
       disableGutters
       square
-      sx={{ bgcolor: 'background.paper', '&::before': { display: 'none' } }}
+      sx={{ bgcolor: 'background.medium', '&::before': { display: 'none' } }}
     >
       <AccordionSummary
         // MUI points the icon DOWN when collapsed and rotates it up when
