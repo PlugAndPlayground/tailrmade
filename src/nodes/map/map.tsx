@@ -73,7 +73,7 @@ export class GeoMap extends HybridNode2 {
   }
 
   public getDescription(): string {
-    return 'Interactive map with pins from your data. Clicks and the current view come out as values.';
+    return 'Interactive world map (OpenStreetMap) that shows places, locations and GPS coordinates (lat/lng or GeoJSON) as pins, markers, lines or areas. Clicks and the current view come out as values.';
   }
 
   public getTags(): string[] {
