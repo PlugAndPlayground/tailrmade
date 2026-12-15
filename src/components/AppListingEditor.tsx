@@ -157,7 +157,6 @@ export function AppListingEditor({
     text: string,
     setText: (text: string) => void,
     maxLength: number,
-    stored: string | undefined,
   ) => (
     <TextField
       variant="filled"
@@ -181,7 +180,8 @@ export function AppListingEditor({
         }
       }}
       onBlur={() => {
-        if (commitText === 'blur' && text !== (stored ?? '')) {
+        // Even unchanged text may still need persistence after a failed save.
+        if (commitText === 'blur') {
           void onChange({ [field]: text });
         }
       }}
@@ -208,7 +208,6 @@ export function AppListingEditor({
             title,
             setTitle,
             LISTING_TITLE_MAX_LENGTH,
-            value.title,
           )}
           {textField(
             'description',
@@ -216,7 +215,6 @@ export function AppListingEditor({
             description,
             setDescription,
             LISTING_DESCRIPTION_MAX_LENGTH,
-            value.description,
           )}
         </>
       )}
