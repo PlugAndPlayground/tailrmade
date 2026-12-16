@@ -6,7 +6,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import * as XLSX from 'xlsx';
+import type * as XLSX from 'xlsx';
 import '@glideapps/glide-data-grid/dist/index.css';
 import debounce from 'lodash/debounce';
 import {

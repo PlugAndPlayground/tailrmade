@@ -1,7 +1,7 @@
-import React, { Suspense, useState } from 'react';
+import React, { Suspense, useEffect, useState } from 'react';
 import { Box, MenuItem, TextField } from '@mui/material';
 import { GridCellKind } from '@glideapps/glide-data-grid';
-import * as XLSX from 'xlsx';
+import type * as XLSX from 'xlsx';
 import HybridNode2, {
   HybridWidgetContentProps,
 } from '../../classes/HybridNode2';
@@ -9,6 +9,7 @@ import PPSocket from '../../classes/SocketClass';
 import { SOCKET_TYPE } from '../../utils/constants';
 import { getCanvasWidgetPointerEvents } from '../../utils/nodeInteractivity';
 import { WorkbookType } from '../datatypes/workbookType';
+import { loadXLSX } from '../../utils/rawSpreadsheet';
 
 const DataEditor = React.lazy(() => import('@glideapps/glide-data-grid'));
 const workbookInput = 'Workbook';
@@ -67,18 +68,29 @@ export class RawSpreadsheet extends HybridNode2 {
     const workbook: XLSX.WorkBook =
       props[workbookInput] ?? node.getInputData(workbookInput);
     const [selectedSheet, setSelectedSheet] = useState('');
+    const [xlsx, setXlsx] = useState<typeof XLSX>();
+    useEffect(() => {
+      let mounted = true;
+      void loadXLSX().then((module) => {
+        if (mounted) setXlsx(module);
+      });
+      return () => {
+        mounted = false;
+      };
+    }, []);
     const names = workbook?.SheetNames ?? [];
     const name = names.includes(selectedSheet)
       ? selectedSheet
       : (names[0] ?? '');
     const sheet = workbook?.Sheets?.[name];
-    const range = sheet?.['!ref']
-      ? XLSX.utils.decode_range(sheet['!ref'])
-      : undefined;
+    const range =
+      xlsx && sheet?.['!ref']
+        ? xlsx.utils.decode_range(sheet['!ref'])
+        : undefined;
     const columns = Array.from(
       { length: range ? range.e.c + 1 : 0 },
       (_, c) => ({
-        title: XLSX.utils.encode_col(c),
+        title: xlsx!.utils.encode_col(c),
         width: 120,
       }),
     );
@@ -129,7 +141,7 @@ export class RawSpreadsheet extends HybridNode2 {
               rowMarkers="number"
               getCellsForSelection={true}
               getCellContent={([c, r]) => {
-                const cell = sheet?.[XLSX.utils.encode_cell({ c, r })];
+                const cell = sheet?.[xlsx!.utils.encode_cell({ c, r })];
                 const value = cell?.v;
                 const display =
                   cell?.w ??

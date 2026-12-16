@@ -1,7 +1,14 @@
-import * as XLSX from 'xlsx';
+import type * as XLSX from 'xlsx';
 
-export function readRawWorkbook(input: ArrayBuffer): XLSX.WorkBook {
-  return XLSX.read(input, {
+// xlsx is about 900 KB, so it loads the first time a spreadsheet is read or
+// shown instead of with the app.
+export const loadXLSX = (): Promise<typeof XLSX> => import('xlsx');
+
+export async function readRawWorkbook(
+  input: ArrayBuffer,
+): Promise<XLSX.WorkBook> {
+  const xlsx = await loadXLSX();
+  return xlsx.read(input, {
     type: 'array',
     dense: false,
     cellFormula: true,
@@ -12,12 +19,16 @@ export function readRawWorkbook(input: ArrayBuffer): XLSX.WorkBook {
   });
 }
 
-export function rawSheetToTable(sheet: XLSX.WorkSheet, headerRow: number) {
+export async function rawSheetToTable(
+  sheet: XLSX.WorkSheet,
+  headerRow: number,
+) {
   if (!sheet['!ref']) return [];
-  const range = XLSX.utils.decode_range(sheet['!ref']);
+  const xlsx = await loadXLSX();
+  const range = xlsx.utils.decode_range(sheet['!ref']);
   if (headerRow < 1 || headerRow > range.e.r + 1) return [];
   // Conversion is explicit; the source worksheet is never normalized or mutated.
-  return XLSX.utils.sheet_to_json(structuredClone(sheet), {
+  return xlsx.utils.sheet_to_json(structuredClone(sheet), {
     range: { s: { r: headerRow - 1, c: 0 }, e: range.e },
     raw: true,
     defval: null,

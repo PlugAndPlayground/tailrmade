@@ -40,7 +40,7 @@ import {
 } from '../utils/nodeInteractivity';
 import { TouchPanHandoff } from '../utils/touchGestures';
 import { DeferredReactTypeInterface } from '../nodes/datatypes/deferredHtmlType';
-import { uniqueId } from 'lodash';
+import uniqueId from 'lodash/uniqueId';
 import { WidgetWidthContext } from '../utils/widgetWidthContext';
 const backgroundColor = TRgba.fromString(COLOR_WHITE);
 

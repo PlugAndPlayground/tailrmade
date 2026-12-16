@@ -28,7 +28,7 @@ import * as pako from 'pako';
 import { ActionHandler } from './classes/Action';
 import { CLOUD_MODE } from './services/shared-types';
 import { DASHBOARD_DEFAULT } from './utils/constants';
-import _ from 'lodash';
+import throttle from 'lodash/throttle';
 import { BackendGateway } from './services/BackendGateway';
 import { collectAppRisks } from './classes/NodeRisk';
 import { getGraphSource } from './services/graphSource';
@@ -133,7 +133,7 @@ function decompressString(urlSafeBase64) {
 export default class PPStorage {
   dateOfLastGraphLoaded = new Date();
 
-  autoBackupThrottled = _.throttle(
+  autoBackupThrottled = throttle(
     async () => {
       // we make auto save in case we have the graph stored already, otherwise not, this is so that you wouldn't start auto saving a graph a user has opened via URL but not saved for example
       const loadedGraph: StoredGraph | undefined = await this.getGraphFromDB(

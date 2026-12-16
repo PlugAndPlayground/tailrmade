@@ -25,18 +25,31 @@ function safeFilePath(requestPath) {
   return candidate.startsWith(`${dist}${path.sep}`) ? candidate : null;
 }
 
-function sendFile(response, filePath) {
+// The build writes a brotli copy (file.br) next to each file that compresses
+// well; send it to browsers that accept brotli.
+function acceptsBrotli(request) {
+  return /\bbr\b/.test(request.headers['accept-encoding'] || '');
+}
+
+function sendFile(request, response, filePath) {
   const extension = path.extname(filePath).toLowerCase();
   const immutable = /\.[0-9a-f]{20}\./.test(path.basename(filePath));
-  response.writeHead(200, {
+  const headers = {
     'Cache-Control': immutable
       ? 'public, max-age=31536000, immutable'
       : filePath.endsWith('index.html')
         ? 'no-cache, no-store, must-revalidate'
         : 'public, max-age=3600',
     'Content-Type': contentTypes[extension] || 'application/octet-stream',
-  });
-  fs.createReadStream(filePath).pipe(response);
+    Vary: 'Accept-Encoding',
+  };
+  const brotliPath = `${filePath}.br`;
+  const useBrotli = acceptsBrotli(request) && fs.existsSync(brotliPath);
+  if (useBrotli) {
+    headers['Content-Encoding'] = 'br';
+  }
+  response.writeHead(200, headers);
+  fs.createReadStream(useBrotli ? brotliPath : filePath).pipe(response);
 }
 
 const server = http.createServer((request, response) => {
@@ -69,7 +82,7 @@ const server = http.createServer((request, response) => {
 
   fs.stat(filePath, (error, stats) => {
     if (!error && stats.isFile()) {
-      sendFile(response, filePath);
+      sendFile(request, response, filePath);
       return;
     }
 
@@ -79,27 +92,27 @@ const server = http.createServer((request, response) => {
         directoryIndexPath,
         (directoryIndexError, directoryIndexStats) => {
           if (!directoryIndexError && directoryIndexStats.isFile()) {
-            sendFile(response, directoryIndexPath);
+            sendFile(request, response, directoryIndexPath);
             return;
           }
-          sendAppIndex(response);
+          sendAppIndex(request, response);
         },
       );
       return;
     }
 
-    sendAppIndex(response);
+    sendAppIndex(request, response);
   });
 });
 
-function sendAppIndex(response) {
+function sendAppIndex(request, response) {
   const indexPath = path.join(dist, 'index.html');
   fs.stat(indexPath, (indexError) => {
     if (indexError) {
       response.writeHead(404).end('Build not found. Run `yarn build` first.');
       return;
     }
-    sendFile(response, indexPath);
+    sendFile(request, response, indexPath);
   });
 }
 
