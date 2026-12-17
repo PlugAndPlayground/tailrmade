@@ -311,6 +311,36 @@ export class ModelDownloadRisk extends NodeRisk {
   }
 }
 
+// Every atproto node shares this card. Accounts are looked up and read from
+// the servers that host them: the AppView, the DID directory and the account's
+// own PDS. Search and the live stream are Bluesky services. Only public data is
+// read and nothing else is sent, so a known account or service only reveals
+// the visit. An account or search chosen while running reaches the servers
+// that answer it.
+export class AtprotoReadRisk extends NodeRisk {
+  readonly kind = 'atproto-read';
+  readonly title = 'Read public atproto data';
+  readonly severity: RiskSeverity;
+  readonly description: string;
+  readonly consequences: readonly Consequence[];
+  readonly resolved: boolean;
+
+  // an account (handle or DID), or else the Bluesky service that is read
+  constructor(account?: unknown, service?: string) {
+    const text = typeof account === 'string' ? account.trim() : '';
+    const name = text.startsWith('did:') ? text : text.replace(/^@/, '');
+    super(name ? (name.startsWith('did:') ? name : `@${name}`) : service);
+    this.resolved = !!(name || service);
+    this.severity = this.resolved ? 'info' : 'warning';
+    this.description = this.resolved
+      ? 'Reads public data from Bluesky and the servers that host the accounts below. They see your IP address and what is read.'
+      : 'Reads public atproto data for an account or search chosen while running. Bluesky and the server that holds the account, which can be any site, see what is asked for.';
+    this.consequences = this.resolved
+      ? [CONSEQUENCE.revealsYouVisited]
+      : [CONSEQUENCE.sendsDataOut];
+  }
+}
+
 export class CompanionRisk extends NodeRisk {
   readonly kind = 'companion';
   readonly title = 'Use your Companion';
