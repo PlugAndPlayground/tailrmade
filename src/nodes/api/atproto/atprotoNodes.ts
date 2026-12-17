@@ -1,5 +1,5 @@
 // Native atproto nodes: find an account, read its public records, turn
-// references into links and image addresses, and watch the network live.
+// image references into addresses, and watch the network live.
 // Everything protocol-specific lives in protocol.ts.
 import PPNode from '../../../classes/NodeClass';
 import Socket from '../../../classes/SocketClass';
@@ -32,7 +32,6 @@ import {
   JetstreamEvent,
   JetstreamFilter,
   blobCid,
-  buildAtUri,
   describeRepo,
   getRecord,
   imageURL,
@@ -45,7 +44,6 @@ import {
   recordImages,
   resolveIdentityCached,
   toJetstreamEvent,
-  webLink,
 } from './protocol';
 
 const ATPROTO_TAG = 'atproto';
@@ -54,7 +52,7 @@ const DEFAULT_COLLECTION = 'app.bsky.feed.post';
 
 const accountName = 'Account';
 const collectionName = 'Collection';
-const uriName = 'URI';
+const recordKeyName = 'Record key';
 
 // Protocol errors are the user's to fix (a typo in a handle, a missing
 // record), so they show as the node's error without a stack.
@@ -98,7 +96,7 @@ export class AtprotoAccount extends AtprotoNode {
 - "PDS" is the server that holds the account's data.
 - "Collections" lists the kinds of records the account has, one per app that
   wrote them, for example app.bsky.feed.post for Bluesky posts. Pass one to
-  "List atproto records" to read them.
+  "atproto records" to read them.
 
 Only public data is read and no login is needed. Lookups are kept for ten
 minutes, so several nodes asking for the same account cost one lookup.`;
@@ -144,7 +142,7 @@ minutes, so several nodes asking for the same account cost one lookup.`;
   }
 }
 
-export class AtprotoListRecords extends AtprotoNode {
+export class AtprotoRecords extends AtprotoNode {
   private nextCursor = '';
   private records: AtprotoRecord[] = [];
   private query = '';
@@ -153,20 +151,31 @@ export class AtprotoListRecords extends AtprotoNode {
   private loaded?: { did: string; pds: string };
 
   public getRisks(): NodeRisk[] {
-    return [new AtprotoReadRisk(this.getStaticInputData(accountName).value)];
+    const account = this.getStaticInputData(accountName);
+    return [
+      new AtprotoReadRisk(
+        account.known
+          ? (parseAtUri(account.value)?.repo ?? account.value)
+          : undefined,
+      ),
+    ];
   }
 
   public getName(): string {
-    return 'List atproto records';
+    return 'atproto records';
   }
 
   public getDescription(): string {
-    return "Reads an atproto account's public records of one kind, such as its Bluesky posts, newest first";
+    return "Reads an atproto account's public records of one kind, such as its Bluesky posts, or one record from its address";
   }
 
   public getDocs(): string {
     return `Reads the records an app wrote to an account, straight from the server
 that holds them. No login is needed: atproto records are public.
+
+"Account" is a handle, a DID, or an address: an at:// address like the "uri"
+of a record, or a bsky.app link copied from the browser. A collection or key
+in the address is used in place of "Collection" and "Record key".
 
 "Collection" picks the kind of record by its name, for example:
 - app.bsky.feed.post: Bluesky posts
@@ -174,6 +183,9 @@ that holds them. No login is needed: atproto records are public.
 - app.bsky.graph.follow: who the account follows
 - app.bsky.actor.profile: the profile (one record, key "self")
 "Collections" on the "atproto account" node lists the ones an account has.
+
+"Record key" reads just that record, for example "self" for a profile.
+"Records" then holds that one record. Leave it empty to list the collection.
 
 "Limit" is how many records to read. Pages are fetched until it is reached.
 "Load more" reads the next "Limit" records and adds them to the end, while
@@ -185,7 +197,8 @@ Each record has:
 - uri: its at:// address, rkey: its key, cid: its content hash
 - link: a page showing it on bsky.app, for posts, feeds, lists and profiles
 
-"DID" and "PDS" are the account's, for "atproto image URL".`;
+"DID" and "PDS" are the account's. "Records" can go straight into
+"atproto image URL" to show their pictures.`;
   }
 
   public getUpdateBehaviour(): UpdateBehaviourClass {
@@ -206,6 +219,7 @@ Each record has:
         new StringType(),
         DEFAULT_COLLECTION,
       ),
+      new Socket(SOCKET_TYPE.IN, recordKeyName, new StringType(), ''),
       new Socket(SOCKET_TYPE.IN, 'Limit', new NumberType(true, 1, 1000, 1), 25),
       new Socket(SOCKET_TYPE.IN, 'Oldest first', new BooleanType(), false),
       new Socket(
@@ -221,22 +235,36 @@ Each record has:
     ];
   }
 
+  // what the inputs ask for, with an address in "Account" filling in the rest
+  private target(input: Record<string, any>) {
+    const address = parseAtUri(input[accountName]);
+    return {
+      account: address?.repo ?? normalizeAccount(input[accountName]),
+      collection:
+        address?.collection || String(input[collectionName] ?? '').trim(),
+      rkey: address?.rkey || String(input[recordKeyName] ?? '').trim(),
+      oldestFirst: Boolean(input['Oldest first']),
+      limit: Math.max(1, Number(input['Limit']) || 25),
+    };
+  }
+
   private async read(input: Record<string, any>, more: boolean) {
-    const collection = String(input[collectionName] ?? '').trim();
-    const oldestFirst = Boolean(input['Oldest first']);
-    const query = JSON.stringify([
-      normalizeAccount(input[accountName]),
-      collection,
-      oldestFirst,
-    ]);
+    const { account, collection, rkey, oldestFirst, limit } =
+      this.target(input);
+    const query = JSON.stringify([account, collection, rkey, oldestFirst]);
     // a different account or collection starts over
     if (query !== this.query) more = false;
-    const identity = await resolveIdentityCached(input[accountName]);
-    const page = await listRecords(identity, collection, {
-      limit: Math.max(1, Number(input['Limit']) || 25),
-      cursor: more ? this.nextCursor : '',
-      oldestFirst,
-    });
+    const identity = await resolveIdentityCached(account);
+    const page = rkey
+      ? {
+          records: [await getRecord(identity, collection, rkey)],
+          cursor: '',
+        }
+      : await listRecords(identity, collection, {
+          limit,
+          cursor: more ? this.nextCursor : '',
+          oldestFirst,
+        });
     this.query = query;
     this.nextCursor = page.cursor;
     this.records = more ? this.records.concat(page.records) : page.records;
@@ -247,12 +275,7 @@ Each record has:
     input: Record<string, any>,
     output: Record<string, unknown>,
   ): Promise<void> {
-    const key = JSON.stringify([
-      normalizeAccount(input[accountName]),
-      String(input[collectionName] ?? '').trim(),
-      Boolean(input['Oldest first']),
-      Math.max(1, Number(input['Limit']) || 25),
-    ]);
+    const key = JSON.stringify(this.target(input));
     // A press of a button wired to "Load more" also runs the node, once as it
     // goes down and once as it comes up. Reading again would throw away the
     // pages "Load more" added, so unchanged inputs keep them.
@@ -302,125 +325,6 @@ Each record has:
   }
 }
 
-export class AtprotoGetRecord extends AtprotoNode {
-  public getRisks(): NodeRisk[] {
-    const uri = this.getStaticInputData(uriName);
-    return [
-      new AtprotoReadRisk(uri.known ? parseAtUri(uri.value)?.repo : undefined),
-    ];
-  }
-
-  public getName(): string {
-    return 'Get atproto record';
-  }
-
-  public getDescription(): string {
-    return 'Reads one public atproto record from its at:// address or bsky.app link';
-  }
-
-  public getDocs(): string {
-    return `"URI" takes an at:// address, like the "uri" of a listed record, or a
-bsky.app link to a post, feed or list, as copied from the browser.
-
-"Record" is the record itself. A profile is read with
-at://<handle>/app.bsky.actor.profile/self.`;
-  }
-
-  public getUpdateBehaviour(): UpdateBehaviourClass {
-    return new UpdateBehaviourClass(true, true, false, 1000, this);
-  }
-
-  protected getDefaultIO(): Socket[] {
-    return [
-      new Socket(
-        SOCKET_TYPE.IN,
-        uriName,
-        new StringType(),
-        `at://${DEFAULT_ACCOUNT}/app.bsky.actor.profile/self`,
-      ),
-      new Socket(SOCKET_TYPE.OUT, 'Record', new JSONType(), {}),
-      new Socket(SOCKET_TYPE.OUT, 'CID', new StringType(), ''),
-      new Socket(SOCKET_TYPE.OUT, 'Link', new StringType(), ''),
-      new Socket(SOCKET_TYPE.OUT, 'DID', new StringType(), ''),
-    ];
-  }
-
-  protected async onExecute(
-    input: Record<string, any>,
-    output: Record<string, unknown>,
-  ): Promise<void> {
-    try {
-      const parsed = parseAtUri(input[uriName]);
-      if (!parsed?.collection || !parsed.rkey) {
-        throw new AtprotoError(
-          'Enter an address like at://alice.bsky.social/app.bsky.feed.post/3k… or a bsky.app post link.',
-        );
-      }
-      const identity = await resolveIdentityCached(parsed.repo);
-      const record = await getRecord(identity, parsed.collection, parsed.rkey);
-      output['Record'] = record.value;
-      output['CID'] = record.cid;
-      output['Link'] = record.link;
-      output['DID'] = identity.did;
-    } catch (error) {
-      throw asNodeError(error);
-    }
-  }
-}
-
-export class AtprotoURI extends PPNode {
-  public getName(): string {
-    return 'atproto URI';
-  }
-
-  public getDescription(): string {
-    return 'Splits an at:// address or bsky.app link into account, collection and key, and gives its web link';
-  }
-
-  public getDocs(): string {
-    return `Takes an at:// address or a bsky.app link to a profile, post, feed or
-list. Nothing is fetched.
-
-"Link" is the page showing it on bsky.app, where there is one: posts, feeds,
-lists and profiles. "AT-URI" is the at:// form of a pasted link.`;
-  }
-
-  public getTags(): string[] {
-    return ['String', ATPROTO_TAG].concat(super.getTags());
-  }
-
-  public getColor(): TRgba {
-    return TRgba.fromString(NODE_TYPE_COLOR.TRANSFORM);
-  }
-
-  protected getDefaultIO(): Socket[] {
-    return [
-      new Socket(SOCKET_TYPE.IN, uriName, new StringType(), ''),
-      new Socket(SOCKET_TYPE.OUT, accountName, new StringType(), ''),
-      new Socket(SOCKET_TYPE.OUT, collectionName, new StringType(), ''),
-      new Socket(SOCKET_TYPE.OUT, 'Record key', new StringType(), ''),
-      new Socket(SOCKET_TYPE.OUT, 'AT-URI', new StringType(), ''),
-      new Socket(SOCKET_TYPE.OUT, 'Link', new StringType(), ''),
-      new Socket(SOCKET_TYPE.OUT, 'Valid', new BooleanType(), false),
-    ];
-  }
-
-  protected async onExecute(
-    input: Record<string, any>,
-    output: Record<string, unknown>,
-  ): Promise<void> {
-    const parsed = parseAtUri(input[uriName]);
-    output['Valid'] = Boolean(parsed);
-    output[accountName] = parsed?.repo ?? '';
-    output[collectionName] = parsed?.collection ?? '';
-    output['Record key'] = parsed?.rkey ?? '';
-    output['AT-URI'] = parsed ? buildAtUri(parsed) : '';
-    output['Link'] = parsed
-      ? webLink(parsed.repo, parsed.collection, parsed.rkey)
-      : '';
-  }
-}
-
 export class AtprotoImageURL extends PPNode {
   public getName(): string {
     return 'atproto image URL';
@@ -434,12 +338,13 @@ export class AtprotoImageURL extends PPNode {
     return `Records hold images as references, not addresses. Connect "Image" to a
 reference (the "image" of an embed, a profile's "avatar"), a CID, or a whole
 record: then all of its images are found, such as a post's pictures or a
-profile's avatar and banner. "DID" is the account the record belongs to.
+profile's avatar and banner. "DID" is the account the record belongs to;
+records from "atproto records" name their account themselves.
 
 "Size":
 - Thumbnail and Full size come from Bluesky's image service as JPEG
 - Original is the file as it was uploaded, from the account's own server,
-  and needs "PDS" from "List atproto records" or "atproto account"
+  and needs "PDS" from "atproto records" or "atproto account"
 
 "URL" is the first image, "URLs" all of them. Nothing is fetched here; the
 Image node that shows them loads them.`;
@@ -475,19 +380,32 @@ Image node that shows them loads them.`;
   ): Promise<void> {
     const image = input['Image'];
     const given = Array.isArray(image) ? image : [image];
-    const direct = given.map(blobCid).filter(Boolean);
-    const cids = direct.length
-      ? direct
-      : given.flatMap((item) => recordImages(item));
-    const urls = cids
-      .map((cid) =>
-        imageURL(
-          String(input['DID'] ?? '').trim(),
-          cid,
-          input['Size'] as ImageSize,
-          String(input['PDS'] ?? '').trim(),
-        ),
-      )
+    const did = String(input['DID'] ?? '').trim();
+    const size = input['Size'] as ImageSize;
+    const pds = String(input['PDS'] ?? '').trim();
+    // records as "atproto records" lists them carry their account in "uri",
+    // and their own "cid", which is not an image
+    const isListed = (item: any) =>
+      typeof item?.uri === 'string' &&
+      Boolean(item.value) &&
+      typeof item.value === 'object';
+    const direct = given
+      .filter((item) => !isListed(item))
+      .map(blobCid)
+      .filter(Boolean);
+    // references or CIDs, or else whole records
+    const found: { did: string; cid: string }[] = direct.length
+      ? direct.map((cid) => ({ did, cid }))
+      : given.flatMap((item) => {
+          const listed = isListed(item);
+          const owner = listed ? parseAtUri(item.uri)?.repo || did : did;
+          return recordImages(listed ? item.value : item).map((cid) => ({
+            did: owner,
+            cid,
+          }));
+        });
+    const urls = found
+      .map((image) => imageURL(image.did, image.cid, size, pds))
       .filter(Boolean);
     output['URL'] = urls[0] ?? '';
     output['URLs'] = urls;
@@ -497,7 +415,7 @@ Image node that shows them loads them.`;
 const RECONNECT_FIRST_MS = 1000;
 const RECONNECT_MAX_MS = 30000;
 
-export class Jetstream extends AtprotoNode {
+export class AtprotoJetstream extends AtprotoNode {
   private connection?: WebSocket;
   // what a reconnect is needed for: the server, the replay start, on or off
   private connectionKey = '';
@@ -529,7 +447,7 @@ export class Jetstream extends AtprotoNode {
   }
 
   public getName(): string {
-    return 'Jetstream';
+    return 'atproto Jetstream';
   }
 
   public getDescription(): string {

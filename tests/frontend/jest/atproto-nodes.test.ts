@@ -87,11 +87,9 @@ jest.mock('../../../src/utils/constants', () => ({
 
 import {
   AtprotoAccount,
-  AtprotoGetRecord,
   AtprotoImageURL,
-  AtprotoListRecords,
-  AtprotoURI,
-  Jetstream,
+  AtprotoJetstream,
+  AtprotoRecords,
 } from '../../../src/nodes/api/atproto/atprotoNodes';
 import { clearIdentityCache } from '../../../src/nodes/api/atproto/protocol';
 
@@ -165,7 +163,7 @@ async function runNode(node: any, inputs: Record<string, unknown>) {
   return node.outputs;
 }
 
-describe('Jetstream node', () => {
+describe('atproto Jetstream node', () => {
   const originalWebSocket = Object.getOwnPropertyDescriptor(
     globalThis,
     'WebSocket',
@@ -180,7 +178,7 @@ describe('Jetstream node', () => {
       writable: true,
       value: MockWebSocket,
     });
-    node = new Jetstream('Jetstream');
+    node = new AtprotoJetstream('atproto Jetstream');
   });
 
   afterEach(() => {
@@ -417,7 +415,7 @@ describe('reading nodes', () => {
   });
 
   it('lists records and loads more', async () => {
-    const node: any = new AtprotoListRecords('List atproto records');
+    const node: any = new AtprotoRecords('atproto records');
     const inputs = {
       Account: 'alice.test',
       Collection: 'app.bsky.feed.post',
@@ -451,24 +449,48 @@ describe('reading nodes', () => {
     expect(again.Records).toHaveLength(5);
   });
 
-  it('gets one record from a bsky.app link', async () => {
-    const node: any = new AtprotoGetRecord('Get atproto record');
-    const out = await runNode(node, {
-      URI: 'https://bsky.app/profile/alice.test/post/3k2a',
+  it('reads one record from a key or an address', async () => {
+    const node: any = new AtprotoRecords('atproto records');
+    const inputs = {
+      Account: 'alice.test',
+      Collection: 'app.bsky.feed.post',
+      'Record key': '3k2a',
+      Limit: 25,
+      'Oldest first': false,
+      'Load more': 0,
+    };
+    const byKey = await runNode(node, inputs);
+    expect(byKey.Records).toEqual([
+      expect.objectContaining({
+        uri: `at://${DID}/app.bsky.feed.post/3k2a`,
+        cid: 'bafyone',
+        value: { text: 'one post' },
+      }),
+    ]);
+    expect(byKey['Has more']).toBe(false);
+
+    // a bsky.app link names the account, collection and key itself
+    const byLink = await runNode(node, {
+      ...inputs,
+      Account: 'https://bsky.app/profile/alice.test/post/3k2b',
+      Collection: 'app.bsky.feed.like',
+      'Record key': '',
     });
-    expect(out).toMatchObject({
-      Record: { text: 'one post' },
-      CID: 'bafyone',
-      Link: 'https://bsky.app/profile/alice.test/post/3k2a',
-      DID: DID,
+    expect(byLink.Records).toHaveLength(1);
+    expect(byLink.Records[0].uri).toBe(`at://${DID}/app.bsky.feed.post/3k2b`);
+    expect(byLink.DID).toBe(DID);
+
+    // a profile link names only the account: the collection is listed
+    const byProfile = await runNode(node, {
+      ...inputs,
+      Account: 'https://bsky.app/profile/alice.test',
+      'Record key': '',
     });
-    await expect(
-      runNode(node, { URI: 'https://bsky.app/profile/alice.test' }),
-    ).rejects.toThrow('Enter an address');
+    expect(byProfile.Records).toHaveLength(25);
   });
 
   it('declares what it reads', () => {
-    const fixed: any = new AtprotoListRecords('List atproto records');
+    const fixed: any = new AtprotoRecords('atproto records');
     fixed.inputs = { Account: '@alice.test' };
     expect(fixed.getRisks()[0]).toMatchObject({
       kind: 'atproto-read',
@@ -482,29 +504,13 @@ describe('reading nodes', () => {
       severity: 'warning',
       resolved: false,
     });
-    const record: any = new AtprotoGetRecord('Get atproto record');
-    record.inputs = { URI: `at://${DID}/app.bsky.feed.post/3k2a` };
-    expect(record.getRisks()[0].target).toBe(DID);
+    const address: any = new AtprotoRecords('atproto records');
+    address.inputs = { Account: `at://${DID}/app.bsky.feed.post/3k2a` };
+    expect(address.getRisks()[0].target).toBe(DID);
   });
 });
 
 describe('helper nodes', () => {
-  it('splits addresses', async () => {
-    const node: any = new AtprotoURI('atproto URI');
-    const out = await runNode(node, {
-      URI: 'https://bsky.app/profile/alice.test/post/3k2a',
-    });
-    expect(out).toEqual({
-      Valid: true,
-      Account: 'alice.test',
-      Collection: 'app.bsky.feed.post',
-      'Record key': '3k2a',
-      'AT-URI': 'at://alice.test/app.bsky.feed.post/3k2a',
-      Link: 'https://bsky.app/profile/alice.test/post/3k2a',
-    });
-    expect((await runNode(node, { URI: 'nonsense' })).Valid).toBe(false);
-  });
-
   it('finds the images of a whole record', async () => {
     const node: any = new AtprotoImageURL('atproto image URL');
     const cid = (c: string) => c.repeat(30);
@@ -527,5 +533,24 @@ describe('helper nodes', () => {
       `https://cdn.bsky.app/img/feed_fullsize/plain/${DID}/${cid('b')}@jpeg`,
     ]);
     expect(out.URL).toBe(out.URLs[0]);
+  });
+
+  it('finds the images of listed records, each from its own account', async () => {
+    const node: any = new AtprotoImageURL('atproto image URL');
+    const cid = 'c'.repeat(30);
+    const other = 'did:plc:otheraccountotheraccount';
+    const out = await runNode(node, {
+      DID: '',
+      Image: [
+        {
+          uri: `at://${other}/app.bsky.actor.profile/self`,
+          cid: 'bafyreirecordcidrecordcidrecordcid',
+          value: { avatar: { $type: 'blob', ref: { $link: cid } } },
+        },
+      ],
+      Size: 'Thumbnail',
+      PDS: '',
+    });
+    expect(out.URL).toContain(`${other}/${cid}`);
   });
 });
