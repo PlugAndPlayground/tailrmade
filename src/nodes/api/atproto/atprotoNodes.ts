@@ -5,10 +5,7 @@ import PPNode from '../../../classes/NodeClass';
 import Socket from '../../../classes/SocketClass';
 import UpdateBehaviourClass from '../../../classes/UpdateBehaviourClass';
 import { NodeExecutionError } from '../../../classes/ErrorClass';
-import {
-  AtprotoReadRisk,
-  NodeRisk,
-} from '../../../classes/NodeRisk';
+import { AtprotoReadRisk, NodeRisk } from '../../../classes/NodeRisk';
 import { isNodeExecutionAllowed } from '../../../services/appExecution';
 import { TRgba } from '../../../utils/color';
 import { NODE_TYPE_COLOR, SOCKET_TYPE } from '../../../utils/constants';

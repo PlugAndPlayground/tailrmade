@@ -295,7 +295,9 @@ export async function searchAccounts(
   limit = 8,
   fetcher: Fetch = defaultFetch,
 ): Promise<FoundAccount[]> {
-  const q = String(text ?? '').trim().replace(/^@/, '');
+  const q = String(text ?? '')
+    .trim()
+    .replace(/^@/, '');
   if (!q) return [];
   const body = await xrpcQuery(
     PUBLIC_APPVIEW,
