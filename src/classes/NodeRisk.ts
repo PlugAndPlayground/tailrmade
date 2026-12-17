@@ -311,11 +311,12 @@ export class ModelDownloadRisk extends NodeRisk {
   }
 }
 
-// atproto accounts are looked up and read from the servers that host them:
-// the AppView, the DID directory and the account's own PDS. Only public
-// records are read and nothing else is sent, so a known account only reveals
-// the visit. One chosen while running is looked up wherever its handle
-// points, so anything in it reaches that site.
+// Every atproto node shares this card. Accounts are looked up and read from
+// the servers that host them: the AppView, the DID directory and the account's
+// own PDS. Search and the live stream are Bluesky services. Only public data is
+// read and nothing else is sent, so a known account or service only reveals
+// the visit. An account or search chosen while running reaches the servers
+// that answer it.
 export class AtprotoReadRisk extends NodeRisk {
   readonly kind = 'atproto-read';
   readonly title = 'Read public atproto data';
@@ -324,15 +325,16 @@ export class AtprotoReadRisk extends NodeRisk {
   readonly consequences: readonly Consequence[];
   readonly resolved: boolean;
 
-  constructor(account?: unknown) {
+  // an account (handle or DID), or else the Bluesky service that is read
+  constructor(account?: unknown, service?: string) {
     const text = typeof account === 'string' ? account.trim() : '';
     const name = text.startsWith('did:') ? text : text.replace(/^@/, '');
-    super(name ? (name.startsWith('did:') ? name : `@${name}`) : undefined);
-    this.resolved = !!name;
+    super(name ? (name.startsWith('did:') ? name : `@${name}`) : service);
+    this.resolved = !!(name || service);
     this.severity = this.resolved ? 'info' : 'warning';
     this.description = this.resolved
-      ? 'Reads the public records of the account below from the servers that host them. They see your IP address and which account is read.'
-      : 'Reads the public records of an account chosen while running. Anything in its name reaches the site the name points to.';
+      ? 'Reads public data from Bluesky and the servers that host the accounts below. They see your IP address and what is read.'
+      : 'Reads public atproto data for an account or search chosen while running. Bluesky and the server that holds the account, which can be any site, see what is asked for.';
     this.consequences = this.resolved
       ? [CONSEQUENCE.revealsYouVisited]
       : [CONSEQUENCE.sendsDataOut];

@@ -7,7 +7,6 @@ import UpdateBehaviourClass from '../../../classes/UpdateBehaviourClass';
 import { NodeExecutionError } from '../../../classes/ErrorClass';
 import {
   AtprotoReadRisk,
-  NetworkRisk,
   NodeRisk,
 } from '../../../classes/NodeRisk';
 import { isNodeExecutionAllowed } from '../../../services/appExecution';
@@ -151,13 +150,12 @@ export class AtprotoAccountSearch extends AtprotoNode {
   private accounts: unknown[] = [];
 
   public getRisks(): NodeRisk[] {
-    // a search set while running sends what is typed; a fixed one only loads
+    // a search set while running sends what is typed; a fixed one only reads
     const search = this.getStaticInputData('Search');
     return [
-      new NetworkRisk(
-        `${PUBLIC_APPVIEW}/xrpc/app.bsky.actor.searchActorsTypeahead?q=search`,
+      new AtprotoReadRisk(
         undefined,
-        search.known ? 'info' : 'warning',
+        search.known ? new URL(PUBLIC_APPVIEW).host : undefined,
       ),
     ];
   }
@@ -512,14 +510,11 @@ export class AtprotoJetstream extends AtprotoNode {
   public getRisks(): NodeRisk[] {
     const server = this.getStaticInputData('Server');
     return [
-      new NetworkRisk(
-        `wss://${
-          server.known && JETSTREAM_INSTANCES.includes(String(server.value))
-            ? String(server.value)
-            : JETSTREAM_INSTANCES[0]
-        }/subscribe`,
+      new AtprotoReadRisk(
         undefined,
-        'info',
+        server.known && JETSTREAM_INSTANCES.includes(String(server.value))
+          ? String(server.value)
+          : JETSTREAM_INSTANCES[0],
       ),
     ];
   }

@@ -320,9 +320,9 @@ describe('atproto Jetstream node', () => {
     });
     const [risk] = node.getRisks();
     expect(risk).toMatchObject({
-      kind: 'network',
+      kind: 'atproto-read',
       severity: 'info',
-      target: 'wss://jetstream1.us-west.bsky.network/subscribe',
+      target: 'jetstream1.us-west.bsky.network',
     });
   });
 });
@@ -443,10 +443,14 @@ describe('reading nodes', () => {
     // what is typed is sent: a warning, unlike a fixed search
     node.inputs = {};
     expect(node.getRisks()[0]).toMatchObject({
-      kind: 'network',
+      kind: 'atproto-read',
       severity: 'warning',
-      target:
-        'https://public.api.bsky.app/xrpc/app.bsky.actor.searchActorsTypeahead?q=…',
+      resolved: false,
+    });
+    node.inputs = { Search: 'alice' };
+    expect(node.getRisks()[0]).toMatchObject({
+      severity: 'info',
+      target: 'public.api.bsky.app',
     });
   });
 
