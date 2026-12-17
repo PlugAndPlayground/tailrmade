@@ -1,13 +1,4 @@
 import { resolveCustomStylesForPreviewWidth } from '../../../src/components/dashboard/viewState';
-import { rootProps } from '../../../src/utils/surfaceTree';
-
-describe('root custom style defaults', () => {
-  it('never tier a width the inspector cannot show', () => {
-    Object.values(rootProps.customStyles).forEach((block) => {
-      expect(block).not.toHaveProperty('width');
-    });
-  });
-});
 
 describe('resolveCustomStylesForPreviewWidth', () => {
   const customStyles = {

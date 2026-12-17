@@ -107,15 +107,18 @@ export const rootProps = {
   mobileBehavior: 'row',
   emphasis: 'none',
   tone: 'neutral',
-  customStyles: {
-    '@media (min-width: 601px) and (max-width: 900px)': {
-      padding: '0px 16px',
-    },
-    '@media (max-width: 600px)': {
-      padding: '0px 8px',
-    },
-  },
+  // side margins on tablets and phones, drawn only for the page the screen
+  // shows (see pageMargins.ts), never stored as CSS in customStyles
+  pageMargins: true,
+  customStyles: {},
 } satisfies ContainerProps;
+
+// what a saved page's ROOT gets filled in with on load (see surfaceSync.ts):
+// every craft default, but not pageMargins - it is not one, and a page saved
+// before it existed keeps its look: unset is off, and its margins, if any,
+// are still in its customStyles
+const { pageMargins: _newPagesOnly, ...savedRoot } = rootProps;
+export const savedRootProps = savedRoot;
 
 export const emptyLayout = {
   [RootName]: {

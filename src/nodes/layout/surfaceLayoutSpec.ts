@@ -854,6 +854,11 @@ export function decompileSurfaceTree(
       'tone',
     ]);
     if (extras) result.props = extras;
+    // Legacy roots omit pageMargins, which renders as off. Compiling a new
+    // root defaults it to on, so preserve the legacy meaning explicitly.
+    if (id === RootName && props.pageMargins === undefined) {
+      result.props = { ...result.props, pageMargins: false };
+    }
     return result;
   }
 
