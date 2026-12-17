@@ -311,6 +311,45 @@ export class ModelDownloadRisk extends NodeRisk {
   }
 }
 
+// atproto accounts are looked up and read from the servers that host them:
+// the AppView, the DID directory and the account's own PDS. Only public
+// records are read and nothing else is sent, so a known account only reveals
+// the visit. One chosen while running is looked up wherever its handle
+// points, so anything in it reaches that site.
+export class AtprotoReadRisk extends NodeRisk {
+  readonly kind = 'atproto-read';
+  readonly title = 'Read public atproto data';
+  readonly severity: RiskSeverity;
+  readonly description: string;
+  readonly consequences: readonly Consequence[];
+  readonly resolved: boolean;
+
+  constructor(account?: unknown) {
+    const text = typeof account === 'string' ? account.trim() : '';
+    const name = text.startsWith('did:') ? text : text.replace(/^@/, '');
+    super(name ? (name.startsWith('did:') ? name : `@${name}`) : undefined);
+    this.resolved = !!name;
+    this.severity = this.resolved ? 'info' : 'warning';
+    this.description = this.resolved
+      ? 'Reads the public records of the account below from the servers that host them. They see your IP address and which account is read.'
+      : 'Reads the public records of an account chosen while running. Anything in its name reaches the site the name points to.';
+    this.consequences = this.resolved
+      ? [CONSEQUENCE.revealsYouVisited]
+      : [CONSEQUENCE.sendsDataOut];
+  }
+}
+
+// Jetstream is one of a few known Bluesky services, and only the
+// collections and accounts to watch are sent to it.
+export class AtprotoLiveRisk extends NodeRisk {
+  readonly kind = 'atproto-live';
+  readonly severity = 'info' as const;
+  readonly title = 'Watch the atproto network live';
+  readonly description =
+    'Receives new public records as they are written, from the Bluesky service below. It sees your IP address and what you watch.';
+  readonly consequences = [CONSEQUENCE.revealsYouVisited] as const;
+}
+
 export class CompanionRisk extends NodeRisk {
   readonly kind = 'companion';
   readonly title = 'Use your Companion';

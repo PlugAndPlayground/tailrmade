@@ -33,6 +33,7 @@ const getNodeCategories = () => ({
   drawInteractivity: require('./draw/drawInteractivity'),
   get: require('./api/http'),
   websocket: require('./api/websocket'),
+  atproto: require('./api/atproto/atprotoNodes'),
   html: require('./draw/html'),
   slides: require('./draw/slides'),
   video: require('./draw/video'),

@@ -26,6 +26,8 @@ import { templateSocketName } from '../utils/constants_shared';
 import settingsFormData from './settingsForm.json';
 import appCardData from './appCard.json';
 import statCardData from './statCard.json';
+import atprotoRecordsData from './atprotoRecords.json';
+import liveWordsData from './liveWords.json';
 
 /** One AI tool call, with nodes named by their preset id. */
 export interface PresetStep {
@@ -129,6 +131,8 @@ export const PRESETS: Preset[] = [
   settingsFormData,
   appCardData,
   statCardData,
+  atprotoRecordsData,
+  liveWordsData,
 ].map(parsePreset);
 
 export function getPreset(key: string | undefined): Preset | undefined {
