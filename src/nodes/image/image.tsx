@@ -240,7 +240,17 @@ export class Image extends PPNode implements Layoutable {
       ? imageSource
       : DEFAULT_IMAGE;
     try {
-      return await PIXI.Assets.load(safeSource);
+      // Name the parser: Pixi picks one by file extension, and URLs like
+      // https://cdn.bsky.app/...@jpeg or .../getBlob?cid=... have none, so
+      // Assets.load would resolve to undefined instead of a texture.
+      const loaded = await PIXI.Assets.load({
+        src: safeSource,
+        parser: 'texture',
+      });
+      if (!loaded) {
+        throw new Error(`No texture could be loaded from ${safeSource}`);
+      }
+      return loaded;
     } catch (error) {
       console.warn('Failed to load image source, using default image:', error);
       return PIXI.Assets.load(DEFAULT_IMAGE);
