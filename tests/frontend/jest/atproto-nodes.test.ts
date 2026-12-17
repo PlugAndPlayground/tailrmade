@@ -433,6 +433,14 @@ describe('reading nodes', () => {
     await node.loadMore();
     expect(node.outputs.Records).toHaveLength(24);
     expect(node.outputs.Records[12].value).toEqual({ text: 'post 12' });
+
+    // the button that fired "Load more" also runs the node: nothing is re-read
+    const reads = (globalThis.fetch as jest.Mock).mock.calls.length;
+    const rerun = await runNode(node, { ...inputs, 'Load more': 1 });
+    expect(rerun.Records).toHaveLength(24);
+    expect(rerun['Has more']).toBe(true);
+    expect(globalThis.fetch).toHaveBeenCalledTimes(reads);
+
     await node.loadMore();
     expect(node.outputs.Records).toHaveLength(30);
     expect(node.outputs['Has more']).toBe(false);

@@ -148,6 +148,9 @@ export class AtprotoListRecords extends AtprotoNode {
   private nextCursor = '';
   private records: AtprotoRecord[] = [];
   private query = '';
+  // the inputs of the last read that worked, and what it found
+  private loadedKey = '';
+  private loaded?: { did: string; pds: string };
 
   public getRisks(): NodeRisk[] {
     return [new AtprotoReadRisk(this.getStaticInputData(accountName).value)];
@@ -174,7 +177,8 @@ that holds them. No login is needed: atproto records are public.
 
 "Limit" is how many records to read. Pages are fetched until it is reached.
 "Load more" reads the next "Limit" records and adds them to the end, while
-"Has more" is true.
+"Has more" is true. Running the node again with the same inputs keeps the
+records read so far; changing an input starts over.
 
 Each record has:
 - value: the record itself, as the app that wrote it shaped it
@@ -243,8 +247,26 @@ Each record has:
     input: Record<string, any>,
     output: Record<string, unknown>,
   ): Promise<void> {
+    const key = JSON.stringify([
+      normalizeAccount(input[accountName]),
+      String(input[collectionName] ?? '').trim(),
+      Boolean(input['Oldest first']),
+      Math.max(1, Number(input['Limit']) || 25),
+    ]);
+    // A press of a button wired to "Load more" also runs the node, once as it
+    // goes down and once as it comes up. Reading again would throw away the
+    // pages "Load more" added, so unchanged inputs keep them.
+    if (key === this.loadedKey && this.loaded) {
+      output['Records'] = this.records;
+      output['Has more'] = Boolean(this.nextCursor);
+      output['DID'] = this.loaded.did;
+      output['PDS'] = this.loaded.pds;
+      return;
+    }
     try {
       const { identity, records, hasMore } = await this.read(input, false);
+      this.loadedKey = key;
+      this.loaded = { did: identity.did, pds: identity.pds };
       output['Records'] = records;
       output['Has more'] = hasMore;
       output['DID'] = identity.did;
@@ -252,6 +274,8 @@ Each record has:
     } catch (error) {
       this.nextCursor = '';
       this.records = [];
+      this.loadedKey = '';
+      this.loaded = undefined;
       throw asNodeError(error);
     }
   }
