@@ -1,8 +1,22 @@
 import * as XLSX from 'xlsx';
+import packageJson from '../../../package.json';
 import {
+  XLSX_URL,
   rawSheetToTable,
   readRawWorkbook,
 } from '../../../src/utils/rawSpreadsheet';
+
+// The app loads xlsx from the SheetJS CDN; the tests use the installed copy.
+jest.mock('../../../src/utils/dynamicImport', () => ({
+  DynamicImport: { dynamicImport: async () => jest.requireActual('xlsx') },
+}));
+
+it('loads the same xlsx version from the CDN as package.json installs', () => {
+  const urlVersion = XLSX_URL.match(/xlsx-(\d+\.\d+\.\d+)\//)?.[1];
+  expect(urlVersion).toBeDefined();
+  expect(packageJson.dependencies.xlsx).toContain(`xlsx-${urlVersion}.tgz`);
+  expect(XLSX.version).toBe(urlVersion);
+});
 
 it('preserves addressed cells and metadata through import and JSON serialization', async () => {
   const workbook = XLSX.utils.book_new();

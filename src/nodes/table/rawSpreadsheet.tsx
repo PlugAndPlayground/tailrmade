@@ -1,4 +1,4 @@
-import React, { Suspense, useEffect, useState } from 'react';
+import React, { Suspense, useState } from 'react';
 import { Box, MenuItem, TextField } from '@mui/material';
 import { GridCellKind } from '@glideapps/glide-data-grid';
 import type * as XLSX from 'xlsx';
@@ -9,7 +9,8 @@ import PPSocket from '../../classes/SocketClass';
 import { SOCKET_TYPE } from '../../utils/constants';
 import { getCanvasWidgetPointerEvents } from '../../utils/nodeInteractivity';
 import { WorkbookType } from '../datatypes/workbookType';
-import { loadXLSX } from '../../utils/rawSpreadsheet';
+import { DynamicImport } from '../../utils/dynamicImport';
+import { XLSX_URL } from '../../utils/rawSpreadsheet';
 
 const DataEditor = React.lazy(() => import('@glideapps/glide-data-grid'));
 const workbookInput = 'Workbook';
@@ -56,6 +57,10 @@ export class RawSpreadsheet extends HybridNode2 {
     ];
   }
 
+  public getDynamicImports(): string[] {
+    return [XLSX_URL];
+  }
+
   protected async onExecute(input: any, output: any): Promise<void> {
     await super.onExecute(input, output);
     output[workbookInput] = input[workbookInput];
@@ -68,16 +73,9 @@ export class RawSpreadsheet extends HybridNode2 {
     const workbook: XLSX.WorkBook =
       props[workbookInput] ?? node.getInputData(workbookInput);
     const [selectedSheet, setSelectedSheet] = useState('');
-    const [xlsx, setXlsx] = useState<typeof XLSX>();
-    useEffect(() => {
-      let mounted = true;
-      void loadXLSX().then((module) => {
-        if (mounted) setXlsx(module);
-      });
-      return () => {
-        mounted = false;
-      };
-    }, []);
+    // Loaded before the node is added; see getDynamicImports.
+    const xlsx: typeof XLSX | undefined =
+      DynamicImport.tryGetImportImmediately(XLSX_URL);
     const names = workbook?.SheetNames ?? [];
     const name = names.includes(selectedSheet)
       ? selectedSheet

@@ -1,8 +1,13 @@
 import type * as XLSX from 'xlsx';
+import { DynamicImport } from './dynamicImport';
 
-// xlsx is about 900 KB, so it loads the first time a spreadsheet is read or
-// shown instead of with the app.
-export const loadXLSX = (): Promise<typeof XLSX> => import('xlsx');
+// SheetJS publishes only to its own CDN; npm's xlsx stopped at 0.18.5, which
+// has known vulnerabilities. Keep this version the same as package.json's,
+// which provides the types.
+export const XLSX_URL = 'https://cdn.sheetjs.com/xlsx-0.20.3/package/xlsx.mjs';
+
+export const loadXLSX = (): Promise<typeof XLSX> =>
+  DynamicImport.dynamicImport(XLSX_URL);
 
 export async function readRawWorkbook(
   input: ArrayBuffer,

@@ -51,7 +51,7 @@ import HybridNode2, {
 import { JSONArrayType } from '../datatypes/jsonArrayType';
 import { JSONType } from '../datatypes/jsonType';
 import { NumberType } from '../datatypes/numberType';
-import { DynamicImport } from '../../utils/dynamicImport';
+import { loadXLSX } from '../../utils/rawSpreadsheet';
 import PPGraph from '../../classes/GraphClass';
 import {
   ActionHandler,
@@ -295,7 +295,7 @@ export class Table2 extends HybridNode2 {
   }
 
   static async getXLSXModule(): Promise<typeof XLSX> {
-    return DynamicImport.dynamicImport('xlsx');
+    return loadXLSX();
   }
 
   refreshTableDebounce = debounce(() => {
