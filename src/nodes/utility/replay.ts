@@ -181,10 +181,6 @@ A script of only camera, highlight and caption steps tours an app without changi
 - Start on the whole graph (fit []) with what the app does, and end with highlight [], fit [] and caption "".`;
   }
 
-  public getTags(): string[] {
-    return ['Misc'].concat(super.getTags());
-  }
-
   getColor(): TRgba {
     return TRgba.fromString(NODE_TYPE_COLOR.SYSTEM);
   }
