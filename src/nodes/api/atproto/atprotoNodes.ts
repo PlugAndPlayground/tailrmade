@@ -6,8 +6,8 @@ import Socket from '../../../classes/SocketClass';
 import UpdateBehaviourClass from '../../../classes/UpdateBehaviourClass';
 import { NodeExecutionError } from '../../../classes/ErrorClass';
 import {
-  AtprotoLiveRisk,
   AtprotoReadRisk,
+  NetworkRisk,
   NodeRisk,
 } from '../../../classes/NodeRisk';
 import { isNodeExecutionAllowed } from '../../../services/appExecution';
@@ -31,6 +31,8 @@ import {
   JETSTREAM_INSTANCES,
   JetstreamEvent,
   JetstreamFilter,
+  MAX_SEARCH_RESULTS,
+  PUBLIC_APPVIEW,
   blobCid,
   describeRepo,
   getRecord,
@@ -43,6 +45,7 @@ import {
   parseAtUri,
   recordImages,
   resolveIdentityCached,
+  searchAccounts,
   toJetstreamEvent,
 } from './protocol';
 
@@ -136,6 +139,81 @@ minutes, so several nodes asking for the same account cost one lookup.`;
       output['DID document'] = identity.didDocument;
       // an account is still found when its PDS will not list its collections
       output['Collections'] = await describeRepo(identity).catch(() => []);
+    } catch (error) {
+      throw asNodeError(error);
+    }
+  }
+}
+
+export class AtprotoAccountSearch extends AtprotoNode {
+  // the search the outputs belong to, so a slow answer to older text is dropped
+  private latest = 0;
+  private accounts: unknown[] = [];
+
+  public getRisks(): NodeRisk[] {
+    // a search set while running sends what is typed; a fixed one only loads
+    const search = this.getStaticInputData('Search');
+    return [
+      new NetworkRisk(
+        `${PUBLIC_APPVIEW}/xrpc/app.bsky.actor.searchActorsTypeahead?q=search`,
+        undefined,
+        search.known ? 'info' : 'warning',
+      ),
+    ];
+  }
+
+  public getName(): string {
+    return 'atproto account search';
+  }
+
+  public getDescription(): string {
+    return 'Suggests accounts whose handle or name starts like the text, for a search-as-you-type field';
+  }
+
+  public getDocs(): string {
+    return `Connect a text field to "Search". "Accounts" lists the accounts whose
+handle or display name starts like it, best match first, each with did,
+handle, displayName and avatar (an image address, or empty). Pass a "did" or
+"handle" on to "atproto account" to look one up.
+
+The suggestions come from Bluesky's public service (${new URL(PUBLIC_APPVIEW).host}):
+atproto itself has no network-wide search. It knows nearly every account, on
+Bluesky's servers or elsewhere. No login is needed.
+
+Searching on every key press sends many requests: let the field commit after
+a pause. An empty search gives no accounts and sends nothing.`;
+  }
+
+  public getUpdateBehaviour(): UpdateBehaviourClass {
+    return new UpdateBehaviourClass(true, true, false, 1000, this);
+  }
+
+  protected getDefaultIO(): Socket[] {
+    return [
+      new Socket(SOCKET_TYPE.IN, 'Search', new StringType(), ''),
+      new Socket(
+        SOCKET_TYPE.IN,
+        'Limit',
+        new NumberType(true, 1, MAX_SEARCH_RESULTS, 1),
+        8,
+      ),
+      new Socket(SOCKET_TYPE.OUT, 'Accounts', new ArrayType(), []),
+    ];
+  }
+
+  protected async onExecute(
+    input: Record<string, any>,
+    output: Record<string, unknown>,
+  ): Promise<void> {
+    const search = ++this.latest;
+    try {
+      const accounts = await searchAccounts(
+        input['Search'],
+        Number(input['Limit']) || 8,
+      );
+      // a newer search has started: its answer counts, not this one
+      if (search === this.latest) this.accounts = accounts;
+      output['Accounts'] = this.accounts;
     } catch (error) {
       throw asNodeError(error);
     }
@@ -434,10 +512,14 @@ export class AtprotoJetstream extends AtprotoNode {
   public getRisks(): NodeRisk[] {
     const server = this.getStaticInputData('Server');
     return [
-      new AtprotoLiveRisk(
-        server.known && JETSTREAM_INSTANCES.includes(String(server.value))
-          ? String(server.value)
-          : JETSTREAM_INSTANCES[0],
+      new NetworkRisk(
+        `wss://${
+          server.known && JETSTREAM_INSTANCES.includes(String(server.value))
+            ? String(server.value)
+            : JETSTREAM_INSTANCES[0]
+        }/subscribe`,
+        undefined,
+        'info',
       ),
     ];
   }

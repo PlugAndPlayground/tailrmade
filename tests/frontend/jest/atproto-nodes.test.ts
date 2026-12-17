@@ -87,6 +87,7 @@ jest.mock('../../../src/utils/constants', () => ({
 
 import {
   AtprotoAccount,
+  AtprotoAccountSearch,
   AtprotoImageURL,
   AtprotoJetstream,
   AtprotoRecords,
@@ -313,15 +314,15 @@ describe('atproto Jetstream node', () => {
     expect(node.outputs.Error).toContain('is not a DID');
   });
 
-  it('declares one live-data card for its server', () => {
+  it('declares loading from its server', () => {
     node.inputs = jetstreamInputs({
       Server: 'jetstream1.us-west.bsky.network',
     });
     const [risk] = node.getRisks();
     expect(risk).toMatchObject({
-      kind: 'atproto-live',
+      kind: 'network',
       severity: 'info',
-      target: 'jetstream1.us-west.bsky.network',
+      target: 'wss://jetstream1.us-west.bsky.network/subscribe',
     });
   });
 });
@@ -380,6 +381,18 @@ describe('reading nodes', () => {
             ...(next < records.length ? { cursor: String(next) } : {}),
           });
         }
+        case '/xrpc/app.bsky.actor.searchActorsTypeahead':
+          return json({
+            actors: [
+              {
+                did: DID,
+                handle: 'alice.test',
+                displayName: 'Alice',
+                avatar: 'https://cdn.bsky.app/a.jpg',
+              },
+              { handle: 'no-did.test' },
+            ].slice(0, Number(url.searchParams.get('limit'))),
+          });
         case '/xrpc/com.atproto.repo.getRecord':
           return json({
             uri: `at://${DID}/app.bsky.feed.post/${url.searchParams.get('rkey')}`,
@@ -404,6 +417,36 @@ describe('reading nodes', () => {
       'Handle verified': true,
       PDS: PDS,
       Collections: ['app.bsky.feed.post', 'fm.teal.alpha.feed.play'],
+    });
+  });
+
+  it('suggests accounts for a search', async () => {
+    const node: any = new AtprotoAccountSearch('atproto account search');
+    const out = await runNode(node, { Search: '@ali', Limit: 8 });
+    expect(out.Accounts).toEqual([
+      {
+        did: DID,
+        handle: 'alice.test',
+        displayName: 'Alice',
+        avatar: 'https://cdn.bsky.app/a.jpg',
+      },
+    ]);
+    const [address] = (globalThis.fetch as jest.Mock).mock.calls[0];
+    expect(new URL(address).searchParams.get('q')).toBe('ali');
+
+    // an empty search sends nothing
+    const calls = (globalThis.fetch as jest.Mock).mock.calls.length;
+    expect((await runNode(node, { Search: '  ', Limit: 8 })).Accounts).toEqual(
+      [],
+    );
+    expect(globalThis.fetch).toHaveBeenCalledTimes(calls);
+    // what is typed is sent: a warning, unlike a fixed search
+    node.inputs = {};
+    expect(node.getRisks()[0]).toMatchObject({
+      kind: 'network',
+      severity: 'warning',
+      target:
+        'https://public.api.bsky.app/xrpc/app.bsky.actor.searchActorsTypeahead?q=…',
     });
   });
 

@@ -275,6 +275,47 @@ export async function describeRepo(
     : [];
 }
 
+export interface FoundAccount {
+  did: string;
+  handle: string;
+  displayName: string;
+  // a cdn.bsky.app address, or empty
+  avatar: string;
+}
+
+export const MAX_SEARCH_RESULTS = 25;
+
+/**
+ * Accounts whose handle or name starts like the text, as Bluesky's AppView
+ * suggests them while typing. atproto itself has no network-wide search, so
+ * this is Bluesky's index and its ranking.
+ */
+export async function searchAccounts(
+  text: string,
+  limit = 8,
+  fetcher: Fetch = defaultFetch,
+): Promise<FoundAccount[]> {
+  const q = String(text ?? '').trim().replace(/^@/, '');
+  if (!q) return [];
+  const body = await xrpcQuery(
+    PUBLIC_APPVIEW,
+    'app.bsky.actor.searchActorsTypeahead',
+    {
+      q,
+      limit: Math.max(1, Math.min(MAX_SEARCH_RESULTS, Math.round(limit))),
+    },
+    fetcher,
+  );
+  return (Array.isArray(body?.actors) ? body.actors : [])
+    .filter((actor: any) => typeof actor?.did === 'string')
+    .map((actor: any) => ({
+      did: actor.did,
+      handle: String(actor.handle ?? ''),
+      displayName: String(actor.displayName ?? ''),
+      avatar: String(actor.avatar ?? ''),
+    }));
+}
+
 export interface AtprotoRecord {
   uri: string;
   // the record key, often a timestamp-based id

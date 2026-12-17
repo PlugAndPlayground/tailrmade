@@ -339,17 +339,6 @@ export class AtprotoReadRisk extends NodeRisk {
   }
 }
 
-// Jetstream is one of a few known Bluesky services, and only the
-// collections and accounts to watch are sent to it.
-export class AtprotoLiveRisk extends NodeRisk {
-  readonly kind = 'atproto-live';
-  readonly severity = 'info' as const;
-  readonly title = 'Watch the atproto network live';
-  readonly description =
-    'Receives new public records as they are written, from the Bluesky service below. It sees your IP address and what you watch.';
-  readonly consequences = [CONSEQUENCE.revealsYouVisited] as const;
-}
-
 export class CompanionRisk extends NodeRisk {
   readonly kind = 'companion';
   readonly title = 'Use your Companion';
