@@ -28,6 +28,7 @@ const getNodeCategories = () => ({
   statistics: require('./data/statistics'),
   transformers: require('./transformers/transformersNodes'),
   plotlyChart: require('./draw/graph/plotlyChart'),
+  map: require('./map/map'),
   draw: require('./draw/draw'),
   drawCombine: require('./draw/drawCombine'),
   drawInteractivity: require('./draw/drawInteractivity'),
@@ -127,6 +128,11 @@ export const getAllNodeTypes = (): RegisteredNodeTypes => {
           const node: PPNode = new nodeConstructor(key);
           const hasInputs = node.hasInputSockets();
           const normalizedKey = key.toLowerCase();
+          // The key is the node's saved type: a second class with the same
+          // name would replace the first in every saved graph.
+          if (toReturn[normalizedKey]) {
+            console.error(`Duplicate node type "${key}"`);
+          }
 
           toReturn[normalizedKey] = {
             constructor: nodeConstructor,
