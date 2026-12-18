@@ -1,6 +1,6 @@
 import * as PIXI from 'pixi.js';
 import { TRgba } from '../utils/color';
-import { debounce } from 'lodash';
+import debounce from 'lodash/debounce';
 import { TextStyle } from 'pixi.js';
 import React, { useEffect, useState } from 'react';
 import { Box } from '@mui/material';

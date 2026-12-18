@@ -1,10 +1,24 @@
 import * as XLSX from 'xlsx';
+import packageJson from '../../../package.json';
 import {
+  XLSX_URL,
   rawSheetToTable,
   readRawWorkbook,
 } from '../../../src/utils/rawSpreadsheet';
 
-it('preserves addressed cells and metadata through import and JSON serialization', () => {
+// The app loads xlsx from the SheetJS CDN; the tests use the installed copy.
+jest.mock('../../../src/utils/dynamicImport', () => ({
+  DynamicImport: { dynamicImport: async () => jest.requireActual('xlsx') },
+}));
+
+it('loads the same xlsx version from the CDN as package.json installs', () => {
+  const urlVersion = XLSX_URL.match(/xlsx-(\d+\.\d+\.\d+)\//)?.[1];
+  expect(urlVersion).toBeDefined();
+  expect(packageJson.dependencies.xlsx).toContain(`xlsx-${urlVersion}.tgz`);
+  expect(XLSX.version).toBe(urlVersion);
+});
+
+it('preserves addressed cells and metadata through import and JSON serialization', async () => {
   const workbook = XLSX.utils.book_new();
   const sheet: XLSX.WorkSheet = {
     '!ref': 'C3:F7',
@@ -20,7 +34,7 @@ it('preserves addressed cells and metadata through import and JSON serialization
   XLSX.utils.book_append_sheet(workbook, sheet, 'Original');
   XLSX.utils.book_append_sheet(workbook, {}, 'Empty');
   const bytes = XLSX.write(workbook, { type: 'array', bookType: 'xlsx' });
-  const saved = JSON.parse(JSON.stringify(readRawWorkbook(bytes)));
+  const saved = JSON.parse(JSON.stringify(await readRawWorkbook(bytes)));
   expect(saved.SheetNames).toEqual(['Original', 'Empty']);
   expect(saved.Sheets.Original.C3.v).toBe('Duplicate');
   expect(saved.Sheets.Original.D3.v).toBe('Duplicate');
@@ -32,7 +46,7 @@ it('preserves addressed cells and metadata through import and JSON serialization
   expect(saved.Sheets.Original.C7.v).toBe('last');
 });
 
-it('converts a chosen header row with typed values and blanks without changing source cells', () => {
+it('converts a chosen header row with typed values and blanks without changing source cells', async () => {
   const sheet = XLSX.utils.aoa_to_sheet([
     ['Title'],
     [],
@@ -42,11 +56,11 @@ it('converts a chosen header row with typed values and blanks without changing s
     [3, 4],
   ]);
   const before = JSON.stringify(sheet);
-  expect(rawSheetToTable(sheet, 3)).toEqual([
+  expect(await rawSheetToTable(sheet, 3)).toEqual([
     { Value: 0, Value_1: false },
     { Value: null, Value_1: null },
     { Value: 3, Value_1: 4 },
   ]);
   expect(JSON.stringify(sheet)).toBe(before);
-  expect(rawSheetToTable({}, 1)).toEqual([]);
+  expect(await rawSheetToTable({}, 1)).toEqual([]);
 });
