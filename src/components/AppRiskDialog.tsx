@@ -333,7 +333,9 @@ function AppSource(): React.ReactElement {
       }}
     >
       <Typography variant="body2" color="text.secondary">
-        Published by
+        {isTailrmade || !source.owner.name
+          ? 'Published by'
+          : 'Self-reported publisher name'}
       </Typography>
       {isTailrmade ? (
         <Tooltip
