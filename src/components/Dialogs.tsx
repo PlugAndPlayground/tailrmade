@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   Box,
   Button,
+  Collapse,
   Dialog,
   DialogActions,
   DialogContent,
@@ -25,7 +26,14 @@ import { AccessType, IGraphSearch } from '../utils/interfaces';
 import LockIcon from '@mui/icons-material/Lock';
 import PublicIcon from '@mui/icons-material/Public';
 import BusinessIcon from '@mui/icons-material/Business';
+import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import InterfaceController from '../InterfaceController';
+import {
+  AppListingEditor,
+  ListingValue,
+  useCurrentGraphListing,
+} from './AppListingEditor';
+import type { AppListingChanges } from '../utils/appListingFormat';
 
 interface DeleteConfirmationDialogProps {
   graphToBeModified: IGraphSearch;
@@ -124,6 +132,25 @@ export const EditDialog = ({ graphToBeModified }: EditDialogProps) => {
     graphLocation ?? DEFAULT_LOCATION,
   );
   const showOrganizationOption = false; // Placeholder for organization option
+  const { listing: currentListing } = useCurrentGraphListing();
+  // what was changed here; stored on Save only
+  const [listingDraft, setListingDraft] = useState<AppListingChanges>({});
+  const listing: ListingValue = {
+    title: listingDraft.title ?? currentListing.title,
+    description: listingDraft.description ?? currentListing.description,
+    image:
+      listingDraft.image === undefined
+        ? currentListing.image
+        : (listingDraft.image ?? undefined),
+  };
+  // A public app without a description or picture unfurls into a bare link,
+  // so the section opens on its own, where the editor asks for one.
+  const listingWanted =
+    accessLevel === 'public' && !listing.description && !listing.image;
+  const [listingOpen, setListingOpen] = useState(listingWanted);
+  useEffect(() => {
+    if (listingWanted) setListingOpen(true);
+  }, [listingWanted]);
 
   useEffect(() => {
     setAccessLevel(graphAccess ?? DEFAULT_ACCESS);
@@ -141,7 +168,12 @@ export const EditDialog = ({ graphToBeModified }: EditDialogProps) => {
 
   const submitEditDialog = (): void => {
     InterfaceController.setShowGraphEdit(false);
-    void PPStorage.getInstance().updateGraph(name, accessLevel, location);
+    void PPStorage.getInstance().updateGraph(
+      name,
+      accessLevel,
+      location,
+      listingDraft,
+    );
   };
 
   return (
@@ -245,6 +277,48 @@ export const EditDialog = ({ graphToBeModified }: EditDialogProps) => {
                 />
               )}
             </RadioGroup>
+          </FormControl>
+          <FormControl fullWidth sx={{ mt: 3 }}>
+            <FormLabel
+              component="button"
+              type="button"
+              aria-expanded={listingOpen}
+              data-cy="app-listing-toggle"
+              onClick={() => setListingOpen((open) => !open)}
+              sx={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                alignSelf: 'flex-start',
+                gap: 0.5,
+                p: 0,
+                border: 0,
+                background: 'none',
+                font: 'inherit',
+                cursor: 'pointer',
+              }}
+            >
+              <ExpandMoreIcon
+                fontSize="small"
+                sx={{
+                  transition: 'transform 0.15s',
+                  transform: listingOpen ? 'none' : 'rotate(-90deg)',
+                }}
+              />
+              Link preview
+            </FormLabel>
+            <Collapse in={listingOpen} unmountOnExit>
+              <Box sx={{ mt: 1 }}>
+                <AppListingEditor
+                  value={listing}
+                  fallbackTitle={name}
+                  onChange={(changes) =>
+                    setListingDraft((draft) => ({ ...draft, ...changes }))
+                  }
+                  suggest={accessLevel === 'public'}
+                  maxPreviewWidth={320}
+                />
+              </Box>
+            </Collapse>
           </FormControl>
         </DialogContent>
         <DialogActions>

@@ -50,6 +50,7 @@ import {
 import PPGraph from '../classes/GraphClass';
 import PPNode from '../classes/NodeClass';
 import { createStore } from './createStore';
+import { InspectorSection } from './InspectorSection';
 import { NodeRow } from './NodeRow';
 import { TagChip } from './TagChip';
 import { pendingAppRun } from '../services/appExecution';
@@ -387,9 +388,13 @@ export function AppRiskSummary(): React.ReactElement {
     risks.flatMap(({ nodes }) => nodes.map((node) => node.id)),
   ).size;
   return (
-    <Box data-cy="app-risk-summary" sx={{ bgcolor: 'background.paper' }}>
-      <Box sx={{ px: 2, py: 1, color: 'text.primary' }}>App risk review</Box>
-      <Box sx={{ p: 2, bgcolor: 'background.default' }}>
+    <InspectorSection
+      data-cy="app-risk-summary"
+      title="App risk review"
+      // the verdict stays readable while the section is closed
+      summary={<AccessLevel level={access} />}
+    >
+      <Box>
         <Box
           data-cy="required-access-score"
           sx={{
@@ -426,7 +431,7 @@ export function AppRiskSummary(): React.ReactElement {
           Open review
         </Button>
       </Box>
-    </Box>
+    </InspectorSection>
   );
 }
 

@@ -1,6 +1,7 @@
 import type { StorageType, UserData, UserPreferences } from './shared-types';
 import type { AccessType } from '../utils/interfaces';
 import type { CloudGraphOwner } from './graphSource';
+import { AppListingText, LISTING_IMAGE_TYPE } from '../utils/appListingFormat';
 
 export interface BackendTrace {
   start(): void;
@@ -66,6 +67,12 @@ export interface StoredItemMetadata {
   location: string;
   owner: string;
   updatedAt: string;
+}
+
+/** A cloud app's listing, as the backend returns it. */
+export interface RemoteAppListing extends AppListingText {
+  /** when the picture was last set; absent when there is none */
+  imageUpdatedAt?: string;
 }
 
 export interface StoredItem extends StoredItemMetadata {
@@ -294,6 +301,124 @@ export class BackendApiClient {
     return true;
   }
 
+  /**
+   * The listing of one of the user's apps: the title, description and
+   * picture shown when its link is shared. Kept beside the graph, not in it,
+   * so saving the graph leaves it be and downloads stay small. null when
+   * there is no such app in the cloud. See scripts/linkPreview.js.
+   */
+  async getGraphListing(
+    itemId: string,
+    location: string,
+  ): Promise<RemoteAppListing | null> {
+    const response = await this.fetchStorage(
+      this.listingPath(itemId, location),
+    );
+    if (response.status === 404) {
+      return null;
+    }
+    if (!response.ok) {
+      throw new Error(
+        await this.extractErrorMessage(response, 'Failed to get listing'),
+      );
+    }
+    const result: StorageResponse<RemoteAppListing> = await response.json();
+    return result.data ?? {};
+  }
+
+  /**
+   * Replaces the listing's title and description; a field left out is
+   * removed. Returns false when there is no such app in the cloud (404):
+   * nothing to attach it to, which is no error.
+   */
+  async setGraphListing(
+    itemId: string,
+    location: string,
+    text: AppListingText,
+  ): Promise<boolean> {
+    const response = await this.fetchStorage(
+      this.listingPath(itemId, location),
+      {
+        method: 'PUT',
+        body: JSON.stringify({
+          title: text.title ?? '',
+          description: text.description ?? '',
+        }),
+      },
+    );
+    if (response.status === 404) {
+      return false;
+    }
+    if (!response.ok) {
+      throw new Error(
+        await this.extractErrorMessage(response, 'Failed to store listing'),
+      );
+    }
+    return true;
+  }
+
+  /** The listing's jpeg, or null when it has none or there is no such app. */
+  async getGraphListingImage(
+    itemId: string,
+    location: string,
+  ): Promise<Blob | null> {
+    const response = await this.fetchStorage(
+      `${this.listingPath(itemId, location)}/image`,
+    );
+    if (response.status === 404) {
+      return null;
+    }
+    if (!response.ok) {
+      throw new Error(
+        await this.extractErrorMessage(response, 'Failed to get picture'),
+      );
+    }
+    const bytes = await response.blob();
+    // whatever the server labels it, it was stored as a jpeg
+    return new Blob([bytes], { type: LISTING_IMAGE_TYPE });
+  }
+
+  /**
+   * Uploads the listing's jpeg as is, or removes it for null. Returns false
+   * when there is no such app in the cloud (404).
+   */
+  async setGraphListingImage(
+    itemId: string,
+    location: string,
+    image: Blob | null,
+  ): Promise<boolean> {
+    const response = await this.fetchStorage(
+      `${this.listingPath(itemId, location)}/image`,
+      image === null
+        ? { method: 'DELETE' }
+        : {
+            method: 'PUT',
+            headers: { 'Content-Type': LISTING_IMAGE_TYPE },
+            body: image,
+          },
+    );
+    if (response.status === 404) {
+      return false;
+    }
+    if (!response.ok) {
+      throw new Error(
+        await this.extractErrorMessage(
+          response,
+          image === null
+            ? 'Failed to remove picture'
+            : 'Failed to store picture',
+        ),
+      );
+    }
+    return true;
+  }
+
+  private listingPath(itemId: string, location: string): string {
+    return `/graph/${encodeURIComponent(location)}/${encodeURIComponent(
+      itemId,
+    )}/listing`;
+  }
+
   async getExampleGraphs(): Promise<StoredItemMetadata[]> {
     const response = await this.fetchPublic('/exampleGraphs');
     if (!response.ok) {
@@ -493,9 +618,10 @@ export class BackendApiClient {
     authenticated: boolean,
   ): Promise<Record<string, string>> {
     return {
+      // json unless the request says otherwise, as a picture upload does
+      'Content-Type': 'application/json',
       ...(headers as Record<string, string> | undefined),
       ...(authenticated ? await this.getAuthHeader() : {}),
-      'Content-Type': 'application/json',
     };
   }
 

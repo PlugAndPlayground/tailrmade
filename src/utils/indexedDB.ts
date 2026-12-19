@@ -1,5 +1,6 @@
 import Dexie from 'dexie';
 import { SerializedGraph, AccessType } from './interfaces';
+import type { AppListingText } from './appListingFormat';
 
 export interface StoredGraph {
   id: string;
@@ -10,6 +11,14 @@ export interface StoredGraph {
   graphData: SerializedGraph;
   owner: string;
   isRemote: boolean;
+  /**
+   * The listing shown when the app's link is shared (src/utils/
+   * appListingFormat.ts). Kept beside graphData so downloads and content
+   * links leave it out.
+   */
+  listing?: AppListingText;
+  /** the listing's 1200x630 jpeg */
+  listingImage?: Blob;
 }
 
 export interface Settings {

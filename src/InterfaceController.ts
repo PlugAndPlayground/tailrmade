@@ -79,6 +79,7 @@ export enum ListenEvent {
   NodeStatusChanged, // data = { nodeId: string } - a node's error/warning/custom status changed
   NodeDetailPopoverRequested, // data = { nodeId: string; kind: 'status' | 'comment'; x: number; y: number } | null - open the pinned detail popover, or null to close it
   SubtitleChanged, // data = Caption[] - every caption shown over the canvas
+  GraphListingChanged, // data = undefined - the current app's listing (title, description, picture) changed
 }
 
 type InterfaceEventListener = (data: any, event: ListenEvent) => void;

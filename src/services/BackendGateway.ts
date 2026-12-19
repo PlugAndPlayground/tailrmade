@@ -13,9 +13,11 @@ import type {
   AccountDataExport,
   MetadataListResult,
   QuotaInfo,
+  RemoteAppListing,
   StoredItem,
   StoredItemMetadata,
 } from './BackendApiClient';
+import type { AppListingText } from '../utils/appListingFormat';
 
 export class BackendGateway {
   private static gateway: BackendGateway | undefined;
@@ -167,6 +169,44 @@ export class BackendGateway {
     type: StorageType,
   ): Promise<boolean> {
     return FirebaseAppHandler.getInstance().deleteItem(itemId, location, type);
+  }
+
+  getGraphListing(
+    itemId: string,
+    location: string,
+  ): Promise<RemoteAppListing | null> {
+    return FirebaseAppHandler.getInstance().getGraphListing(itemId, location);
+  }
+
+  setGraphListing(
+    itemId: string,
+    location: string,
+    text: AppListingText,
+  ): Promise<boolean> {
+    return FirebaseAppHandler.getInstance().setGraphListing(
+      itemId,
+      location,
+      text,
+    );
+  }
+
+  getGraphListingImage(itemId: string, location: string): Promise<Blob | null> {
+    return FirebaseAppHandler.getInstance().getGraphListingImage(
+      itemId,
+      location,
+    );
+  }
+
+  setGraphListingImage(
+    itemId: string,
+    location: string,
+    image: Blob | null,
+  ): Promise<boolean> {
+    return FirebaseAppHandler.getInstance().setGraphListingImage(
+      itemId,
+      location,
+      image,
+    );
   }
 
   deleteGraph(itemId: string, location: string): Promise<void> {

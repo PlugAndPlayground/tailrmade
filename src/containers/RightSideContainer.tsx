@@ -12,6 +12,7 @@ import PolylineIcon from '@mui/icons-material/Polyline';
 import SquareIcon from '@mui/icons-material/Square';
 import NodeInspectorContainer from './NodeInspectorContainer';
 import { InfoContent, SourceContent } from '../components/SourceContent';
+import { InspectorSection } from '../components/InspectorSection';
 import { DashboardInspectorWrapper } from '../components/dashboard/DashboardInspectorWrapper';
 import PPGraph from '../classes/GraphClass';
 import { NodeArrayContainer } from './NodeArrayContainer';
@@ -95,11 +96,14 @@ const RightSideContainerInner: React.FC<RightSideContainerProps> = ({
             chrome - and it stays reachable outside edit mode, where widgets
             render in their disabled state and cannot be judged */}
         <ThemeSettings />
-        <SourceContent
-          header="App Configuration"
-          editable={true}
-          source={PPGraph.currentGraph}
-        />
+        <InspectorSection data-cy="app-configuration" title="App Configuration">
+          <SourceContent
+            header="App Configuration"
+            editable={true}
+            source={PPGraph.currentGraph}
+            embedded
+          />
+        </InspectorSection>
       </Stack>
     );
   }, [PPGraph.currentGraph]);

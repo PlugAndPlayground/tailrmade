@@ -1,4 +1,9 @@
 import * as PIXI from 'pixi.js';
+import {
+  AppListingText,
+  isListingImage,
+  normalizeListingText,
+} from '../utils/appListingFormat';
 import { Viewport } from 'pixi-viewport';
 import { hri } from 'human-readable-ids';
 import { v4 as uuid } from 'uuid';
@@ -178,9 +183,13 @@ export default class PPGraph {
   name: string;
   location: string;
   owner: string;
-  date: Date;
+  /** when the app was last saved; unset for an app never saved */
+  date?: Date;
   isRemote: boolean;
   access: AccessType = DEFAULT_ACCESS;
+  // set through PPStorage.updateCurrentGraphListing, which also stores them
+  listing: AppListingText = {};
+  listingImage?: Blob;
 
   tempConnection: PIXI.Graphics;
   selection: PPSelection;
@@ -329,6 +338,8 @@ export default class PPGraph {
       owner: string;
       date: Date;
       isRemote: boolean;
+      listing: AppListingText;
+      listingImage: Blob;
     }> = {},
   ): void {
     // Set with defaults, allowing overrides
@@ -337,8 +348,13 @@ export default class PPGraph {
     this.location = metadata.location ?? DEFAULT_LOCATION;
     this.access = metadata.access ?? DEFAULT_ACCESS;
     this.owner = metadata.owner ?? 'unknown';
-    this.date = metadata.date ?? new Date();
+    this.date = metadata.date;
     this.isRemote = metadata.isRemote ?? false;
+    // also arrives in files and content links, so only a real listing counts
+    this.listing = normalizeListingText(metadata.listing) ?? {};
+    this.listingImage = isListingImage(metadata.listingImage)
+      ? metadata.listingImage
+      : undefined;
   }
 
   async notifyUserDataChanged(alsoOnLoad: boolean): Promise<void> {
@@ -1557,6 +1573,8 @@ export default class PPGraph {
       date: new Date(),
       owner: this.owner,
       isRemote: this.isRemote,
+      listing: this.listing,
+      listingImage: this.listingImage,
     };
   }
 

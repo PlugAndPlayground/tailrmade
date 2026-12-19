@@ -34,6 +34,14 @@ import { collectAppRisks } from './classes/NodeRisk';
 import { getGraphSource } from './services/graphSource';
 import { getAppFingerprint, rememberAppApproval } from './services/appTrust';
 import { appRisksAccepted, pendingAppRun } from './services/appExecution';
+import {
+  AppListingChanges,
+  AppListingText,
+  isEmptyListingText,
+  isListingImage,
+  listingTextKey,
+  normalizeListingText,
+} from './utils/appListingFormat';
 
 (window as any).__PIXI_INSPECTOR_GLOBAL_HOOK__ &&
   (window as any).__PIXI_INSPECTOR_GLOBAL_HOOK__.register({ PIXI: PIXI });
@@ -314,9 +322,15 @@ export default class PPStorage {
   }
 
   getDownloadReadyGraph(graph: StoredGraph, compressed: boolean): string {
+    // the listing lives beside the app, not in files and links
+    const {
+      listing: _listing,
+      listingImage: _listingImage,
+      ...withoutListing
+    } = graph;
     let stringifiedGraph = compressed
-      ? JSON.stringify(graph)
-      : JSON.stringify(graph, null, 2);
+      ? JSON.stringify(withoutListing)
+      : JSON.stringify(withoutListing, null, 2);
     if (compressed) {
       return compressString(stringifiedGraph);
     } else {
@@ -389,6 +403,8 @@ export default class PPStorage {
           graph.location,
           'graph',
         );
+        // its listing went with it
+        this.forgetCloudListing(this.cloudListingKey(graph));
         console.log('Removed graph from cloud');
       }
     } catch (error) {
@@ -656,8 +672,20 @@ export default class PPStorage {
     }
   }
 
-  async updateGraph(newName: string, access: AccessType, location: string) {
+  /**
+   * @param listing changes to the app's listing (title, description,
+   * picture); stored first, so that a rename takes them along
+   */
+  async updateGraph(
+    newName: string,
+    access: AccessType,
+    location: string,
+    listing: AppListingChanges = {},
+  ) {
     const graph = PPGraph.currentGraph;
+    if (Object.keys(listing).length > 0) {
+      await this.updateCurrentGraphListing(listing);
+    }
     let changed =
       graph.name !== newName ||
       graph.location !== location ||
@@ -666,6 +694,248 @@ export default class PPStorage {
 
     if (changed) {
       await this.saveGraphAction(false, newName, location);
+    }
+  }
+
+  /** whether the current app is the user's to change */
+  isCurrentGraphOwner(): boolean {
+    const graph = PPGraph.currentGraph;
+    return (
+      !graph.isRemote ||
+      graph.owner === BackendGateway.getInstance().getCurrentUserId()
+    );
+  }
+
+  private canReachCloudListing(): boolean {
+    return (
+      CLOUD_MODE &&
+      BackendGateway.getInstance().getIsLoggedIn() &&
+      this.isCurrentGraphOwner()
+    );
+  }
+
+  /**
+   * Whether the current app may have a cloud copy. An app saved to the cloud
+   * from this session still says isRemote false, so the preference counts.
+   */
+  private async mayBeInCloud(): Promise<boolean> {
+    if (!this.canReachCloudListing()) return false;
+    if (PPGraph.currentGraph.isRemote) return true;
+    return Boolean(
+      (await BackendGateway.getInstance().getUserPreferences())?.saveInCloud,
+    );
+  }
+
+  /**
+   * Changes the current app's listing (title, description, picture) and
+   * stores it wherever the app is stored. An app never saved keeps it until
+   * its first save. Returns whether it was stored.
+   */
+  async updateCurrentGraphListing(
+    changes: AppListingChanges,
+  ): Promise<boolean> {
+    const graph = PPGraph.currentGraph;
+    const merged: AppListingText = { ...graph.listing };
+    if (changes.title !== undefined) merged.title = changes.title;
+    if (changes.description !== undefined) {
+      merged.description = changes.description;
+    }
+    const text = normalizeListingText(merged);
+    if (!text || (changes.image != null && !isListingImage(changes.image))) {
+      InterfaceController.showSnackBar(
+        'This title, description or picture cannot be stored.',
+        { variant: 'error' },
+      );
+      return false;
+    }
+    const textChanged = listingTextKey(text) !== listingTextKey(graph.listing);
+    const imageChanged =
+      changes.image !== undefined &&
+      (changes.image ?? undefined) !== graph.listingImage;
+    const { name, location } = graph;
+    const key = this.cloudListingKey(graph);
+    if (textChanged || imageChanged) graph.listing = text;
+    if (imageChanged) graph.listingImage = changes.image ?? undefined;
+    // Keep explicit removals as pending work, including when the local write
+    // or an earlier part of the cloud update fails.
+    if (this.canReachCloudListing()) {
+      if (textChanged) this.pendingListingTexts.set(key, text);
+      if (imageChanged) {
+        this.pendingListingImages.set(key, graph.listingImage ?? null);
+      }
+    }
+    if (textChanged || imageChanged) {
+      InterfaceController.notifyListeners(
+        ListenEvent.GraphListingChanged,
+        undefined,
+      );
+    }
+    try {
+      // updates nothing for an app not saved yet
+      await this.db.graphs_data.update(graph.id, {
+        listing: graph.listing,
+        listingImage: graph.listingImage,
+      });
+      // An app not in the cloud yet takes it along on its first cloud save.
+      if (await this.mayBeInCloud()) {
+        const pendingText = this.pendingListingTexts.get(key);
+        if (pendingText) {
+          await this.storeCloudListingText(name, location, pendingText);
+        }
+        if (this.pendingListingImages.has(key)) {
+          await this.storeCloudListingImage(
+            name,
+            location,
+            this.pendingListingImages.get(key)!,
+          );
+        }
+      }
+      return true;
+    } catch (error) {
+      console.error('Could not store the listing', error);
+      InterfaceController.showSnackBar(
+        'Could not store the link preview. Please try again.',
+        { variant: 'error' },
+      );
+      return false;
+    }
+  }
+
+  private cloudListingKey({
+    name,
+    location,
+  }: {
+    name: string;
+    location: string;
+  }): string {
+    return [
+      BackendGateway.getInstance().getCurrentUserId(),
+      location,
+      name,
+    ].join(';;');
+  }
+
+  private forgetCloudListing(key: string): void {
+    this.cloudListingTexts.delete(key);
+    this.cloudListingImages.delete(key);
+    this.pendingListingTexts.delete(key);
+    this.pendingListingImages.delete(key);
+  }
+
+  /**
+   * Stores the listing text in the cloud and remembers what the cloud copy
+   * now has. Failed writes and missing cloud copies stay pending, so the
+   * next edit or cloud save can retry them.
+   */
+  private async storeCloudListingText(
+    name: string,
+    location: string,
+    text: AppListingText,
+  ): Promise<void> {
+    const key = this.cloudListingKey({ name, location });
+    this.pendingListingTexts.set(key, text);
+    if (
+      await BackendGateway.getInstance().setGraphListing(name, location, text)
+    ) {
+      this.cloudListingTexts.set(key, text);
+      if (this.pendingListingTexts.get(key) === text) {
+        this.pendingListingTexts.delete(key);
+      }
+    }
+  }
+
+  /** As storeCloudListingText, for the picture; null removes it. */
+  private async storeCloudListingImage(
+    name: string,
+    location: string,
+    image: Blob | null,
+  ): Promise<void> {
+    const key = this.cloudListingKey({ name, location });
+    this.pendingListingImages.set(key, image);
+    if (
+      await BackendGateway.getInstance().setGraphListingImage(
+        name,
+        location,
+        image,
+      )
+    ) {
+      this.cloudListingImages.set(key, image ?? undefined);
+      if (this.pendingListingImages.get(key) === image) {
+        this.pendingListingImages.delete(key);
+      }
+    }
+  }
+
+  /**
+   * Restores a cloud app's listing from the session cache or the backend.
+   * Pending edits take precedence, including empty text and removed pictures.
+   */
+  async fetchCurrentGraphListing(): Promise<void> {
+    const graph = PPGraph.currentGraph;
+    if (!graph.isRemote || !this.canReachCloudListing()) return;
+    const {
+      id,
+      name,
+      location,
+      listing: initialText,
+      listingImage: initialImage,
+    } = graph;
+    const key = this.cloudListingKey(graph);
+    try {
+      if (
+        !this.cloudListingTexts.has(key) ||
+        !this.cloudListingImages.has(key)
+      ) {
+        const gateway = BackendGateway.getInstance();
+        const listing = await gateway.getGraphListing(name, location);
+        if (!listing) return; // no cloud copy
+        const text = normalizeListingText(listing) ?? {};
+        const image = listing.imageUpdatedAt
+          ? ((await gateway.getGraphListingImage(name, location)) ?? undefined)
+          : undefined;
+        // A write completed while fetching knows the newer cloud value.
+        if (!this.cloudListingTexts.has(key)) {
+          this.cloudListingTexts.set(key, text);
+        }
+        if (!this.cloudListingImages.has(key)) {
+          this.cloudListingImages.set(key, image);
+        }
+      }
+      // The graph object is reused when apps open. Its listing identity also
+      // changes on edits, so a late fetch cannot undo a removal or a reload.
+      if (
+        PPGraph.currentGraph !== graph ||
+        graph.id !== id ||
+        graph.name !== name ||
+        graph.location !== location ||
+        graph.listing !== initialText ||
+        graph.listingImage !== initialImage
+      )
+        return;
+      const text =
+        this.pendingListingTexts.get(key) ??
+        this.cloudListingTexts.get(key) ??
+        {};
+      const image = this.pendingListingImages.has(key)
+        ? this.pendingListingImages.get(key)
+        : this.cloudListingImages.get(key);
+      let changed = false;
+      if (isEmptyListingText(graph.listing) && !isEmptyListingText(text)) {
+        graph.listing = text;
+        changed = true;
+      }
+      if (!graph.listingImage && image) {
+        graph.listingImage = image;
+        changed = true;
+      }
+      if (changed) {
+        InterfaceController.notifyListeners(
+          ListenEvent.GraphListingChanged,
+          undefined,
+        );
+      }
+    } catch (error) {
+      console.warn('Could not fetch the listing', error);
     }
   }
 
@@ -700,15 +970,49 @@ export default class PPStorage {
       graph.access,
       graph.date.toISOString(),
     );
+    const renamed = oldName !== graph.name || oldLocation !== graph.location;
+    // The listing is stored beside the app on its own, as the owner changes
+    // it. A new cloud copy, name or location starts without one, and an app
+    // opened from this device may never have had it uploaded. Send what the
+    // cloud copy is not known to have, so routine saves upload nothing.
+    const key = this.cloudListingKey(graph);
+    const text = graph.listing ?? {};
+    const knownText = this.cloudListingTexts.get(key);
+    const knowsImage = this.cloudListingImages.has(key);
+    try {
+      if (
+        this.pendingListingTexts.has(key) ||
+        (knownText !== undefined
+          ? listingTextKey(knownText) !== listingTextKey(text)
+          : !isEmptyListingText(text))
+      ) {
+        await this.storeCloudListingText(graph.name, graph.location, text);
+      }
+      if (
+        this.pendingListingImages.has(key) ||
+        (knowsImage
+          ? this.cloudListingImages.get(key) !== graph.listingImage
+          : graph.listingImage !== undefined)
+      ) {
+        await this.storeCloudListingImage(
+          graph.name,
+          graph.location,
+          graph.listingImage ?? null,
+        );
+      }
+    } catch (error) {
+      console.warn('Could not store the listing', error);
+    }
     // if we didnt save new and stuff changed then delete the old graph
-    if (
-      !saveNew &&
-      (oldName !== graph.name || oldLocation !== graph.location)
-    ) {
+    if (!saveNew && renamed) {
       await BackendGateway.getInstance().deleteItem(
         oldName,
         oldLocation,
         'graph',
+      );
+      // its listing went with it
+      this.forgetCloudListing(
+        this.cloudListingKey({ name: oldName, location: oldLocation }),
       );
     }
 
@@ -728,6 +1032,9 @@ export default class PPStorage {
     const SAVING_GRAPH_SPINNER_MESSAGE = 'Saving app';
     InterfaceController.showSpinner(SAVING_GRAPH_SPINNER_MESSAGE);
     try {
+      // A cloud app opens without its listing even when its editor is closed.
+      // Restore it before taking the snapshot that will be saved or renamed.
+      await this.fetchCurrentGraphListing();
       const storedGraph = PPGraph.currentGraph.getSerializedStoredGraph();
       // Bind trust to the snapshot being saved, even if editing continues during IO.
       // Saving is not a decision about risks: an app still waiting for its
@@ -803,6 +1110,7 @@ export default class PPStorage {
       if (setAsCurrentGraph) {
         PPGraph.currentGraph.name = newName;
         PPGraph.currentGraph.location = location;
+        PPGraph.currentGraph.date = savedDate;
         PPStorage.getInstance().dateOfLastGraphLoaded = savedDate;
         InterfaceController.notifyListeners(
           ListenEvent.GraphChanged,
@@ -872,7 +1180,7 @@ export default class PPStorage {
       name: graph.name,
       location: graph.location || DEFAULT_LOCATION,
       owner: graph.owner || 'unknown',
-      date: graph.date,
+      date: graph.date ?? new Date(),
       access: graph.access || DEFAULT_ACCESS,
       isRemote: graph.isRemote || false,
     };
@@ -1025,6 +1333,15 @@ export default class PPStorage {
   }
 
   static viewport: Viewport; // WARNING, HACK, this should not be saved, TODO improve
+  /**
+   * What each cloud app's listing is known to have, by owner, location and
+   * name, as this session stored or fetched it: its text
+   * and its picture. Lets cloud saves skip uploading what is already there.
+   */
+  private cloudListingTexts = new Map<string, AppListingText>();
+  private cloudListingImages = new Map<string, Blob | undefined>();
+  private pendingListingTexts = new Map<string, AppListingText>();
+  private pendingListingImages = new Map<string, Blob | null>();
   private db: GraphDatabase; // spent a lot of effort making this private, if you want to do something with it, please go through this class
   private static instance: PPStorage;
 }

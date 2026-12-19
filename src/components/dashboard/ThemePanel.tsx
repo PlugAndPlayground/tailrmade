@@ -2,7 +2,6 @@ import React from 'react';
 import {
   Accordion,
   AccordionDetails,
-  AccordionSummary,
   Alert,
   Box,
   Button,
@@ -41,6 +40,7 @@ import {
   resetThemeToken,
 } from './themeActions';
 import { FormWrapper, StyledFormLabel } from './SettingsControls';
+import { InspectorSectionSummary } from '../InspectorSection';
 
 // The roles shown as a preset's identity in the picker. Not a preview of the
 // app - switching is instant and non-destructive, so the creator's own UI is
@@ -311,68 +311,41 @@ export const ThemeSettings: React.FC = () => {
       data-cy="theme-panel"
       disableGutters
       square
-      sx={{ bgcolor: 'background.paper', '&::before': { display: 'none' } }}
+      sx={{ bgcolor: 'background.medium', '&::before': { display: 'none' } }}
     >
-      <AccordionSummary
-        // MUI points the icon DOWN when collapsed and rotates it up when
-        // open, which reads as "already expanded, nothing inside". Flip it to
-        // the disclosure-triangle convention - right when closed, down when
-        // open - and move it ahead of the label, so the whole row matches the
-        // groups nested inside it.
-        sx={{
-          px: 1,
-          flexDirection: 'row',
-          gap: 0.5,
-          '& .MuiAccordionSummary-content': { my: 0.5 },
-        }}
-      >
-        <ExpandMoreIcon
-          fontSize="small"
-          sx={{
-            alignSelf: 'center',
-            color: 'text.secondary',
-            transition: 'transform 0.15s',
-            transform: 'rotate(-90deg)',
-            '.Mui-expanded > &': { transform: 'none' },
-          }}
-        />
-        <Stack
-          direction="row"
-          sx={{ alignItems: 'center', gap: 1, flex: 1, minWidth: 0 }}
-        >
-          <Typography variant="subtitle2">App theme</Typography>
-          {/* readable while collapsed: which preset is in force, and whether
+      <InspectorSectionSummary>
+        <Typography variant="subtitle2">App theme</Typography>
+        {/* readable while collapsed: which preset is in force, and whether
               anything has been changed away from it */}
-          <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-            {resolved.presetId}
-            {` · ${resolved.followsSystem ? `system (${resolved.mode})` : resolved.mode}`}
-          </Typography>
-          {overrides.length > 0 && (
-            <Chip
-              size="small"
-              label={`${overrides.length} changed`}
-              sx={{ height: 18, fontSize: 11 }}
-            />
-          )}
-          {/* the closed row still shows something OF the theme, so the box
+        <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+          {resolved.presetId}
+          {` · ${resolved.followsSystem ? `system (${resolved.mode})` : resolved.mode}`}
+        </Typography>
+        {overrides.length > 0 && (
+          <Chip
+            size="small"
+            label={`${overrides.length} changed`}
+            sx={{ height: 18, fontSize: 11 }}
+          />
+        )}
+        {/* the closed row still shows something OF the theme, so the box
               cannot read as empty - and the swatches change as you switch
               preset, which is the clearest hint that there is more in here */}
-          <Stack direction="row" sx={{ gap: 0.375, flex: 'none' }}>
-            {IDENTITY_ROLES.map((role) => (
-              <Box
-                key={role}
-                sx={{
-                  width: 12,
-                  height: 12,
-                  borderRadius: '2px',
-                  border: '1px solid rgba(128, 128, 128, 0.4)',
-                  background: tokens[role],
-                }}
-              />
-            ))}
-          </Stack>
+        <Stack direction="row" sx={{ gap: 0.375, flex: 'none' }}>
+          {IDENTITY_ROLES.map((role) => (
+            <Box
+              key={role}
+              sx={{
+                width: 12,
+                height: 12,
+                borderRadius: '2px',
+                border: '1px solid rgba(128, 128, 128, 0.4)',
+                background: tokens[role],
+              }}
+            />
+          ))}
         </Stack>
-      </AccordionSummary>
+      </InspectorSectionSummary>
       <AccordionDetails sx={{ px: 0.5, pt: 0 }}>
         {overrides.length > 0 && (
           <Alert
