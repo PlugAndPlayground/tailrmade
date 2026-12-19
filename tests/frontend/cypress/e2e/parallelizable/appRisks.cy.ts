@@ -1082,7 +1082,7 @@ describe('app risk review', () => {
       email: 'jane@example.com',
     });
     cy.get('[data-cy="app-risk-source"]')
-      .should('contain', 'Published by')
+      .should('contain', 'Self-reported publisher name')
       .and('contain', 'Jane Doe')
       .and('contain', 'jane@example.com');
     cy.get('[aria-label="Verified Tailrmade"]').should('not.exist');
