@@ -51,6 +51,13 @@ describe('Webcam node', () => {
       );
     });
 
+    // a picture from the camera never comes from the web
+    doWithTestController(async (tc) => {
+      await tc.addNode('Image', 'photo', 400, 0);
+      await tc.connectNodesByID('cam', 'photo', 'Image', 'Image');
+      expect(tc.getNodeByID('photo').getRisks()).to.have.length(0);
+    });
+
     let tracks: MediaStreamTrack[] = [];
     doWithTestController(async (tc) => {
       tracks = liveTracks(tc, 'cam');
@@ -138,6 +145,32 @@ describe('Webcam node', () => {
         managedTextureCount(tc),
         'no texture is created per frame',
       ).to.be.at.most(startTextures + 1);
+    });
+
+    // the shader keeps drawing while Mirror flips and the camera goes off:
+    // the Texture it holds is never destroyed under it
+    doWithTestController(async (tc) => {
+      tc.setNodeInputValue('cam', 'Mirror', false);
+      await tc.executeNodeByID('cam');
+    });
+    cy.wait(500);
+    doWithTestController(async (tc) => {
+      const texture = tc.getNodeOutputValue('cam', 'Texture').Image;
+      tc.setNodeInputValue('cam', 'Mirror', true);
+      await tc.executeNodeByID('cam');
+      tc.setNodeInputValue('cam', 'Active', false);
+      await tc.executeNodeByID('cam');
+      expect(tc.getNodeOutputValue('cam', 'Texture').Image).to.equal(texture);
+      expect(texture.destroyed).to.equal(false);
+    });
+    cy.wait(500);
+    doWithTestController((tc) => {
+      expect(tc.doesNodeHaveError('shader')).to.equal(false);
+      tc.setNodeInputValue('cam', 'Active', true);
+      return tc.executeNodeByID('cam');
+    });
+    shouldWithTestController((tc) => {
+      expect(tc.getNodeOutputValue('cam', 'Status')).to.equal('on');
     });
 
     // unplugged, the frames stop going out

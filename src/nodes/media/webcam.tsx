@@ -5,6 +5,8 @@ import { ErrorBoundary } from 'react-error-boundary';
 import ErrorFallback from '../../components/ErrorFallback';
 import PPGraph from '../../classes/GraphClass';
 import PPSocket from '../../classes/SocketClass';
+import type { StaticValue } from '../../classes/StaticValue';
+import { UNKNOWN_STATIC_VALUE } from '../../classes/StaticValue';
 import HybridNode2, {
   HybridWidgetContentProps,
 } from '../../classes/HybridNode2';
@@ -13,6 +15,7 @@ import { CameraRisk, NodeRisk } from '../../classes/NodeRisk';
 import { NodeExecutionError } from '../../classes/ErrorClass';
 import { TRgba } from '../../utils/color';
 import {
+  DEFAULT_IMAGE,
   NODE_TYPE_COLOR,
   SIMPLE_SIZE_OPTIONS,
   SOCKET_TYPE,
@@ -69,14 +72,13 @@ type FrameCallbackVideo = HTMLVideoElement & {
   cancelVideoFrameCallback?: (handle: number) => void;
 };
 
-/** What exists while the camera runs: one video element, one texture. */
+/** What exists while the camera runs: one video element and its texture. */
 interface LiveVideo {
   stream: MediaStream;
   video: FrameCallbackVideo;
+  // internal: only ever drawn into the node's output texture
   texture: PIXI.Texture;
-  // mirrored copy for Shader and other texture users, made only when wired
-  mirrored?: PIXI.RenderTexture;
-  mirrorSprite?: PIXI.Sprite;
+  sprite: PIXI.Sprite;
   frameHandle?: number;
   frameKind?: 'video' | 'animation';
   lastFallbackFrame: number;
@@ -95,7 +97,13 @@ export class Webcam extends HybridNode2 {
     webcamTextureName,
   ]);
   private imagePush = new LivePush(this, [webcamImageName]);
-  private lastImage = '';
+  // the same placeholder as every image output until the first picture
+  private lastImage: string = DEFAULT_IMAGE;
+  // What Texture and Graphics hand out. It lives as long as the node, so
+  // nothing downstream ever holds a texture that was destroyed under it:
+  // each camera frame is copied in (mirrored if asked), and it's black
+  // while the camera is off.
+  private outputTexture?: PIXI.RenderTexture;
 
   /** For tests and the frame rate check: frames handed downstream so far. */
   get framesPushed(): number {
@@ -119,7 +127,7 @@ export class Webcam extends HybridNode2 {
 
 - **Stream** is the live camera, for Record and other nodes that take a media stream. It isn't saved with the app.
 - **Graphics** draws the live picture, for Draw combine or Get image from graphic.
-- **Texture** is the live picture for **Draw shader**: wire it into the shader's Images input.
+- **Texture** is the live picture for **Draw shader**: wire it into the shader's Images input. It stays the same texture while the camera is off, black, so a shader keeps working.
 - **Image** is a still picture, taken on **Capture** and every **Capture every** seconds.
 - **Status** is one of off, asking, on, denied, unsupported or error, so an app can show a fallback.
 
@@ -132,6 +140,17 @@ Nodes wired to Graphics and Texture update with every new camera frame. The came
 
   public getRisks(): NodeRisk[] {
     return [new CameraRisk()];
+  }
+
+  // Image is only ever a picture taken here, as a data: URL, or empty, so the
+  // app review can tell an Image node wired to it loads nothing from the web.
+  public getStaticOutputData(name: string): StaticValue {
+    if (name !== webcamImageName) return UNKNOWN_STATIC_VALUE;
+    const value = this.getOutputData(webcamImageName);
+    return typeof value === 'string' &&
+      (value === '' || value.startsWith('data:image/'))
+      ? { known: true, value }
+      : UNKNOWN_STATIC_VALUE;
   }
 
   public getColor(): TRgba {
@@ -244,9 +263,13 @@ Nodes wired to Graphics and Texture update with every new camera frame. The came
     output[webcamWidthName] = live?.video.videoWidth ?? 0;
     output[webcamHeightName] = live?.video.videoHeight ?? 0;
     output[webcamImageName] = this.lastImage;
-    output[webcamTextureName] = live
-      ? { Image: this.getTextureForOutput(Boolean(input[webcamMirrorName])) }
-      : {};
+    const outputTexture = this.getOutputTexture();
+    if (live?.video.videoWidth) {
+      this.copyFrame(live, Boolean(input[webcamMirrorName]));
+    } else {
+      this.clearOutput();
+    }
+    output[webcamTextureName] = { Image: outputTexture };
     const graphics: DeferredPixiTypeInterface = {
       drawFunction: async (container) => this.drawLive(container),
     };
@@ -316,6 +339,7 @@ Nodes wired to Graphics and Texture update with every new camera frame. The came
       stream,
       video,
       texture,
+      sprite: new PIXI.Sprite(texture),
       lastFallbackFrame: 0,
     };
     this.live = live;
@@ -323,9 +347,6 @@ Nodes wired to Graphics and Texture update with every new camera frame. The came
     const onSize = (): void => {
       if (this.live !== live || !video.videoWidth) return;
       source.resize(video.videoWidth, video.videoHeight);
-      if (live.mirrored) {
-        live.mirrored.resize(video.videoWidth, video.videoHeight);
-      }
       void this.executeOptimizedChain();
     };
     video.addEventListener('loadedmetadata', onSize);
@@ -343,9 +364,9 @@ Nodes wired to Graphics and Texture update with every new camera frame. The came
     this.cancelFrame(live);
     live.video.srcObject = null;
     live.video.remove();
-    live.mirrorSprite?.destroy();
-    live.mirrored?.destroy(true);
+    live.sprite.destroy();
     live.texture.destroy(true);
+    this.clearOutput();
   }
 
   private scheduleFrame(live: LiveVideo): void {
@@ -389,51 +410,46 @@ Nodes wired to Graphics and Texture update with every new camera frame. The came
       return;
     }
     live.texture.source.update();
-    if (live.mirrored && !live.mirrored.destroyed) {
-      this.renderMirrored(live);
-    }
+    this.copyFrame(live, Boolean(this.getInputData(webcamMirrorName)));
     this.framePush.push();
   }
 
-  private getTextureForOutput(mirror: boolean): PIXI.Texture {
-    const live = this.live!;
-    if (!mirror) {
-      live.mirrorSprite?.destroy();
-      live.mirrored?.destroy(true);
-      live.mirrorSprite = undefined;
-      live.mirrored = undefined;
-      return live.texture;
+  private getOutputTexture(): PIXI.RenderTexture {
+    if (!this.outputTexture || this.outputTexture.destroyed) {
+      this.outputTexture = PIXI.RenderTexture.create({ width: 2, height: 2 });
+      this.clearOutput();
     }
-    if (!live.mirrored || live.mirrored.destroyed) {
-      const width = live.video.videoWidth || 1;
-      const height = live.video.videoHeight || 1;
-      live.mirrored = PIXI.RenderTexture.create({ width, height });
-      live.mirrorSprite = new PIXI.Sprite(live.texture);
-      if (live.video.videoWidth) this.renderMirrored(live);
-    }
-    return live.mirrored;
+    return this.outputTexture;
   }
 
-  private renderMirrored(live: LiveVideo): void {
-    const sprite = live.mirrorSprite!;
-    const width = live.video.videoWidth;
-    sprite.scale.set(-1, 1);
-    sprite.x = width;
+  private copyFrame(live: LiveVideo, mirror: boolean): void {
+    const target = this.getOutputTexture();
+    const { videoWidth: width, videoHeight: height } = live.video;
+    if (target.width !== width || target.height !== height) {
+      target.resize(width, height);
+    }
+    live.sprite.scale.set(mirror ? -1 : 1, 1);
+    live.sprite.x = mirror ? width : 0;
     PPGraph.currentGraph.app.renderer.render({
-      container: sprite,
-      target: live.mirrored!,
+      container: live.sprite,
+      target,
+      clear: true,
+    });
+  }
+
+  private clearOutput(): void {
+    if (!this.outputTexture || this.outputTexture.destroyed) return;
+    PPGraph.currentGraph.app.renderer.render({
+      container: new PIXI.Container(),
+      target: this.outputTexture,
+      clear: true,
+      clearColor: [0, 0, 0, 1],
     });
   }
 
   private async drawLive(container: PIXI.Container): Promise<void> {
-    const live = this.live;
-    if (!live || !live.video.videoWidth) return;
-    const sprite = new PIXI.Sprite(live.texture);
-    if (this.getInputData(webcamMirrorName)) {
-      sprite.scale.x = -1;
-      sprite.x = live.video.videoWidth;
-    }
-    container.addChild(sprite);
+    if (!this.live?.video.videoWidth) return;
+    container.addChild(new PIXI.Sprite(this.getOutputTexture()));
   }
 
   // --- still pictures --------------------------------------------------------
@@ -484,6 +500,8 @@ Nodes wired to Graphics and Texture update with every new camera frame. The came
     this.unsubscribeDevices?.();
     this.tearDownLiveVideo();
     this.media.dispose();
+    this.outputTexture?.destroy(true);
+    this.outputTexture = undefined;
   }
 
   public getWidgetContent(

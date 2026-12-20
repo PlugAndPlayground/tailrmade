@@ -272,9 +272,13 @@ export class Shader extends DRAW_Base implements TextureMirrorSource {
       if (sampler) images[0][0] = sampler;
     }
 
-    const uniforms: Record<string, any> = JSON.parse(
-      JSON.stringify(input[inputUniformName] ?? {}),
-    );
+    // a linked Uniforms input is saved empty, so before its source has run
+    // (an app paused behind its review) it can hold anything
+    const givenUniforms = input[inputUniformName];
+    const uniforms: Record<string, any> =
+      givenUniforms && typeof givenUniforms === 'object'
+        ? JSON.parse(JSON.stringify(givenUniforms))
+        : {};
     uniforms['time'] = { value: currTime, type: 'f32' };
     uniforms['width'] = { value: width, type: 'f32' };
     uniforms['height'] = { value: height, type: 'f32' };
