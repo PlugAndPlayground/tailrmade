@@ -1,0 +1,229 @@
+import {
+  doWithTestController,
+  openNewGraph,
+  serializedNode,
+  serializedSocket,
+  shouldWithTestController,
+} from '../helpers';
+
+// Chrome runs with --use-fake-device-for-media-stream and
+// --use-fake-ui-for-media-stream (see cypress.config.ts): a synthetic camera
+// picture and a microphone that beeps, granted without a prompt.
+
+const managedTextureCount = (tc: any): number =>
+  tc.getGraph().app.renderer.texture.managedTextures.length;
+
+const liveTracks = (tc: any, nodeId: string): MediaStreamTrack[] =>
+  tc.getNodeByID(nodeId).media.stream?.getTracks() ?? [];
+
+describe('Webcam node', () => {
+  beforeEach(() => {
+    openNewGraph();
+  });
+
+  it('stays off until Active is switched on', () => {
+    doWithTestController(async (tc) => {
+      await tc.addNode('Webcam', 'cam', 0, 0);
+      await tc.executeNodeByID('cam');
+      expect(tc.getNodeOutputValue('cam', 'Status')).to.equal('off');
+      expect((tc.getNodeByID('cam') as any).media.stream).to.equal(undefined);
+    });
+    cy.contains('Camera off — switch on Active').should('exist');
+  });
+
+  it('runs the camera, takes a picture and stops when removed', () => {
+    doWithTestController(async (tc) => {
+      await tc.addNode('Webcam', 'cam', 0, 0);
+      tc.setNodeInputValue('cam', 'Active', true);
+      await tc.executeNodeByID('cam');
+    });
+    shouldWithTestController((tc) => {
+      expect(tc.getNodeOutputValue('cam', 'Status')).to.equal('on');
+      expect(tc.getNodeOutputValue('cam', 'Width')).to.be.greaterThan(0);
+      expect(tc.getNodeOutputValue('cam', 'Height')).to.be.greaterThan(0);
+    });
+    cy.get('[data-cy="media-in-use"]').should('exist');
+
+    doWithTestController(async (tc) => {
+      await (tc.getNodeByID('cam') as any).captureImage();
+      expect(tc.getNodeOutputValue('cam', 'Image')).to.match(
+        /^data:image\/jpeg;base64,/,
+      );
+    });
+
+    let tracks: MediaStreamTrack[] = [];
+    doWithTestController(async (tc) => {
+      tracks = liveTracks(tc, 'cam');
+      expect(tracks.length).to.be.greaterThan(0);
+      await tc.removeNode('cam');
+    });
+    cy.then(() => {
+      expect(tracks.every((track) => track.readyState === 'ended')).to.equal(
+        true,
+      );
+    });
+    cy.get('[data-cy="webcam-hidden-video"]').should('not.exist');
+  });
+
+  it('switches off and back on without a second stream', () => {
+    doWithTestController(async (tc) => {
+      await tc.addNode('Webcam', 'cam', 0, 0);
+      tc.setNodeInputValue('cam', 'Active', true);
+      await tc.executeNodeByID('cam');
+    });
+    shouldWithTestController((tc) => {
+      expect(tc.getNodeOutputValue('cam', 'Status')).to.equal('on');
+    });
+    let first: MediaStreamTrack[] = [];
+    doWithTestController(async (tc) => {
+      first = liveTracks(tc, 'cam');
+      tc.setNodeInputValue('cam', 'Active', false);
+      await tc.executeNodeByID('cam');
+      expect(tc.getNodeOutputValue('cam', 'Status')).to.equal('off');
+      expect(first.every((track) => track.readyState === 'ended')).to.equal(
+        true,
+      );
+      tc.setNodeInputValue('cam', 'Active', true);
+      await tc.executeNodeByID('cam');
+    });
+    shouldWithTestController((tc) => {
+      expect(tc.getNodeOutputValue('cam', 'Status')).to.equal('on');
+    });
+    cy.get('[data-cy="webcam-hidden-video"]').should('have.length', 1);
+  });
+
+  it('drives Draw shader live, one texture, no backlog', () => {
+    doWithTestController(async (tc) => {
+      await tc.addNode('Webcam', 'cam', 0, 0);
+      await tc.addNode('Shader', 'shader', 400, 0);
+      await tc.connectNodesByID('cam', 'shader', 'Texture', 'Images');
+      tc.setNodeInputValue('shader', 'Width', 320);
+      tc.setNodeInputValue('shader', 'Height', 180);
+      tc.setNodeInputValue('cam', 'Active', true);
+      await tc.executeNodeByID('cam');
+    });
+    shouldWithTestController((tc) => {
+      expect(tc.getNodeOutputValue('cam', 'Status')).to.equal('on');
+      expect((tc.getNodeByID('cam') as any).framesPushed).to.be.greaterThan(10);
+    });
+
+    let startFrames = 0;
+    let startShaderRuns = 0;
+    let startTextures = 0;
+    let startTime = 0;
+    doWithTestController((tc) => {
+      startFrames = (tc.getNodeByID('cam') as any).framesPushed;
+      startShaderRuns = (tc.getNodeByID('shader') as any).debug_timesExecuted;
+      startTextures = managedTextureCount(tc);
+      startTime = performance.now();
+    });
+    cy.wait(4000);
+    doWithTestController((tc) => {
+      const seconds = (performance.now() - startTime) / 1000;
+      const cam = tc.getNodeByID('cam') as any;
+      const frames = cam.framesPushed - startFrames;
+      const shaderRuns =
+        (tc.getNodeByID('shader') as any).debug_timesExecuted - startShaderRuns;
+      const fps = frames / seconds;
+      cy.log(
+        `pushed ${fps.toFixed(1)} fps, shader ran ${(shaderRuns / seconds).toFixed(1)}/s, skipped ${cam.framesSkipped}, textures ${startTextures} → ${managedTextureCount(tc)}`,
+      );
+      // the fake camera delivers 30 fps; software GL in CI is slower
+      expect(fps, 'frames pushed per second').to.be.greaterThan(5);
+      expect(shaderRuns, 'shader runs once per pushed frame').to.be.within(
+        frames - 2,
+        frames + 2,
+      );
+      expect(
+        managedTextureCount(tc),
+        'no texture is created per frame',
+      ).to.be.at.most(startTextures + 1);
+    });
+
+    // unplugged, the frames stop going out
+    doWithTestController(async (tc) => {
+      await tc.disconnectLink('shader', 'Images');
+      startFrames = (tc.getNodeByID('cam') as any).framesPushed;
+    });
+    cy.wait(500);
+    doWithTestController((tc) => {
+      expect((tc.getNodeByID('cam') as any).framesPushed).to.equal(startFrames);
+    });
+  });
+});
+
+describe('Microphone node', () => {
+  beforeEach(() => {
+    openNewGraph();
+  });
+
+  it('measures the level of the fake tone and stops when switched off', () => {
+    doWithTestController(async (tc) => {
+      await tc.addNode('Microphone', 'mic', 0, 0);
+      await tc.addNode('Add', 'sum', 400, 0);
+      await tc.connectNodesByID('mic', 'sum', 'Level');
+      tc.setNodeInputValue('mic', 'Active', true);
+      await tc.executeNodeByID('mic');
+    });
+    shouldWithTestController((tc) => {
+      expect(tc.getNodeOutputValue('mic', 'Status')).to.equal('on');
+    });
+    // the fake microphone beeps, so the level has to move at some point
+    shouldWithTestController((tc) => {
+      expect(tc.getNodeOutputValue('mic', 'Level')).to.be.greaterThan(0.05);
+    }, 10000);
+    cy.get('[data-cy="microphone-meter"]').should('exist');
+
+    doWithTestController(async (tc) => {
+      const tracks = liveTracks(tc, 'mic');
+      tc.setNodeInputValue('mic', 'Active', false);
+      await tc.executeNodeByID('mic');
+      expect(tc.getNodeOutputValue('mic', 'Status')).to.equal('off');
+      expect(tracks.every((track) => track.readyState === 'ended')).to.equal(
+        true,
+      );
+    });
+  });
+});
+
+describe('Media nodes in the app review', () => {
+  beforeEach(() => {
+    openNewGraph();
+  });
+
+  it('lists the camera and microphone, without turning either on', () => {
+    let loading: Promise<boolean>;
+    doWithTestController((tc) => {
+      const graph = tc.getGraph();
+      const stored = graph.getSerializedStoredGraph();
+      stored.name = 'Media review test';
+      stored.graphData.nodes = [
+        serializedNode('webcam', 'cam', [
+          serializedSocket('Active', true, 'BooleanType'),
+        ]),
+        serializedNode(
+          'microphone',
+          'mic',
+          [serializedSocket('Active', true, 'BooleanType')],
+          { x: 400, y: 0 },
+        ),
+      ] as any;
+      stored.graphData.links = [];
+      loading = graph.configure(stored);
+    });
+    cy.then(() => loading).should('equal', true);
+    cy.get('[data-cy="risk-details"][data-risk-kind="camera"]').should(
+      'contain',
+      'Use your camera',
+    );
+    cy.get('[data-cy="risk-details"][data-risk-kind="microphone"]').should(
+      'contain',
+      'Use your microphone',
+    );
+    // nothing runs before the review is accepted, so no prompt either
+    doWithTestController((tc) => {
+      expect((tc.getNodeByID('cam') as any).media.status).to.equal('off');
+      expect((tc.getNodeByID('mic') as any).media.status).to.equal('off');
+    });
+  });
+});

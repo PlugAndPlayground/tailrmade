@@ -28,6 +28,8 @@ import KeyIcon from '@mui/icons-material/Key';
 import PublicIcon from '@mui/icons-material/Public';
 import OpenInNewIcon from '@mui/icons-material/OpenInNew';
 import ComputerIcon from '@mui/icons-material/Computer';
+import VideocamOutlinedIcon from '@mui/icons-material/VideocamOutlined';
+import MicNoneOutlinedIcon from '@mui/icons-material/MicNoneOutlined';
 import StorageIcon from '@mui/icons-material/Storage';
 import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
 import CloudOutlinedIcon from '@mui/icons-material/CloudOutlined';

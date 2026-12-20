@@ -40,6 +40,8 @@ const getNodeCategories = () => ({
   video: require('./draw/video'),
   image: require('./image/image'),
   screenshot: require('./image/screenshot'),
+  webcam: require('./media/webcam'),
+  microphone: require('./media/microphone'),
   json: require('./data/json'),
   logViewer: require('./logViewer'),
   macro: require('./macro/macro'),

@@ -1,0 +1,557 @@
+import React, { useEffect, useRef, useSyncExternalStore } from 'react';
+import * as PIXI from 'pixi.js';
+import { Box, Typography } from '@mui/material';
+import { ErrorBoundary } from 'react-error-boundary';
+import ErrorFallback from '../../components/ErrorFallback';
+import PPGraph from '../../classes/GraphClass';
+import PPSocket from '../../classes/SocketClass';
+import HybridNode2, {
+  HybridWidgetContentProps,
+} from '../../classes/HybridNode2';
+import UpdateBehaviourClass from '../../classes/UpdateBehaviourClass';
+import { CameraRisk, NodeRisk } from '../../classes/NodeRisk';
+import { NodeExecutionError } from '../../classes/ErrorClass';
+import { TRgba } from '../../utils/color';
+import {
+  NODE_TYPE_COLOR,
+  SIMPLE_SIZE_OPTIONS,
+  SOCKET_TYPE,
+  TRIGGER_TYPE_OPTIONS,
+} from '../../utils/constants';
+import { BooleanType } from '../datatypes/booleanType';
+import {
+  DeferredPixiType,
+  DeferredPixiTypeInterface,
+} from '../datatypes/deferredPixiType';
+import { DynamicEnumType } from '../datatypes/dynamicEnumType';
+import { EnumType } from '../datatypes/enumType';
+import { ImageResourceMapType } from '../datatypes/imageResourceMapType';
+import { ImageType } from '../datatypes/imageType';
+import { MediaStreamType } from '../datatypes/mediaStreamType';
+import { NumberType } from '../datatypes/numberType';
+import { StringType } from '../datatypes/stringType';
+import { TriggerType } from '../datatypes/triggerType';
+import { LivePush } from './livePush';
+import { MediaInput, sharedMediaDevices } from './mediaDevices';
+import {
+  CAMERA_RESOLUTIONS,
+  DEFAULT_CAMERA_RESOLUTION,
+  DEFAULT_DEVICE_LABEL,
+  buildVideoConstraints,
+  getDeviceOptions,
+} from './mediaHelpers';
+import { MediaStatusOverlay } from './mediaStatusOverlay';
+
+export const webcamActiveName = 'Active';
+export const webcamCameraName = 'Camera';
+export const webcamResolutionName = 'Resolution';
+export const webcamMirrorName = 'Mirror';
+export const webcamCaptureName = 'Capture';
+export const webcamCaptureEveryName = 'Capture every';
+export const webcamCaptureSizeName = 'Capture size';
+
+export const webcamStreamName = 'Stream';
+export const webcamGraphicsName = 'Graphics';
+export const webcamTextureName = 'Texture';
+export const webcamImageName = 'Image';
+export const webcamWidthName = 'Width';
+export const webcamHeightName = 'Height';
+export const webcamStatusName = 'Status';
+
+// a webcam photo is a photo: jpeg is a tenth of the png size at no visible cost
+const SNAPSHOT_TYPE = 'image/jpeg';
+const SNAPSHOT_QUALITY = 0.92;
+// without requestVideoFrameCallback we can't see new frames, so cap the guess
+const FALLBACK_FRAME_MS = 1000 / 30;
+
+type FrameCallbackVideo = HTMLVideoElement & {
+  requestVideoFrameCallback?: (callback: () => void) => number;
+  cancelVideoFrameCallback?: (handle: number) => void;
+};
+
+/** What exists while the camera runs: one video element, one texture. */
+interface LiveVideo {
+  stream: MediaStream;
+  video: FrameCallbackVideo;
+  texture: PIXI.Texture;
+  // mirrored copy for Shader and other texture users, made only when wired
+  mirrored?: PIXI.RenderTexture;
+  mirrorSprite?: PIXI.Sprite;
+  frameHandle?: number;
+  frameKind?: 'video' | 'animation';
+  lastFallbackFrame: number;
+}
+
+export class Webcam extends HybridNode2 {
+  readonly media = new MediaInput('camera');
+  private live?: LiveVideo;
+  private unsubscribeMedia?: () => void;
+  private unsubscribeDevices?: () => void;
+  private captureTimer?: number;
+  private captureEverySeconds = 0;
+  private hiddenByTab = false;
+  private framePush = new LivePush(this, [
+    webcamGraphicsName,
+    webcamTextureName,
+  ]);
+  private imagePush = new LivePush(this, [webcamImageName]);
+  private lastImage = '';
+
+  /** For tests and the frame rate check: frames handed downstream so far. */
+  get framesPushed(): number {
+    return this.framePush.pushed;
+  }
+
+  get framesSkipped(): number {
+    return this.framePush.skipped;
+  }
+
+  public getName(): string {
+    return 'Webcam';
+  }
+
+  public getDescription(): string {
+    return 'Shows your camera live, for filters, snapshots and recordings';
+  }
+
+  public getDocs(): string {
+    return `Switch **Active** on to start the camera. The browser asks for permission the first time; nothing is asked while Active is off, so opening an app never turns your camera on by itself.
+
+- **Stream** is the live camera, for Record and other nodes that take a media stream. It isn't saved with the app.
+- **Graphics** draws the live picture, for Draw combine or Get image from graphic.
+- **Texture** is the live picture for **Draw shader**: wire it into the shader's Images input.
+- **Image** is a still picture, taken on **Capture** and every **Capture every** seconds.
+- **Status** is one of off, asking, on, denied, unsupported or error, so an app can show a fallback.
+
+Nodes wired to Graphics and Texture update with every new camera frame. The camera stops when Active goes off, the node is removed, the app is closed or the tab is hidden.`;
+  }
+
+  public getTags(): string[] {
+    return ['Media'].concat(super.getTags());
+  }
+
+  public getRisks(): NodeRisk[] {
+    return [new CameraRisk()];
+  }
+
+  public getColor(): TRgba {
+    return TRgba.fromString(NODE_TYPE_COLOR.INPUT);
+  }
+
+  public getUpdateBehaviour(): UpdateBehaviourClass {
+    return new UpdateBehaviourClass(true, true, false, 1000, this);
+  }
+
+  public getDefaultNodeWidth(): number {
+    return 320;
+  }
+
+  public getDefaultNodeHeight(): number {
+    return Math.max(this.getMinNodeHeight(), 240);
+  }
+
+  protected getDefaultIO(): PPSocket[] {
+    return [
+      new PPSocket(SOCKET_TYPE.IN, webcamActiveName, new BooleanType(), false),
+      new PPSocket(
+        SOCKET_TYPE.IN,
+        webcamCameraName,
+        new DynamicEnumType(
+          () =>
+            getDeviceOptions(
+              sharedMediaDevices.getDevices('camera'),
+              'camera',
+            ).map((text) => ({ text })),
+          () => void this.executeOptimizedChain(),
+        ),
+        DEFAULT_DEVICE_LABEL,
+        false,
+      ),
+      new PPSocket(
+        SOCKET_TYPE.IN,
+        webcamResolutionName,
+        new EnumType(CAMERA_RESOLUTIONS.map(({ text }) => ({ text }))),
+        DEFAULT_CAMERA_RESOLUTION,
+        false,
+      ),
+      new PPSocket(
+        SOCKET_TYPE.IN,
+        webcamMirrorName,
+        new BooleanType(),
+        true,
+        false,
+      ),
+      new PPSocket(
+        SOCKET_TYPE.TRIGGER,
+        webcamCaptureName,
+        new TriggerType(TRIGGER_TYPE_OPTIONS[0].text, 'captureImage'),
+        0,
+      ),
+      new PPSocket(
+        SOCKET_TYPE.IN,
+        webcamCaptureEveryName,
+        new NumberType(false, 0, 60),
+        0,
+        false,
+      ),
+      new PPSocket(
+        SOCKET_TYPE.IN,
+        webcamCaptureSizeName,
+        new EnumType(SIMPLE_SIZE_OPTIONS, undefined, true),
+        SIMPLE_SIZE_OPTIONS[1].text,
+        false,
+      ),
+      new PPSocket(SOCKET_TYPE.OUT, webcamStreamName, new MediaStreamType()),
+      new PPSocket(SOCKET_TYPE.OUT, webcamGraphicsName, new DeferredPixiType()),
+      new PPSocket(
+        SOCKET_TYPE.OUT,
+        webcamTextureName,
+        new ImageResourceMapType(),
+      ),
+      new PPSocket(SOCKET_TYPE.OUT, webcamImageName, new ImageType()),
+      new PPSocket(SOCKET_TYPE.OUT, webcamWidthName, new NumberType(true), 0),
+      new PPSocket(SOCKET_TYPE.OUT, webcamHeightName, new NumberType(true), 0),
+      new PPSocket(SOCKET_TYPE.OUT, webcamStatusName, new StringType(), 'off'),
+    ];
+  }
+
+  protected async onExecute(
+    input: Record<string, unknown>,
+    output: Record<string, unknown>,
+  ): Promise<void> {
+    this.listenOnce();
+    const active = Boolean(input[webcamActiveName]) && !this.hiddenByTab;
+    this.media.apply(
+      active,
+      buildVideoConstraints(
+        sharedMediaDevices.getDevices('camera'),
+        String(input[webcamCameraName] ?? DEFAULT_DEVICE_LABEL),
+        String(input[webcamResolutionName] ?? DEFAULT_CAMERA_RESOLUTION),
+      ),
+    );
+    this.syncLiveVideo();
+    this.setCaptureEvery(Number(input[webcamCaptureEveryName]) || 0);
+
+    const { status, message } = this.media.getSnapshot();
+    if (status === 'denied' || status === 'error') {
+      this.setStatus(new NodeExecutionError(message ?? status));
+    }
+
+    const live = this.live;
+    output[webcamStreamName] = live?.stream;
+    output[webcamStatusName] =
+      status === 'on' && !live?.video.videoWidth ? 'asking' : status;
+    output[webcamWidthName] = live?.video.videoWidth ?? 0;
+    output[webcamHeightName] = live?.video.videoHeight ?? 0;
+    output[webcamImageName] = this.lastImage;
+    output[webcamTextureName] = live
+      ? { Image: this.getTextureForOutput(Boolean(input[webcamMirrorName])) }
+      : {};
+    const graphics: DeferredPixiTypeInterface = {
+      drawFunction: async (container) => this.drawLive(container),
+    };
+    output[webcamGraphicsName] = graphics;
+
+    await super.onExecute(input, output);
+  }
+
+  private listenOnce(): void {
+    if (this.unsubscribeMedia) return;
+    // the camera comes up (or fails) after the prompt, outside any execution
+    this.unsubscribeMedia = this.media.subscribe(() => {
+      if (!this.destroyed) void this.executeOptimizedChain();
+    });
+    this.unsubscribeDevices = sharedMediaDevices.onDevicesChanged(() =>
+      this.redraw(),
+    );
+    document.addEventListener('visibilitychange', this.onVisibilityChange);
+  }
+
+  private onVisibilityChange = (): void => {
+    const hidden = document.visibilityState === 'hidden';
+    if (hidden === this.hiddenByTab) return;
+    this.hiddenByTab = hidden;
+    // stop on hide, start again on show if Active is still on
+    void this.executeOptimizedChain();
+  };
+
+  // --- the live video and its texture ----------------------------------------
+
+  private syncLiveVideo(): void {
+    const stream = this.media.stream;
+    if (this.live && this.live.stream === stream) return;
+    this.tearDownLiveVideo();
+    if (!stream) return;
+
+    const video = document.createElement('video') as FrameCallbackVideo;
+    video.muted = true;
+    video.playsInline = true;
+    video.autoplay = true;
+    video.setAttribute('playsinline', '');
+    video.setAttribute('muted', '');
+    // Safari pauses media elements that aren't in the document
+    Object.assign(video.style, {
+      position: 'fixed',
+      left: '0',
+      top: '0',
+      width: '1px',
+      height: '1px',
+      opacity: '0',
+      pointerEvents: 'none',
+    });
+    video.dataset.cy = 'webcam-hidden-video';
+    document.body.appendChild(video);
+    video.srcObject = stream;
+
+    // our own source: Pixi's loader would call video.load() and its ticker
+    // would update on its own; the frame loop below does both instead
+    const source = new PIXI.VideoSource({
+      resource: video,
+      autoLoad: false,
+      autoPlay: false,
+    });
+    source.autoUpdate = false;
+    const texture = new PIXI.Texture({ source });
+    const live: LiveVideo = {
+      stream,
+      video,
+      texture,
+      lastFallbackFrame: 0,
+    };
+    this.live = live;
+
+    const onSize = (): void => {
+      if (this.live !== live || !video.videoWidth) return;
+      source.resize(video.videoWidth, video.videoHeight);
+      if (live.mirrored) {
+        live.mirrored.resize(video.videoWidth, video.videoHeight);
+      }
+      void this.executeOptimizedChain();
+    };
+    video.addEventListener('loadedmetadata', onSize);
+    video.addEventListener('resize', onSize);
+    video.play().catch(() => {
+      // autoplay of a muted inline video is allowed; a failure shows as no picture
+    });
+    this.scheduleFrame(live);
+  }
+
+  private tearDownLiveVideo(): void {
+    const live = this.live;
+    if (!live) return;
+    this.live = undefined;
+    this.cancelFrame(live);
+    live.video.srcObject = null;
+    live.video.remove();
+    live.mirrorSprite?.destroy();
+    live.mirrored?.destroy(true);
+    live.texture.destroy(true);
+  }
+
+  private scheduleFrame(live: LiveVideo): void {
+    if (typeof live.video.requestVideoFrameCallback === 'function') {
+      live.frameKind = 'video';
+      live.frameHandle = live.video.requestVideoFrameCallback(() =>
+        this.onFrame(live),
+      );
+    } else {
+      live.frameKind = 'animation';
+      live.frameHandle = requestAnimationFrame((now) => {
+        if (now - live.lastFallbackFrame < FALLBACK_FRAME_MS - 2) {
+          this.scheduleFrame(live);
+          return;
+        }
+        live.lastFallbackFrame = now;
+        this.onFrame(live);
+      });
+    }
+  }
+
+  private cancelFrame(live: LiveVideo): void {
+    if (live.frameHandle === undefined) return;
+    if (live.frameKind === 'video') {
+      live.video.cancelVideoFrameCallback?.(live.frameHandle);
+    } else {
+      cancelAnimationFrame(live.frameHandle);
+    }
+    live.frameHandle = undefined;
+  }
+
+  /** Once per new camera frame (at most once per display frame). */
+  private onFrame(live: LiveVideo): void {
+    live.frameHandle = undefined;
+    if (this.live !== live || this.destroyed) return;
+    this.scheduleFrame(live);
+    if (!live.video.videoWidth || !this.framePush.hasListeners()) return;
+    if (this.framePush.busy) {
+      // the chain is still on the last frame: skip this one, don't queue it
+      this.framePush.skipped += 1;
+      return;
+    }
+    live.texture.source.update();
+    if (live.mirrored && !live.mirrored.destroyed) {
+      this.renderMirrored(live);
+    }
+    this.framePush.push();
+  }
+
+  private getTextureForOutput(mirror: boolean): PIXI.Texture {
+    const live = this.live!;
+    if (!mirror) {
+      live.mirrorSprite?.destroy();
+      live.mirrored?.destroy(true);
+      live.mirrorSprite = undefined;
+      live.mirrored = undefined;
+      return live.texture;
+    }
+    if (!live.mirrored || live.mirrored.destroyed) {
+      const width = live.video.videoWidth || 1;
+      const height = live.video.videoHeight || 1;
+      live.mirrored = PIXI.RenderTexture.create({ width, height });
+      live.mirrorSprite = new PIXI.Sprite(live.texture);
+      if (live.video.videoWidth) this.renderMirrored(live);
+    }
+    return live.mirrored;
+  }
+
+  private renderMirrored(live: LiveVideo): void {
+    const sprite = live.mirrorSprite!;
+    const width = live.video.videoWidth;
+    sprite.scale.set(-1, 1);
+    sprite.x = width;
+    PPGraph.currentGraph.app.renderer.render({
+      container: sprite,
+      target: live.mirrored!,
+    });
+  }
+
+  private async drawLive(container: PIXI.Container): Promise<void> {
+    const live = this.live;
+    if (!live || !live.video.videoWidth) return;
+    const sprite = new PIXI.Sprite(live.texture);
+    if (this.getInputData(webcamMirrorName)) {
+      sprite.scale.x = -1;
+      sprite.x = live.video.videoWidth;
+    }
+    container.addChild(sprite);
+  }
+
+  // --- still pictures --------------------------------------------------------
+
+  captureImage = async (): Promise<void> => {
+    const video = this.live?.video;
+    if (!video?.videoWidth) return;
+    const scale =
+      (SIMPLE_SIZE_OPTIONS.find(
+        (option) => option.text === this.getInputData(webcamCaptureSizeName),
+      )?.value as number | undefined) ?? 0.5;
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(video.videoWidth * scale));
+    canvas.height = Math.max(1, Math.round(video.videoHeight * scale));
+    const context = canvas.getContext('2d')!;
+    // the picture matches what the preview shows
+    if (this.getInputData(webcamMirrorName)) {
+      context.translate(canvas.width, 0);
+      context.scale(-1, 1);
+    }
+    context.drawImage(video, 0, 0, canvas.width, canvas.height);
+    this.lastImage = canvas.toDataURL(SNAPSHOT_TYPE, SNAPSHOT_QUALITY);
+    this.setOutputData(webcamImageName, this.lastImage);
+    this.imagePush.push();
+  };
+
+  private setCaptureEvery(seconds: number): void {
+    const wanted = this.live ? Math.max(0, seconds) : 0;
+    if (wanted === this.captureEverySeconds) return;
+    this.captureEverySeconds = wanted;
+    window.clearInterval(this.captureTimer);
+    this.captureTimer = undefined;
+    if (wanted > 0) {
+      this.captureTimer = window.setInterval(() => {
+        // a capture still being used downstream is not replaced yet
+        if (!this.imagePush.busy) void this.captureImage();
+      }, wanted * 1000);
+    }
+  }
+
+  // --- lifecycle ---------------------------------------------------------------
+
+  onRemoved(): void {
+    super.onRemoved();
+    document.removeEventListener('visibilitychange', this.onVisibilityChange);
+    window.clearInterval(this.captureTimer);
+    this.unsubscribeMedia?.();
+    this.unsubscribeDevices?.();
+    this.tearDownLiveVideo();
+    this.media.dispose();
+  }
+
+  public getWidgetContent(
+    props: HybridWidgetContentProps<Webcam>,
+  ): React.ReactElement {
+    return <WebcamView {...props} />;
+  }
+}
+
+const WebcamView: React.FC<HybridWidgetContentProps<Webcam>> = ({
+  node,
+  ...props
+}) => {
+  const { status, stream, message } = useSyncExternalStore(
+    node.media.subscribe,
+    node.media.getSnapshot,
+  );
+  const videoRef = useRef<HTMLVideoElement>(null);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    if (video.srcObject !== (stream ?? null)) video.srcObject = stream ?? null;
+    if (stream) video.play().catch(() => {});
+  }, [stream]);
+
+  return (
+    <ErrorBoundary FallbackComponent={ErrorFallback}>
+      <Box
+        sx={{
+          position: 'relative',
+          width: '100%',
+          height: '100%',
+          bgcolor: '#000',
+          overflow: 'hidden',
+        }}
+      >
+        <video
+          ref={videoRef}
+          muted
+          playsInline
+          autoPlay
+          data-cy="webcam-preview"
+          style={{
+            display: stream ? 'block' : 'none',
+            width: '100%',
+            height: '100%',
+            objectFit: 'contain',
+            transform: props[webcamMirrorName] ? 'scaleX(-1)' : undefined,
+            pointerEvents: 'none',
+          }}
+        />
+        <MediaStatusOverlay
+          kind="camera"
+          status={status}
+          message={message}
+          offText="Camera off — switch on Active"
+          deviceLabel={stream?.getVideoTracks()[0]?.label}
+        />
+        {!stream && (
+          <Typography
+            variant="caption"
+            sx={{ position: 'absolute', bottom: 4, left: 8, color: '#888' }}
+          >
+            {String(props[webcamResolutionName] ?? '')}
+          </Typography>
+        )}
+      </Box>
+    </ErrorBoundary>
+  );
+};
