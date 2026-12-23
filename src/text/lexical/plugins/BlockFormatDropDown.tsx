@@ -96,7 +96,9 @@ export function BlockFormatDropDown({
           placement="bottom-start"
         >
           <Paper>
-            <MenuList autoFocusItem>
+            {/* no autoFocusItem: focus moving into the portalled menu blurs the
+                editor, which closes the inline toolbar before the click lands */}
+            <MenuList>
               {Object.entries(blockTypeToBlockName).map(
                 ([type, { name, icon: Icon, action, shortcut }]) => (
                   <MenuItem

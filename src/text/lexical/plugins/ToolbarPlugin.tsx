@@ -647,7 +647,12 @@ function ToolbarPlugin({
     (event: React.MouseEvent<HTMLDivElement>) => {
       const target = event.target as HTMLElement | null;
 
-      if (target?.closest('button,[role="button"],[role="combobox"]')) {
+      // the block format menu is portalled, but React bubbles its events here
+      if (
+        target?.closest(
+          'button,[role="button"],[role="combobox"],[role="menuitem"]',
+        )
+      ) {
         event.preventDefault();
       }
     },
