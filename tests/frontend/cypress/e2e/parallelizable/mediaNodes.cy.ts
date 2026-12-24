@@ -106,6 +106,36 @@ describe('Webcam node', () => {
     doWithTestController((tc) => {
       expect(tc.doesNodeHaveError('combine')).to.equal(false);
     });
+
+    // an app page draws each Pixi widget with its own renderer, which can't
+    // read pixels that only live on the canvas's GPU context
+    doWithTestController(async (tc) => {
+      const graphApp = tc.getGraph().app;
+      const Application = graphApp.constructor;
+      const Container = graphApp.stage.constructor;
+      const pageApp = new Application();
+      await pageApp.init({ width: 64, height: 64, backgroundAlpha: 0 });
+      try {
+        const container = new Container();
+        await tc
+          .getNodeOutputValue('cam', 'Graphics')
+          .drawFunction(container, undefined, {});
+        expect(container.children.length).to.equal(1);
+        container.width = 64;
+        container.height = 64;
+        const { pixels } = pageApp.renderer.extract.pixels(container);
+        let opaque = 0;
+        for (let i = 3; i < pixels.length; i += 4) {
+          if (pixels[i] > 0) opaque += 1;
+        }
+        expect(
+          opaque,
+          'the picture reaches a second renderer',
+        ).to.be.greaterThan((64 * 64) / 2);
+      } finally {
+        pageApp.destroy(true);
+      }
+    });
   });
 
   it('switches off and back on without a second stream', () => {
