@@ -326,7 +326,8 @@ Nodes wired to Graphics and Texture update with every new camera frame. The came
     }
     output[webcamTextureName] = { Image: outputTexture };
     const graphics: DeferredPixiTypeInterface = {
-      drawFunction: async (container) => this.drawLive(container),
+      drawFunction: async (container, position) =>
+        this.drawLive(container, position),
     };
     output[webcamGraphicsName] = graphics;
 
@@ -532,7 +533,10 @@ Nodes wired to Graphics and Texture update with every new camera frame. The came
     source.update();
   }
 
-  private async drawLive(container: PIXI.Container): Promise<void> {
+  private async drawLive(
+    container: PIXI.Container,
+    position?: PIXI.PointData,
+  ): Promise<void> {
     const live = this.live;
     if (!live?.video.videoWidth) return;
     const texture = this.getGraphicsTexture();
@@ -543,7 +547,10 @@ Nodes wired to Graphics and Texture update with every new camera frame. The came
         Boolean(this.getInputData(webcamMirrorName)),
       );
     }
-    container.addChild(new PIXI.Sprite(texture));
+    const sprite = new PIXI.Sprite(texture);
+    // where a parent such as Combine objects places it: its layout and padding
+    sprite.position.set(position?.x ?? 0, position?.y ?? 0);
+    container.addChild(sprite);
   }
 
   // --- still pictures --------------------------------------------------------

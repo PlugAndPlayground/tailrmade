@@ -107,6 +107,34 @@ describe('Webcam node', () => {
       expect(tc.doesNodeHaveError('combine')).to.equal(false);
     });
 
+    // Combine places the picture: padding moves it
+    doWithTestController(async (tc) => {
+      const graphApp = tc.getGraph().app;
+      const Container = graphApp.stage.constructor;
+      const cameraTexture = (tc.getNodeByID('cam') as any).graphicsTexture;
+      const pictureAt = async () => {
+        const container = new Container();
+        await tc
+          .getNodeOutputValue('combine', 'Graphics')
+          .drawFunction(container, undefined, {});
+        const find = (node: any): any =>
+          node.texture === cameraTexture
+            ? node
+            : node.children?.map(find).find(Boolean);
+        const picture = find(container);
+        expect(picture, 'the camera picture is drawn').to.not.equal(undefined);
+        const { x, y } = picture.getGlobalPosition();
+        container.destroy({ children: true });
+        return { x, y };
+      };
+      const before = await pictureAt();
+      tc.setNodeInputValue('combine', 'Padding', 40);
+      await tc.executeNodeByID('combine');
+      const after = await pictureAt();
+      expect(after.x - before.x).to.equal(40);
+      expect(after.y - before.y).to.equal(40);
+    });
+
     // an app page draws each Pixi widget with its own renderer, which can't
     // read pixels that only live on the canvas's GPU context
     doWithTestController(async (tc) => {
