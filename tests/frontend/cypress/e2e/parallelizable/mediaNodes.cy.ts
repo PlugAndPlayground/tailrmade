@@ -39,8 +39,10 @@ describe('Webcam node', () => {
     });
     shouldWithTestController((tc) => {
       expect(tc.getNodeOutputValue('cam', 'Status')).to.equal('on');
-      expect(tc.getNodeOutputValue('cam', 'Width')).to.be.greaterThan(0);
-      expect(tc.getNodeOutputValue('cam', 'Height')).to.be.greaterThan(0);
+      const details = tc.getNodeOutputValue('cam', 'Details');
+      expect(details.width).to.be.greaterThan(0);
+      expect(details.height).to.be.greaterThan(0);
+      expect(details.mirrored).to.equal(true);
     });
     cy.get('[data-cy="media-in-use"]').should('exist');
 
@@ -70,6 +72,40 @@ describe('Webcam node', () => {
       );
     });
     cy.get('[data-cy="webcam-hidden-video"]').should('not.exist');
+  });
+
+  it('keeps secondary outputs hidden until asked for', () => {
+    doWithTestController(async (tc) => {
+      await tc.addNode('Webcam', 'cam', 0, 0);
+      await tc.addNode('Microphone', 'mic', 0, 400);
+      // ReactUI comes with every node that has a React body
+      const visible = (id: string) =>
+        tc
+          .getNodeByID(id)
+          .outputSocketArray.filter(
+            (socket) => socket.visible && socket.name !== 'ReactUI',
+          )
+          .map((socket) => socket.name);
+      expect(visible('cam')).to.deep.equal(['Texture', 'Image', 'Status']);
+      expect(visible('mic')).to.deep.equal(['Level', 'Status']);
+    });
+  });
+
+  it('draws live into Combine objects, whose bounds survive a live texture', () => {
+    doWithTestController(async (tc) => {
+      await tc.addNode('Webcam', 'cam', 0, 0);
+      await tc.addNode('DRAW_Combine', 'combine', 400, 0);
+      await tc.connectNodesByID('cam', 'combine', 'Graphics');
+      tc.setNodeInputValue('cam', 'Active', true);
+      await tc.executeNodeByID('cam');
+    });
+    shouldWithTestController((tc) => {
+      expect(tc.getNodeOutputValue('cam', 'Status')).to.equal('on');
+    });
+    cy.wait(1000);
+    doWithTestController((tc) => {
+      expect(tc.doesNodeHaveError('combine')).to.equal(false);
+    });
   });
 
   it('switches off and back on without a second stream', () => {

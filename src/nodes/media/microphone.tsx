@@ -160,6 +160,8 @@ Turn **Echo cancellation** and **Noise suppression** off for music: they're made
         SOCKET_TYPE.OUT,
         microphoneStreamName,
         new MediaStreamType(),
+        undefined,
+        false,
       ),
       new PPSocket(
         SOCKET_TYPE.OUT,
@@ -172,6 +174,7 @@ Turn **Echo cancellation** and **Noise suppression** off for music: they're made
         microphoneSpectrumName,
         new ArrayType(),
         [],
+        false,
       ),
       new PPSocket(
         SOCKET_TYPE.OUT,

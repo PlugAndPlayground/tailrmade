@@ -30,6 +30,7 @@ import { DynamicEnumType } from '../datatypes/dynamicEnumType';
 import { EnumType } from '../datatypes/enumType';
 import { ImageResourceMapType } from '../datatypes/imageResourceMapType';
 import { ImageType } from '../datatypes/imageType';
+import { JSONType } from '../datatypes/jsonType';
 import { MediaStreamType } from '../datatypes/mediaStreamType';
 import { NumberType } from '../datatypes/numberType';
 import { StringType } from '../datatypes/stringType';
@@ -57,8 +58,7 @@ export const webcamStreamName = 'Stream';
 export const webcamGraphicsName = 'Graphics';
 export const webcamTextureName = 'Texture';
 export const webcamImageName = 'Image';
-export const webcamWidthName = 'Width';
-export const webcamHeightName = 'Height';
+export const webcamDetailsName = 'Details';
 export const webcamStatusName = 'Status';
 
 // a webcam photo is a photo: jpeg is a tenth of the png size at no visible cost
@@ -73,6 +73,36 @@ type FrameCallbackVideo = HTMLVideoElement & {
 };
 
 /** What exists while the camera runs: one video element and its texture. */
+export interface CameraDetails {
+  width: number;
+  height: number;
+  frameRate: number | null;
+  camera: string | null;
+  facingMode: string | null;
+  mirrored: boolean;
+}
+
+// What the camera delivers, read from the track rather than the request:
+// browsers pick the nearest size and rate they can
+function describeCamera(
+  live: { stream: MediaStream; video: HTMLVideoElement } | undefined,
+  mirrored: boolean,
+): CameraDetails {
+  const track = live?.stream.getVideoTracks()[0];
+  const settings = track?.getSettings?.() ?? {};
+  return {
+    width: live?.video.videoWidth ?? 0,
+    height: live?.video.videoHeight ?? 0,
+    frameRate:
+      typeof settings.frameRate === 'number'
+        ? Math.round(settings.frameRate)
+        : null,
+    camera: track?.label || null,
+    facingMode: settings.facingMode ?? null,
+    mirrored,
+  };
+}
+
 interface LiveVideo {
   stream: MediaStream;
   video: FrameCallbackVideo;
@@ -129,6 +159,7 @@ export class Webcam extends HybridNode2 {
 - **Graphics** draws the live picture, for Draw combine or Get image from graphic.
 - **Texture** is the live picture for **Draw shader**: wire it into the shader's Images input. It stays the same texture while the camera is off, black, so a shader keeps working.
 - **Image** is a still picture, taken on **Capture** and every **Capture every** seconds.
+- **Details** says what the camera actually delivers: width, height, frame rate, camera name, facing mode (user or environment, on phones) and whether the picture is mirrored. Width and height are 0 while the camera is off.
 - **Status** is one of off, asking, on, denied, unsupported or error, so an app can show a fallback.
 
 Nodes wired to Graphics and Texture update with every new camera frame. The camera stops when Active goes off, the node is removed, the app is closed or the tab is hidden.`;
@@ -220,16 +251,33 @@ Nodes wired to Graphics and Texture update with every new camera frame. The came
         SIMPLE_SIZE_OPTIONS[1].text,
         false,
       ),
-      new PPSocket(SOCKET_TYPE.OUT, webcamStreamName, new MediaStreamType()),
-      new PPSocket(SOCKET_TYPE.OUT, webcamGraphicsName, new DeferredPixiType()),
+      new PPSocket(
+        SOCKET_TYPE.OUT,
+        webcamStreamName,
+        new MediaStreamType(),
+        undefined,
+        false,
+      ),
+      new PPSocket(
+        SOCKET_TYPE.OUT,
+        webcamGraphicsName,
+        new DeferredPixiType(),
+        undefined,
+        false,
+      ),
       new PPSocket(
         SOCKET_TYPE.OUT,
         webcamTextureName,
         new ImageResourceMapType(),
       ),
       new PPSocket(SOCKET_TYPE.OUT, webcamImageName, new ImageType()),
-      new PPSocket(SOCKET_TYPE.OUT, webcamWidthName, new NumberType(true), 0),
-      new PPSocket(SOCKET_TYPE.OUT, webcamHeightName, new NumberType(true), 0),
+      new PPSocket(
+        SOCKET_TYPE.OUT,
+        webcamDetailsName,
+        new JSONType(),
+        describeCamera(undefined, false),
+        false,
+      ),
       new PPSocket(SOCKET_TYPE.OUT, webcamStatusName, new StringType(), 'off'),
     ];
   }
@@ -260,8 +308,10 @@ Nodes wired to Graphics and Texture update with every new camera frame. The came
     output[webcamStreamName] = live?.stream;
     output[webcamStatusName] =
       status === 'on' && !live?.video.videoWidth ? 'asking' : status;
-    output[webcamWidthName] = live?.video.videoWidth ?? 0;
-    output[webcamHeightName] = live?.video.videoHeight ?? 0;
+    output[webcamDetailsName] = describeCamera(
+      live,
+      Boolean(input[webcamMirrorName]),
+    );
     output[webcamImageName] = this.lastImage;
     const outputTexture = this.getOutputTexture();
     if (live?.video.videoWidth) {
