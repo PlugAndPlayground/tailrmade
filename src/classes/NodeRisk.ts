@@ -169,41 +169,33 @@ export class NetworkRisk extends NodeRisk {
   }
 }
 
-export class ExternalHtmlRisk extends NodeRisk {
-  readonly kind = 'external-html';
+// Loading from a known address on another site shows that site the visitor.
+abstract class ExternalContentRisk extends NodeRisk {
   readonly severity = 'info' as const;
+  readonly consequences = [CONSEQUENCE.revealsYouVisited] as const;
+
+  constructor(url: string) {
+    super(resolveDestination(url));
+  }
+}
+
+export class ExternalHtmlRisk extends ExternalContentRisk {
+  readonly kind = 'external-html';
   readonly title = 'Load content from other sites';
   readonly description =
     'Each site sees your IP address when it loads or is clicked.';
-  readonly consequences = [CONSEQUENCE.revealsYouVisited] as const;
-
-  constructor(url: string) {
-    super(resolveDestination(url));
-  }
 }
 
-export class ExternalImageRisk extends NodeRisk {
+export class ExternalImageRisk extends ExternalContentRisk {
   readonly kind = 'external-image';
-  readonly severity = 'info' as const;
   readonly title = 'Load images from other sites';
   readonly description = 'Each site sees your IP address when the image loads.';
-  readonly consequences = [CONSEQUENCE.revealsYouVisited] as const;
-
-  constructor(url: string) {
-    super(resolveDestination(url));
-  }
 }
 
-export class ExternalAudioRisk extends NodeRisk {
+export class ExternalAudioRisk extends ExternalContentRisk {
   readonly kind = 'external-audio';
-  readonly severity = 'info' as const;
   readonly title = 'Load audio from other sites';
   readonly description = 'Each site sees your IP address when the audio loads.';
-  readonly consequences = [CONSEQUENCE.revealsYouVisited] as const;
-
-  constructor(url: string) {
-    super(resolveDestination(url));
-  }
 }
 
 // An address only known once the app runs can carry app data to any site.

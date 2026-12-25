@@ -27,6 +27,7 @@ import { pushOutputs } from './livePush';
 import { MediaRecording } from './mediaRecording';
 import { isProblem, mediaDetails } from './mediaHelpers';
 import { mediaBodyGrabThroughSx } from './mediaStatusOverlay';
+import { ViewStore } from './viewStore';
 import {
   formatDuration,
   pickRecordingFormat,
@@ -84,27 +85,14 @@ const prefersMp4 = (): boolean => /apple/i.test(navigator.vendor ?? '');
 
 export class Recorder extends HybridNode2 {
   private recording?: MediaRecording;
-  private view: RecordView = {
+  readonly view = new ViewStore<RecordView>({
     status: canRecord() ? 'idle' : 'unsupported',
     elapsedMs: 0,
-  };
-  private viewListeners = new Set<() => void>();
+  });
   private checkedLast = false;
   // the message is about a source that was off: gone once it's on
   private missingSource = false;
   private doneCount = 0;
-
-  subscribeView = (listener: () => void): (() => void) => {
-    this.viewListeners.add(listener);
-    return () => this.viewListeners.delete(listener);
-  };
-
-  getView = (): RecordView => this.view;
-
-  private updateView(change: Partial<RecordView>): void {
-    this.view = { ...this.view, ...change };
-    this.viewListeners.forEach((listener) => listener());
-  }
 
   public getName(): string {
     return 'Record';
@@ -124,6 +112,12 @@ export class Recorder extends HybridNode2 {
 It stops by itself after **Max duration (s)** (0 for no limit), and when a wired camera or microphone goes off, including when the tab is hidden while the camera records. What was recorded until then is kept, also when the node is removed. Closing the tab loses a recording that is still running.
 
 Recordings stay in the browser of whoever made them. A shared app doesn't carry them: everyone who opens it records their own. Each recording is a new file, named after **Name** and the time; delete old ones in the file list of a player's settings.`;
+  }
+
+  // on the canvas its Record button takes the pointer and the rest drags the
+  // node, like a widget: there is nothing in the body to edit
+  public isWidget(): boolean {
+    return true;
   }
 
   public getTags(): string[] {
@@ -190,7 +184,8 @@ Recordings stay in the browser of whoever made them. A shared app doesn't carry 
         SOCKET_TYPE.OUT,
         recordDetailsName,
         new JSONType(),
-        describeRecording(this.view),
+        // runs before this node's fields exist, so there is no view yet
+        describeRecording(undefined),
         false,
       ),
     ];
@@ -205,15 +200,15 @@ Recordings stay in the browser of whoever made them. A shared app doesn't carry 
     await this.restoreLast(input[recordLastName]);
     if (this.missingSource && typeof this.getTracks() !== 'string') {
       this.missingSource = false;
-      this.updateView({ status: 'idle', message: undefined });
+      this.view.update({ status: 'idle', message: undefined });
     }
-    const { last, status, message } = this.view;
+    const { last, status, message } = this.view.state;
     if (isProblem(status)) {
       this.setStatus(new NodeExecutionError(message ?? status));
     }
     output[recordResourceName] = last?.resourceId ?? '';
     output[recordDoneName] = this.doneCount;
-    output[recordDetailsName] = describeRecording(this.view);
+    output[recordDetailsName] = describeRecording(this.view.state);
     await super.onExecute(input, output);
   }
 
@@ -221,10 +216,10 @@ Recordings stay in the browser of whoever made them. A shared app doesn't carry 
   private async restoreLast(saved: unknown): Promise<void> {
     if (this.checkedLast) return;
     this.checkedLast = true;
-    if (this.view.last || !isSavedRecording(saved)) return;
+    if (this.view.state.last || !isSavedRecording(saved)) return;
     // an app from someone else names a recording this browser never had
     if (!(await PPStorage.getInstance().hasResource(saved.resourceId))) return;
-    if (!this.view.last) this.updateView({ last: saved });
+    if (!this.view.state.last) this.view.update({ last: saved });
   }
 
   /** The tracks to record, or a message saying what is missing. */
@@ -278,7 +273,7 @@ Recordings stay in the browser of whoever made them. A shared app doesn't carry 
         maxDurationMs:
           Math.max(0, Number(this.getInputData(recordMaxDurationName)) || 0) *
           1000,
-        onTick: (elapsedMs) => this.updateView({ elapsedMs }),
+        onTick: (elapsedMs) => this.view.update({ elapsedMs }),
       });
     } catch (error) {
       await this.fail(`Recording could not start. ${errorText(error)}`);
@@ -286,7 +281,7 @@ Recordings stay in the browser of whoever made them. A shared app doesn't carry 
     }
     this.recording = recording;
     this.missingSource = false;
-    this.updateView({ status: 'recording', elapsedMs: 0, message: undefined });
+    this.view.update({ status: 'recording', elapsedMs: 0, message: undefined });
     // the name it had when it started, whatever happens to the node meanwhile
     void this.save(recording, this.getInputData(recordNameName));
     await this.executeOptimizedChain();
@@ -301,7 +296,7 @@ Recordings stay in the browser of whoever made them. A shared app doesn't carry 
     message: string,
     status: RecordStatus = 'error',
   ): Promise<void> {
-    this.updateView({ status, message });
+    this.view.update({ status, message });
     if (!this.destroyed) await this.executeOptimizedChain();
   }
 
@@ -309,9 +304,12 @@ Recordings stay in the browser of whoever made them. A shared app doesn't carry 
   private async save(recording: MediaRecording, name: unknown): Promise<void> {
     try {
       const { blob, durationMs, format } = await recording.finished;
-      this.updateView({ status: 'saving' });
+      this.view.update({ status: 'saving' });
       if (!this.destroyed) {
-        this.setOutputData(recordDetailsName, describeRecording(this.view));
+        this.setOutputData(
+          recordDetailsName,
+          describeRecording(this.view.state),
+        );
         pushOutputs(this, [recordDetailsName]);
       }
       const fileName = recordingFileName(name, format, new Date());
@@ -331,7 +329,7 @@ Recordings stay in the browser of whoever made them. A shared app doesn't carry 
         format,
       };
       this.recording = undefined;
-      this.updateView({ status: 'idle', last });
+      this.view.update({ status: 'idle', last });
       if (this.destroyed) return;
       this.setInputData(recordLastName, last);
       await this.executeOptimizedChain();
@@ -349,7 +347,7 @@ Recordings stay in the browser of whoever made them. A shared app doesn't carry 
   onRemoved(): void {
     super.onRemoved();
     this.recording?.stop();
-    this.viewListeners.clear();
+    this.view.dispose();
   }
 
   public getWidgetContent(
@@ -367,8 +365,8 @@ const RecordBody: React.FC<HybridWidgetContentProps<Recorder>> = ({
   inDashboard,
 }) => {
   const { status, elapsedMs, message, last } = useSyncExternalStore(
-    node.subscribeView,
-    node.getView,
+    node.view.subscribe,
+    node.view.getState,
   );
   const recording = status === 'recording';
   const caption =
@@ -398,7 +396,7 @@ const RecordBody: React.FC<HybridWidgetContentProps<Recorder>> = ({
           gap: 1,
           p: 1,
           boxSizing: 'border-box',
-          ...mediaBodyGrabThroughSx(Boolean(inDashboard)),
+          ...mediaBodyGrabThroughSx(node, Boolean(inDashboard)),
         }}
       >
         {recording && (

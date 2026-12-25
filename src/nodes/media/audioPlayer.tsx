@@ -32,6 +32,7 @@ import { TriggerType } from '../datatypes/triggerType';
 import { LivePush, pushOutputs } from './livePush';
 import { mediaDetails } from './mediaHelpers';
 import { mediaBodyGrabThroughSx } from './mediaStatusOverlay';
+import { ViewStore } from './viewStore';
 import {
   AUDIO_FILE_EXTENSIONS,
   classifyAudioSource,
@@ -100,8 +101,8 @@ const SILENT: AudioPlayerView = {
 
 export class AudioPlayer extends HybridNode2 {
   private audioElement?: HTMLAudioElement;
-  private view = SILENT;
-  private viewListeners = new Set<() => void>();
+  // read by the widget with useSyncExternalStore
+  readonly view = new ViewStore<AudioPlayerView>(SILENT);
   private sourceValue: unknown = undefined;
   private objectURL?: string;
   // bumps per source, so a slow load does not replace a newer one
@@ -133,6 +134,12 @@ export class AudioPlayer extends HybridNode2 {
 Browsers block sound until the page has been clicked once. A sound that starts before that waits for the first click.
 
 An address on another site has to be typed into this node, so the app review can list it. One that arrives while the app runs isn't loaded.`;
+  }
+
+  // on the canvas its play button and slider take the pointer and the rest
+  // drags the node, like a widget: there is nothing in the body to edit
+  public isWidget(): boolean {
+    return true;
   }
 
   public getTags(): string[] {
@@ -241,18 +248,8 @@ An address on another site has to be typed into this node, so the app review can
     void this.executeOptimizedChain();
   };
 
-  // view state, read by the widget with useSyncExternalStore
-
-  subscribeView = (listener: () => void): (() => void) => {
-    this.viewListeners.add(listener);
-    return () => this.viewListeners.delete(listener);
-  };
-
-  getView = (): AudioPlayerView => this.view;
-
   private updateView(change: Partial<AudioPlayerView>): void {
-    this.view = { ...this.view, ...change };
-    this.viewListeners.forEach((listener) => listener());
+    this.view.update(change);
     this.publishState();
   }
 
@@ -263,7 +260,7 @@ An address on another site has to be typed into this node, so the app review can
     this.stateTimer = window.setTimeout(() => {
       this.stateTimer = undefined;
       if (this.destroyed) return;
-      const details = describePlayer(this.view);
+      const details = describePlayer(this.view.state);
       const state = JSON.stringify(details);
       if (state === this.publishedState) return;
       this.publishedState = state;
@@ -372,8 +369,8 @@ An address on another site has to be typed into this node, so the app review can
       await this.loadSource(input[audioSourceName]);
       // not awaited: the nodes downstream needn't wait for the sound to load
       if (input[autoplayName]) void this.play();
-    } else if (this.view.error) {
-      this.setStatus(new NodeExecutionError(this.view.error));
+    } else if (this.view.state.error) {
+      this.setStatus(new NodeExecutionError(this.view.state.error));
     }
   }
 
@@ -466,7 +463,7 @@ An address on another site has to be typed into this node, so the app review can
       new Promise((resolve) => window.setTimeout(resolve, 3000)),
     ]);
     // another sound was loaded, or the node removed, while this one waited
-    if (generation !== this.loadGeneration || this.view.error) return;
+    if (generation !== this.loadGeneration || this.view.state.error) return;
     if (audio.ended) audio.currentTime = 0;
     try {
       await audio.play();
@@ -477,7 +474,7 @@ An address on another site has to be typed into this node, so the app review can
         this.cancelRetry();
         this.retryOnTap = () => {
           this.cancelRetry();
-          if (this.view.blocked) void this.play();
+          if (this.view.state.blocked) void this.play();
         };
         document.addEventListener('click', this.retryOnTap, true);
       } else if ((error as Error).name !== 'AbortError') {
@@ -528,7 +525,7 @@ An address on another site has to be typed into this node, so the app review can
       this.audioElement = undefined;
     }
     if (this.objectURL) URL.revokeObjectURL(this.objectURL);
-    this.viewListeners.clear();
+    this.view.dispose();
   }
 
   public getWidgetContent(
@@ -543,7 +540,7 @@ const AudioPlayerWidget: React.FC<HybridWidgetContentProps<AudioPlayer>> = ({
   inDashboard,
 }) => {
   const { playing, position, duration, loading, blocked, error, title } =
-    useSyncExternalStore(node.subscribeView, node.getView);
+    useSyncExternalStore(node.view.subscribe, node.view.getState);
   const hasDuration = Number.isFinite(duration) && duration > 0;
 
   const caption = error
@@ -568,7 +565,7 @@ const AudioPlayerWidget: React.FC<HybridWidgetContentProps<AudioPlayer>> = ({
           px: 1,
           bgcolor: 'background.default',
           boxSizing: 'border-box',
-          ...mediaBodyGrabThroughSx(Boolean(inDashboard)),
+          ...mediaBodyGrabThroughSx(node, Boolean(inDashboard)),
         }}
       >
         <IconButton

@@ -347,7 +347,7 @@ describe('Audio player node', () => {
       await tc.executeNodeByID('code');
       await tc.connectNodesByID('code', 'player', 'OutData', 'Source');
       await tc.executeNodeByID('player');
-      expect(player.view.error).to.contain('from another site');
+      expect(player.view.state.error).to.contain('from another site');
       expect(player.audio.getAttribute('src')).to.equal(null);
     });
   });
