@@ -14,9 +14,9 @@ import { NODE_TYPE_COLOR, SOCKET_TYPE } from '../../utils/constants';
 import { ArrayType } from '../datatypes/arrayType';
 import { BooleanType } from '../datatypes/booleanType';
 import { DynamicEnumType } from '../datatypes/dynamicEnumType';
+import { JSONType } from '../datatypes/jsonType';
 import { MediaStreamType } from '../datatypes/mediaStreamType';
 import { NumberType } from '../datatypes/numberType';
-import { StringType } from '../datatypes/stringType';
 import { LivePush } from './livePush';
 import { MediaInput, sharedMediaDevices } from './mediaDevices';
 import {
@@ -26,6 +26,8 @@ import {
   computeRms,
   getDeviceOptions,
   groupSpectrum,
+  isProblem,
+  mediaDetails,
   mediaDocs,
   quantize,
   rmsToLevel,
@@ -46,7 +48,7 @@ export const microphoneNoiseName = 'Noise suppression';
 export const microphoneStreamName = 'Stream';
 export const microphoneLevelName = 'Level';
 export const microphoneSpectrumName = 'Spectrum';
-export const microphoneStatusName = 'Status';
+export const microphoneDetailsName = 'Details';
 
 const UPDATE_MS = 1000 / 30;
 
@@ -61,6 +63,19 @@ interface LiveAudio {
   timer: number;
   lastTick: number;
 }
+
+// what the microphone delivers, read from the track rather than the request
+const describeMicrophone = (stream: MediaStream | undefined) => {
+  const track = stream?.getAudioTracks()[0];
+  const settings = track?.getSettings?.() ?? {};
+  return {
+    name: track?.label || null,
+    sampleRate: settings.sampleRate ?? null,
+    channels: settings.channelCount ?? null,
+    echoCancellation: settings.echoCancellation ?? null,
+    noiseSuppression: settings.noiseSuppression ?? null,
+  };
+};
 
 export class Microphone extends HybridNode2 {
   readonly media = new MediaInput('microphone');
@@ -98,7 +113,7 @@ export class Microphone extends HybridNode2 {
 ${shared.stream}
 - **Level** is the loudness from 0 to 1, about 30 times a second: rises at once, falls back over about 0.3 s. Good for meters or a "clap to start" threshold.
 - **Spectrum** is ${SPECTRUM_BINS} values from 0 to 1, low to high pitch, for visualisers. It's only measured while something is wired to it.
-${shared.status}
+- **Details** says what the microphone actually delivers: its name, sample rate, channels and which clean-up is on. ${shared.status}
 
 Turn **Echo cancellation** and **Noise suppression** off for music: they're made for speech. To keep what was said, wire Stream into Record.`;
   }
@@ -185,9 +200,10 @@ Turn **Echo cancellation** and **Noise suppression** off for music: they're made
       ),
       new PPSocket(
         SOCKET_TYPE.OUT,
-        microphoneStatusName,
-        new StringType(),
-        'off',
+        microphoneDetailsName,
+        new JSONType(),
+        mediaDetails('off', undefined, describeMicrophone(undefined)),
+        false,
       ),
     ];
   }
@@ -209,11 +225,15 @@ Turn **Echo cancellation** and **Noise suppression** off for music: they're made
     this.syncLiveAudio();
 
     const { status, message } = this.media.getSnapshot();
-    if (status === 'denied' || status === 'error') {
+    if (isProblem(status)) {
       this.setStatus(new NodeExecutionError(message ?? status));
     }
     output[microphoneStreamName] = this.live?.stream;
-    output[microphoneStatusName] = status;
+    output[microphoneDetailsName] = mediaDetails(
+      status,
+      message,
+      describeMicrophone(this.live?.stream),
+    );
     output[microphoneLevelName] = this.live ? this.pushedLevel : 0;
     output[microphoneSpectrumName] = this.live ? this.spectrum : [];
 

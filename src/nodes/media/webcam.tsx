@@ -33,7 +33,6 @@ import { ImageType } from '../datatypes/imageType';
 import { JSONType } from '../datatypes/jsonType';
 import { MediaStreamType } from '../datatypes/mediaStreamType';
 import { NumberType } from '../datatypes/numberType';
-import { StringType } from '../datatypes/stringType';
 import { TriggerType } from '../datatypes/triggerType';
 import { LivePush } from './livePush';
 import { MediaInput, sharedMediaDevices } from './mediaDevices';
@@ -43,6 +42,8 @@ import {
   DEFAULT_DEVICE_LABEL,
   buildVideoConstraints,
   getDeviceOptions,
+  isProblem,
+  mediaDetails,
   mediaDocs,
 } from './mediaHelpers';
 import {
@@ -57,7 +58,7 @@ export const webcamCameraName = 'Camera';
 export const webcamResolutionName = 'Resolution';
 export const webcamMirrorName = 'Mirror';
 export const webcamCaptureName = 'Capture';
-export const webcamCaptureEveryName = 'Capture every';
+export const webcamCaptureEveryName = 'Capture every (s)';
 export const webcamCaptureSizeName = 'Capture size';
 
 export const webcamStreamName = 'Stream';
@@ -65,7 +66,6 @@ export const webcamGraphicsName = 'Graphics';
 export const webcamTextureName = 'Texture';
 export const webcamImageName = 'Image';
 export const webcamDetailsName = 'Details';
-export const webcamStatusName = 'Status';
 
 // a webcam photo is a photo: jpeg is a tenth of the png size at no visible cost
 const SNAPSHOT_TYPE = 'image/jpeg';
@@ -83,7 +83,7 @@ export interface CameraDetails {
   width: number;
   height: number;
   frameRate: number | null;
-  camera: string | null;
+  name: string | null;
   facingMode: string | null;
   mirrored: boolean;
 }
@@ -103,7 +103,7 @@ function describeCamera(
       typeof settings.frameRate === 'number'
         ? Math.round(settings.frameRate)
         : null,
-    camera: track?.label || null,
+    name: track?.label || null,
     facingMode: settings.facingMode ?? null,
     mirrored,
   };
@@ -173,9 +173,8 @@ export class Webcam extends HybridNode2 {
 ${shared.stream}
 - **Graphics** draws the live picture, for Combine objects and the other Draw nodes, on the canvas and on app pages.
 - **Texture** is the live picture for **Draw shader**: wire it into the shader's Images input. It stays the same texture while the camera is off, black, so a shader keeps working.
-- **Image** is a still picture, taken on **Capture** and every **Capture every** seconds.
-- **Details** says what the camera actually delivers: width, height, frame rate, camera name, facing mode (user or environment, on phones) and whether the picture is mirrored. Width and height are 0 while the camera is off.
-${shared.status}
+- **Image** is a still picture, taken on **Capture** and every **Capture every (s)** seconds, if that isn't 0.
+- **Details** says what the camera actually delivers: width, height, frame rate, camera name, facing mode (user or environment, on phones) and whether the picture is mirrored. Width and height are 0 while the camera is off. ${shared.status}
 
 Nodes wired to Graphics and Texture update with every new camera frame. The camera stops when Active goes off, the node is removed, the app is closed or the tab is hidden.`;
   }
@@ -295,10 +294,9 @@ Nodes wired to Graphics and Texture update with every new camera frame. The came
         SOCKET_TYPE.OUT,
         webcamDetailsName,
         new JSONType(),
-        describeCamera(undefined, false),
+        mediaDetails('off', undefined, describeCamera(undefined, false)),
         false,
       ),
-      new PPSocket(SOCKET_TYPE.OUT, webcamStatusName, new StringType(), 'off'),
     ];
   }
 
@@ -320,17 +318,18 @@ Nodes wired to Graphics and Texture update with every new camera frame. The came
     this.setCaptureEvery(Number(input[webcamCaptureEveryName]) || 0);
 
     const { status, message } = this.media.getSnapshot();
-    if (status === 'denied' || status === 'error') {
+    if (isProblem(status)) {
       this.setStatus(new NodeExecutionError(message ?? status));
     }
 
     const live = this.live;
     output[webcamStreamName] = live?.stream;
-    output[webcamStatusName] =
+    const shownStatus =
       status === 'on' && !live?.video.videoWidth ? 'asking' : status;
-    output[webcamDetailsName] = describeCamera(
-      live,
-      Boolean(input[webcamMirrorName]),
+    output[webcamDetailsName] = mediaDetails(
+      shownStatus,
+      message,
+      describeCamera(live, Boolean(input[webcamMirrorName])),
     );
     output[webcamImageName] = this.lastImage;
     const outputTexture = this.getOutputTexture();

@@ -7,7 +7,7 @@ export type MediaKind = 'camera' | 'microphone';
 
 /**
  * The parts of the Webcam and Microphone docs that say the same thing: how
- * the device starts, the Stream output and the Status output.
+ * the device starts, the Stream output and the status in Details.
  */
 export const mediaDocs = (
   kind: MediaKind,
@@ -17,11 +17,30 @@ export const mediaDocs = (
   intro: `Switch **Active** on, or click **Turn on ${kind}** on the node, to start the ${kind}. The browser asks for permission the first time; nothing is asked while Active is off${afterOff}.`,
   stream: `- **Stream** is ${streamIs}, for Record and other nodes that take a media stream. It isn't saved with the app.`,
   status:
-    '- **Status** is one of off, asking, on, denied, unsupported or error, so an app can show a fallback.',
+    'It also has a status (off, asking, on, denied, unsupported or error) and a message to show, so an app can offer a fallback.',
 });
 
 export type MediaStatus =
   'off' | 'asking' | 'on' | 'denied' | 'unsupported' | 'error';
+
+/** Every media node uses the same words for not working. */
+export const isProblem = (status: string): boolean =>
+  status === 'denied' || status === 'unsupported' || status === 'error';
+
+/**
+ * What every media node's Details output starts with, followed by its own
+ * facts: a one-word status for the app to act on, and the explanation a
+ * person can read, or null.
+ */
+export const mediaDetails = <T extends object>(
+  status: string,
+  message: string | undefined,
+  facts: T,
+): { status: string; message: string | null } & T => ({
+  status,
+  message: message ?? null,
+  ...facts,
+});
 
 /** The option that leaves the choice to the browser. */
 export const DEFAULT_DEVICE_LABEL = 'Default';

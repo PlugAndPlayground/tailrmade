@@ -25,7 +25,7 @@ describe('Webcam node', () => {
     doWithTestController(async (tc) => {
       await tc.addNode('Webcam', 'cam', 0, 0);
       await tc.executeNodeByID('cam');
-      expect(tc.getNodeOutputValue('cam', 'Status')).to.equal('off');
+      expect(tc.getNodeOutputValue('cam', 'Details').status).to.equal('off');
       expect((tc.getNodeByID('cam') as any).media.stream).to.equal(undefined);
     });
     cy.contains('Camera off').should('exist');
@@ -41,7 +41,7 @@ describe('Webcam node', () => {
     cy.get('[data-cy="media-turn-on"]').click();
     shouldWithTestController((tc) => {
       expect(tc.getNodeInputValue('cam', 'Active')).to.equal(true);
-      expect(tc.getNodeOutputValue('cam', 'Status')).to.equal('on');
+      expect(tc.getNodeOutputValue('cam', 'Details').status).to.equal('on');
     });
     cy.get('[data-cy="media-turn-on"]').should('not.exist');
 
@@ -49,7 +49,7 @@ describe('Webcam node', () => {
     doWithTestController((tc) => tc.undo());
     shouldWithTestController((tc) => {
       expect(tc.getNodeInputValue('cam', 'Active')).to.equal(false);
-      expect(tc.getNodeOutputValue('cam', 'Status')).to.equal('off');
+      expect(tc.getNodeOutputValue('cam', 'Details').status).to.equal('off');
     });
 
     // wired Active, such as an app's switch, hides the button
@@ -79,7 +79,7 @@ describe('Webcam node', () => {
       .click();
     shouldWithTestController((tc) => {
       expect(tc.getNodeInputValue(camId, 'Active')).to.equal(true);
-      expect(tc.getNodeOutputValue(camId, 'Status')).to.equal('on');
+      expect(tc.getNodeOutputValue(camId, 'Details').status).to.equal('on');
     });
   });
 
@@ -90,11 +90,12 @@ describe('Webcam node', () => {
       await tc.executeNodeByID('cam');
     });
     shouldWithTestController((tc) => {
-      expect(tc.getNodeOutputValue('cam', 'Status')).to.equal('on');
+      expect(tc.getNodeOutputValue('cam', 'Details').status).to.equal('on');
       const details = tc.getNodeOutputValue('cam', 'Details');
       expect(details.width).to.be.greaterThan(0);
       expect(details.height).to.be.greaterThan(0);
       expect(details.mirrored).to.equal(true);
+      expect(details.name).to.be.a('string');
     });
     cy.get('[data-cy="media-in-use"]').should('exist');
 
@@ -138,8 +139,8 @@ describe('Webcam node', () => {
             (socket) => socket.visible && socket.name !== 'ReactUI',
           )
           .map((socket) => socket.name);
-      expect(visible('cam')).to.deep.equal(['Texture', 'Image', 'Status']);
-      expect(visible('mic')).to.deep.equal(['Level', 'Status']);
+      expect(visible('cam')).to.deep.equal(['Texture', 'Image']);
+      expect(visible('mic')).to.deep.equal(['Level']);
     });
   });
 
@@ -152,7 +153,7 @@ describe('Webcam node', () => {
       await tc.executeNodeByID('cam');
     });
     shouldWithTestController((tc) => {
-      expect(tc.getNodeOutputValue('cam', 'Status')).to.equal('on');
+      expect(tc.getNodeOutputValue('cam', 'Details').status).to.equal('on');
     });
     cy.wait(1000);
     doWithTestController((tc) => {
@@ -254,14 +255,14 @@ describe('Webcam node', () => {
       await tc.executeNodeByID('cam');
     });
     shouldWithTestController((tc) => {
-      expect(tc.getNodeOutputValue('cam', 'Status')).to.equal('on');
+      expect(tc.getNodeOutputValue('cam', 'Details').status).to.equal('on');
     });
     let first: MediaStreamTrack[] = [];
     doWithTestController(async (tc) => {
       first = liveTracks(tc, 'cam');
       tc.setNodeInputValue('cam', 'Active', false);
       await tc.executeNodeByID('cam');
-      expect(tc.getNodeOutputValue('cam', 'Status')).to.equal('off');
+      expect(tc.getNodeOutputValue('cam', 'Details').status).to.equal('off');
       expect(first.every((track) => track.readyState === 'ended')).to.equal(
         true,
       );
@@ -269,7 +270,7 @@ describe('Webcam node', () => {
       await tc.executeNodeByID('cam');
     });
     shouldWithTestController((tc) => {
-      expect(tc.getNodeOutputValue('cam', 'Status')).to.equal('on');
+      expect(tc.getNodeOutputValue('cam', 'Details').status).to.equal('on');
     });
     cy.get('[data-cy="webcam-hidden-video"]').should('have.length', 1);
   });
@@ -285,7 +286,7 @@ describe('Webcam node', () => {
       await tc.executeNodeByID('cam');
     });
     shouldWithTestController((tc) => {
-      expect(tc.getNodeOutputValue('cam', 'Status')).to.equal('on');
+      expect(tc.getNodeOutputValue('cam', 'Details').status).to.equal('on');
       expect((tc.getNodeByID('cam') as any).framesPushed).to.be.greaterThan(10);
     });
 
@@ -345,7 +346,7 @@ describe('Webcam node', () => {
       return tc.executeNodeByID('cam');
     });
     shouldWithTestController((tc) => {
-      expect(tc.getNodeOutputValue('cam', 'Status')).to.equal('on');
+      expect(tc.getNodeOutputValue('cam', 'Details').status).to.equal('on');
     });
 
     // unplugged, the frames stop going out
@@ -373,7 +374,7 @@ describe('Microphone node', () => {
     cy.get('[data-cy="media-turn-on"]').should('contain', 'Turn on microphone');
     cy.get('[data-cy="media-turn-on"]').click();
     shouldWithTestController((tc) => {
-      expect(tc.getNodeOutputValue('mic', 'Status')).to.equal('on');
+      expect(tc.getNodeOutputValue('mic', 'Details').status).to.equal('on');
     });
   });
 
@@ -386,19 +387,24 @@ describe('Microphone node', () => {
       await tc.executeNodeByID('mic');
     });
     shouldWithTestController((tc) => {
-      expect(tc.getNodeOutputValue('mic', 'Status')).to.equal('on');
+      expect(tc.getNodeOutputValue('mic', 'Details').status).to.equal('on');
     });
     // the fake microphone beeps, so the level has to move at some point
     shouldWithTestController((tc) => {
       expect(tc.getNodeOutputValue('mic', 'Level')).to.be.greaterThan(0.05);
     }, 10000);
     cy.get('[data-cy="microphone-meter"]').should('exist');
+    doWithTestController((tc) => {
+      const details = tc.getNodeOutputValue('mic', 'Details');
+      expect(details.name).to.be.a('string');
+      expect(details.message).to.equal(null);
+    });
 
     doWithTestController(async (tc) => {
       const tracks = liveTracks(tc, 'mic');
       tc.setNodeInputValue('mic', 'Active', false);
       await tc.executeNodeByID('mic');
-      expect(tc.getNodeOutputValue('mic', 'Status')).to.equal('off');
+      expect(tc.getNodeOutputValue('mic', 'Details').status).to.equal('off');
       expect(tracks.every((track) => track.readyState === 'ended')).to.equal(
         true,
       );

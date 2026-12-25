@@ -13,7 +13,7 @@ import {
   getWidgetControlProps,
   WIDGET_CONTROL_ATTRIBUTE,
 } from '../../utils/nodeInteractivity';
-import { MediaKind, MediaStatus } from './mediaHelpers';
+import { isProblem, MediaKind, MediaStatus } from './mediaHelpers';
 
 /**
  * Whether the body can offer a Turn on button: not when Active is wired from
@@ -84,8 +84,7 @@ export const MediaStatusOverlay: React.FC<{
   onTurnOn?: () => void;
 }> = ({ kind, status, message, offText, deviceLabel, onTurnOn }) => {
   const shown = text(kind, status, offText, message);
-  const problem =
-    status === 'denied' || status === 'error' || status === 'unsupported';
+  const problem = isProblem(status);
   return (
     <>
       {status === 'on' && (
