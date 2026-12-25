@@ -44,7 +44,12 @@ import {
   buildVideoConstraints,
   getDeviceOptions,
 } from './mediaHelpers';
-import { MediaStatusOverlay } from './mediaStatusOverlay';
+import {
+  canTurnOn,
+  mediaBodyGrabThroughSx,
+  MediaStatusOverlay,
+  turnOn,
+} from './mediaStatusOverlay';
 
 export const webcamActiveName = 'Active';
 export const webcamCameraName = 'Camera';
@@ -157,7 +162,7 @@ export class Webcam extends HybridNode2 {
   }
 
   public getDocs(): string {
-    return `Switch **Active** on to start the camera. The browser asks for permission the first time; nothing is asked while Active is off, so opening an app never turns your camera on by itself.
+    return `Switch **Active** on, or click **Turn on camera** on the node, to start the camera. The browser asks for permission the first time; nothing is asked while Active is off, so opening an app never turns your camera on by itself.
 
 - **Stream** is the live camera, for Record and other nodes that take a media stream. It isn't saved with the app.
 - **Graphics** draws the live picture, for Combine objects and the other Draw nodes, on the canvas and on app pages.
@@ -645,6 +650,7 @@ const WebcamView: React.FC<HybridWidgetContentProps<Webcam>> = ({
           height: '100%',
           bgcolor: '#000',
           overflow: 'hidden',
+          ...mediaBodyGrabThroughSx(Boolean(props.inDashboard)),
         }}
       >
         <video
@@ -666,7 +672,12 @@ const WebcamView: React.FC<HybridWidgetContentProps<Webcam>> = ({
           kind="camera"
           status={status}
           message={message}
-          offText="Camera off — switch on Active"
+          offText="Camera off"
+          onTurnOn={
+            canTurnOn(node, webcamActiveName)
+              ? () => turnOn(node, webcamActiveName)
+              : undefined
+          }
           deviceLabel={stream?.getVideoTracks()[0]?.label}
         />
         {!stream && (

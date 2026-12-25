@@ -1,6 +1,51 @@
 import React from 'react';
-import { Box, Typography } from '@mui/material';
+import { Box, Button, Typography } from '@mui/material';
+import {
+  ACTIONS,
+  getSocketChecksum,
+  PNPAction,
+  SetSocketValueActionArgs,
+} from '../../classes/Action';
+import type PPNode from '../../classes/NodeClass';
+import { SOCKET_TYPE } from '../../utils/constants';
+import {
+  getCanvasGrabThroughSx,
+  getWidgetControlProps,
+} from '../../utils/nodeInteractivity';
 import { MediaKind, MediaStatus } from './mediaHelpers';
+
+/**
+ * Whether the body can offer a Turn on button: not when Active is wired from
+ * elsewhere, such as an app's switch, which would set it straight back.
+ */
+export const canTurnOn = (node: PPNode, activeName: string): boolean =>
+  !node.getInputSocketByName(activeName)?.hasLink();
+
+/** Switches Active on as one undoable edit, so the device starts. */
+export const turnOn = (node: PPNode, activeName: string): void => {
+  const socket = node.getInputSocketByName(activeName);
+  if (!socket || socket.hasLink()) return;
+  const args: SetSocketValueActionArgs = {
+    nodeID: node.id,
+    socketName: activeName,
+    socketType: SOCKET_TYPE.IN,
+    newValue: true,
+  };
+  void PNPAction(
+    ACTIONS.SET_SOCKET_VALUE,
+    args,
+    { ...args, newValue: socket.data },
+    getSocketChecksum(socket),
+  );
+};
+
+/**
+ * On the canvas a node's body ignores the pointer until it's in edit mode;
+ * this lets the Turn on button take a single click while the rest of the
+ * body still drags the node.
+ */
+export const mediaBodyGrabThroughSx = (inDashboard: boolean) =>
+  inDashboard ? {} : getCanvasGrabThroughSx();
 
 const text = (
   kind: MediaKind,
@@ -30,7 +75,9 @@ export const MediaStatusOverlay: React.FC<{
   message?: string;
   offText: string;
   deviceLabel?: string;
-}> = ({ kind, status, message, offText, deviceLabel }) => {
+  // shown while off, as a button that switches the device on
+  onTurnOn?: () => void;
+}> = ({ kind, status, message, offText, deviceLabel, onTurnOn }) => {
   const shown = text(kind, status, offText, message);
   const problem =
     status === 'denied' || status === 'error' || status === 'unsupported';
@@ -70,23 +117,42 @@ export const MediaStatusOverlay: React.FC<{
         </Box>
       )}
       {shown && (
-        <Typography
-          variant="body2"
-          data-cy="media-status"
+        <Box
           sx={{
             position: 'absolute',
             inset: 0,
             display: 'flex',
+            flexDirection: 'column',
             alignItems: 'center',
             justifyContent: 'center',
-            textAlign: 'center',
+            gap: 1.5,
             p: 2,
-            color: problem ? '#ff8a80' : '#bbb',
             pointerEvents: 'none',
           }}
         >
-          {shown}
-        </Typography>
+          <Typography
+            variant="body2"
+            data-cy="media-status"
+            sx={{ textAlign: 'center', color: problem ? '#ff8a80' : '#bbb' }}
+          >
+            {shown}
+          </Typography>
+          {status === 'off' && onTurnOn && (
+            <Button
+              variant="contained"
+              size="small"
+              data-cy="media-turn-on"
+              {...getWidgetControlProps()}
+              onPointerDown={(event) => event.stopPropagation()}
+              onClick={(event) => {
+                event.stopPropagation();
+                onTurnOn();
+              }}
+            >
+              Turn on {kind}
+            </Button>
+          )}
+        </Box>
       )}
     </>
   );

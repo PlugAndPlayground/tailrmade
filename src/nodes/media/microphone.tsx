@@ -30,7 +30,12 @@ import {
   rmsToLevel,
   smoothLevel,
 } from './mediaHelpers';
-import { MediaStatusOverlay } from './mediaStatusOverlay';
+import {
+  canTurnOn,
+  mediaBodyGrabThroughSx,
+  MediaStatusOverlay,
+  turnOn,
+} from './mediaStatusOverlay';
 
 export const microphoneActiveName = 'Active';
 export const microphoneDeviceName = 'Microphone';
@@ -86,7 +91,7 @@ export class Microphone extends HybridNode2 {
   }
 
   public getDocs(): string {
-    return `Switch **Active** on to start the microphone. The browser asks for permission the first time; nothing is asked while Active is off.
+    return `Switch **Active** on, or click **Turn on microphone** on the node, to start the microphone. The browser asks for permission the first time; nothing is asked while Active is off.
 
 - **Stream** is the live sound, for Record and other nodes that take a media stream. It isn't saved with the app.
 - **Level** is the loudness from 0 to 1, about 30 times a second: rises at once, falls back over about 0.3 s. Good for meters or a "clap to start" threshold.
@@ -331,6 +336,7 @@ Turn **Echo cancellation** and **Noise suppression** off for music: they're made
 
 const MicrophoneView: React.FC<HybridWidgetContentProps<Microphone>> = ({
   node,
+  inDashboard,
 }) => {
   const { status, stream, message } = useSyncExternalStore(
     node.media.subscribe,
@@ -348,6 +354,7 @@ const MicrophoneView: React.FC<HybridWidgetContentProps<Microphone>> = ({
           height: '100%',
           bgcolor: '#111',
           overflow: 'hidden',
+          ...mediaBodyGrabThroughSx(Boolean(inDashboard)),
         }}
       >
         {stream && (
@@ -391,7 +398,12 @@ const MicrophoneView: React.FC<HybridWidgetContentProps<Microphone>> = ({
           kind="microphone"
           status={status}
           message={message}
-          offText="Microphone off — switch on Active"
+          offText="Microphone off"
+          onTurnOn={
+            canTurnOn(node, microphoneActiveName)
+              ? () => turnOn(node, microphoneActiveName)
+              : undefined
+          }
           deviceLabel={deviceLabel}
         />
       </Box>

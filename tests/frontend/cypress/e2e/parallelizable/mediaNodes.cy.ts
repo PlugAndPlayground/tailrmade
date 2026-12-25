@@ -28,7 +28,37 @@ describe('Webcam node', () => {
       expect(tc.getNodeOutputValue('cam', 'Status')).to.equal('off');
       expect((tc.getNodeByID('cam') as any).media.stream).to.equal(undefined);
     });
-    cy.contains('Camera off — switch on Active').should('exist');
+    cy.contains('Camera off').should('exist');
+  });
+
+  it('turns on with one click on the node, undoably, unless Active is wired', () => {
+    doWithTestController(async (tc) => {
+      await tc.addNode('Webcam', 'cam', 0, 0);
+      await tc.executeNodeByID('cam');
+    });
+    // no selecting or double-clicking first: the button takes a single click
+    cy.get('[data-cy="media-turn-on"]').should('contain', 'Turn on camera');
+    cy.get('[data-cy="media-turn-on"]').click();
+    shouldWithTestController((tc) => {
+      expect(tc.getNodeInputValue('cam', 'Active')).to.equal(true);
+      expect(tc.getNodeOutputValue('cam', 'Status')).to.equal('on');
+    });
+    cy.get('[data-cy="media-turn-on"]').should('not.exist');
+
+    // undo switches it off again
+    doWithTestController((tc) => tc.undo());
+    shouldWithTestController((tc) => {
+      expect(tc.getNodeInputValue('cam', 'Active')).to.equal(false);
+      expect(tc.getNodeOutputValue('cam', 'Status')).to.equal('off');
+    });
+
+    // wired Active, such as an app's switch, hides the button
+    doWithTestController(async (tc) => {
+      await tc.addNode('Constant', 'flag', -400, 0);
+      await tc.connectNodesByID('flag', 'cam', 'Out', 'Active');
+      await tc.executeNodeByID('cam');
+    });
+    cy.get('[data-cy="media-turn-on"]').should('not.exist');
   });
 
   it('runs the camera, takes a picture and stops when removed', () => {
@@ -311,6 +341,18 @@ describe('Webcam node', () => {
 describe('Microphone node', () => {
   beforeEach(() => {
     openNewGraph();
+  });
+
+  it('turns the microphone on with one click on the node', () => {
+    doWithTestController(async (tc) => {
+      await tc.addNode('Microphone', 'mic', 0, 0);
+      await tc.executeNodeByID('mic');
+    });
+    cy.get('[data-cy="media-turn-on"]').should('contain', 'Turn on microphone');
+    cy.get('[data-cy="media-turn-on"]').click();
+    shouldWithTestController((tc) => {
+      expect(tc.getNodeOutputValue('mic', 'Status')).to.equal('on');
+    });
   });
 
   it('measures the level of the fake tone and stops when switched off', () => {
