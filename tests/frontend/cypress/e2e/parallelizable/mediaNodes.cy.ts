@@ -61,6 +61,28 @@ describe('Webcam node', () => {
     cy.get('[data-cy="media-turn-on"]').should('not.exist');
   });
 
+  it('turns on from its body on an app page', () => {
+    let camId = '';
+    doWithTestController(async (tc) => {
+      // added first, so it's the page that shows
+      const page = await tc.addNode('UISurfaceNode', undefined, 0, 0);
+      camId = (await tc.addNode('Webcam', undefined, 400, 0)).id;
+      const result = await tc.callAITool('set_surface_layout', {
+        node_id: page.id,
+        layout: { direction: 'column', children: [{ widget: camId }] },
+      });
+      expect(result.is_error, String(result.content)).to.not.equal(true);
+      tc.toggleDashboard('OPEN');
+    });
+    cy.get('[data-cy="dashboard"] [data-cy="media-turn-on"]')
+      .should('contain', 'Turn on camera')
+      .click();
+    shouldWithTestController((tc) => {
+      expect(tc.getNodeInputValue(camId, 'Active')).to.equal(true);
+      expect(tc.getNodeOutputValue(camId, 'Status')).to.equal('on');
+    });
+  });
+
   it('runs the camera, takes a picture and stops when removed', () => {
     doWithTestController(async (tc) => {
       await tc.addNode('Webcam', 'cam', 0, 0);

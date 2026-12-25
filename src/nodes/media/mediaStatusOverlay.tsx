@@ -11,6 +11,7 @@ import { SOCKET_TYPE } from '../../utils/constants';
 import {
   getCanvasGrabThroughSx,
   getWidgetControlProps,
+  WIDGET_CONTROL_ATTRIBUTE,
 } from '../../utils/nodeInteractivity';
 import { MediaKind, MediaStatus } from './mediaHelpers';
 
@@ -40,12 +41,16 @@ export const turnOn = (node: PPNode, activeName: string): void => {
 };
 
 /**
- * On the canvas a node's body ignores the pointer until it's in edit mode;
- * this lets the Turn on button take a single click while the rest of the
- * body still drags the node.
+ * The status overlay lets the pointer through to the picture, so its Turn on
+ * button needs pointer events handed back. On the canvas a node's body also
+ * ignores the pointer until edit mode: the grab-through rule there gives a
+ * single click to the button while the rest of the body still drags the node
+ * (and gives nothing on a phone, where the canvas only pans).
  */
 export const mediaBodyGrabThroughSx = (inDashboard: boolean) =>
-  inDashboard ? {} : getCanvasGrabThroughSx();
+  inDashboard
+    ? { [`& [${WIDGET_CONTROL_ATTRIBUTE}]`]: { pointerEvents: 'auto' } }
+    : getCanvasGrabThroughSx();
 
 const text = (
   kind: MediaKind,
