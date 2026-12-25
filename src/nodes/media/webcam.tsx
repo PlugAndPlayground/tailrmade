@@ -169,6 +169,11 @@ export class Webcam extends HybridNode2 {
 Nodes wired to Graphics and Texture update with every new camera frame. The camera stops when Active goes off, the node is removed, the app is closed or the tab is hidden.`;
   }
 
+  // Shift+C and the node menu's combine wire its Graphics into Combine objects
+  public reactsToCombineDrawKeyBinding(): boolean {
+    return true;
+  }
+
   public getTags(): string[] {
     return ['Media'].concat(super.getTags());
   }

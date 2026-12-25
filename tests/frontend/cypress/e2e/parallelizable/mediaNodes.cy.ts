@@ -166,6 +166,35 @@ describe('Webcam node', () => {
     });
   });
 
+  it('is combined with Shift+C like the Draw nodes', () => {
+    doWithTestController(async (tc) => {
+      await tc.addNode('Webcam', 'cam', 0, 0);
+      tc.selectNodesById(['cam']);
+    });
+    cy.window().then((win) => {
+      win.dispatchEvent(
+        new win.KeyboardEvent('keydown', {
+          code: 'KeyC',
+          key: 'C',
+          shiftKey: true,
+        }),
+      );
+    });
+    shouldWithTestController((tc) => {
+      const combine = Object.values(tc.getGraph().nodes).find(
+        (node: any) => node.type.toLowerCase() === 'draw_combine',
+      ) as any;
+      expect(combine, 'a Combine objects node was added').to.not.equal(
+        undefined,
+      );
+      const graphics = tc.getNodeByID('cam').getOutputSocketByName('Graphics');
+      expect(graphics.links.map((link) => link.target.getNode())).to.include(
+        combine,
+      );
+      expect(graphics.visible).to.equal(true);
+    });
+  });
+
   it('switches off and back on without a second stream', () => {
     doWithTestController(async (tc) => {
       await tc.addNode('Webcam', 'cam', 0, 0);
