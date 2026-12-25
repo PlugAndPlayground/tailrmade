@@ -1,3 +1,4 @@
+import * as PIXI from 'pixi.js';
 import { Compatibility, CompatibilityType } from './abstractType';
 import { TRgba } from '../../utils/color';
 import { JSONType } from './jsonType';
@@ -49,7 +50,10 @@ export class ImageResourceMapType extends JSONType {
         values.length &&
         values.find(
           (value) =>
-            value?.constructor?.name == 'RenderTexture' || isInlineImage(value),
+            // RenderTexture from Shader, a live video texture from Webcam
+            value instanceof PIXI.Texture ||
+            value?.constructor?.name == 'RenderTexture' ||
+            isInlineImage(value),
         )
       ) {
         return new Compatibility(CompatibilityType.Exact);

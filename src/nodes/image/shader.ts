@@ -114,6 +114,10 @@ export class Shader extends DRAW_Base implements TextureMirrorSource {
   renderTexture: PIXI.RenderTexture;
 
   prevImageNames: string[] = [];
+  private prevImageSources: Record<string, PIXI.TextureSource<any>> = {};
+  private prevUniformSignature = '';
+  private geometry: PIXI.Geometry | undefined;
+  private geometrySize = { width: 0, height: 0 };
   prevGLVertex: string;
   prevGLFragment: string;
 
@@ -268,9 +272,13 @@ export class Shader extends DRAW_Base implements TextureMirrorSource {
       if (sampler) images[0][0] = sampler;
     }
 
-    const uniforms: Record<string, any> = JSON.parse(
-      JSON.stringify(input[inputUniformName] ?? {}),
-    );
+    // a linked Uniforms input is saved empty, so before its source has run
+    // (an app paused behind its review) it can hold anything
+    const givenUniforms = input[inputUniformName];
+    const uniforms: Record<string, any> =
+      givenUniforms && typeof givenUniforms === 'object'
+        ? JSON.parse(JSON.stringify(givenUniforms))
+        : {};
     uniforms['time'] = { value: currTime, type: 'f32' };
     uniforms['width'] = { value: width, type: 'f32' };
     uniforms['height'] = { value: height, type: 'f32' };
@@ -294,38 +302,49 @@ export class Shader extends DRAW_Base implements TextureMirrorSource {
       this.renderTexture.resize(width, height, resolution);
     }
 
-    // recreat everytime if there are images in here TODO optimize
+    // resolve the images every time: a canvas or video redrawn in place keeps
+    // its texture source and only needs re-uploading
+    const resources: Record<string, PIXI.TextureSource<any>> = {};
+    try {
+      for (const [name, image] of images) {
+        resources[name] = await this.getImageSource(name, image);
+      }
+    } catch (e) {
+      console.warn('Failed to add images to shader', e);
+      if (e instanceof Error && e.message === UNLISTED_IMAGE_ADDRESS) {
+        this.setStatus(new NodeExecutionError(e.message));
+      }
+    }
+    const imageNames = Object.keys(resources);
+    const uniformSignature = JSON.stringify(
+      Object.entries(uniforms).map(([key, value]) => [key, value?.type]),
+    );
+    // Rebuild only when the program, its uniforms or its texture sources
+    // change. A live source (Webcam) runs this once per frame with the same
+    // texture, and a new shader per frame would pile up GPU objects.
     let hasChanged = false;
     if (
+      !this.shader ||
       vertex !== this.prevGLVertex ||
       fragment !== this.prevGLFragment ||
-      images.length ||
-      this.prevImageNames.length
+      uniformSignature !== this.prevUniformSignature ||
+      imageNames.length !== this.prevImageNames.length ||
+      imageNames.some(
+        (name, index) =>
+          name !== this.prevImageNames[index] ||
+          resources[name] !== this.prevImageSources[name],
+      )
     ) {
       hasChanged = true;
-      const resources: any = {};
-      // add the image resources
-      try {
-        for (const [name, image] of images) {
-          resources[name] = await this.getImageSource(name, image);
-        }
-      } catch (e) {
-        console.warn('Failed to add images to shader', e);
-        if (e instanceof Error && e.message === UNLISTED_IMAGE_ADDRESS) {
-          this.setStatus(new NodeExecutionError(e.message));
-        }
-      }
       // Pixi caches binding code by program source, including the positions of
       // its resources. A change to those positions needs its own program.
-      const imageNames = Object.keys(resources);
       const textureBindings = encodeURIComponent(JSON.stringify(imageNames));
-      resources.shaderUniforms = uniforms;
       this.shader = PIXI.Shader.from({
         gl: {
           vertex,
           fragment: `${fragment}\n// Texture bindings: ${textureBindings}\n`,
         },
-        resources: resources,
+        resources: { ...resources, shaderUniforms: uniforms },
       });
       for (const name of this.prevImageNames) {
         if (!imageNames.includes(name)) {
@@ -333,22 +352,34 @@ export class Shader extends DRAW_Base implements TextureMirrorSource {
         }
       }
       this.prevImageNames = imageNames;
+      this.prevImageSources = resources;
+      this.prevUniformSignature = uniformSignature;
       this.prevGLVertex = vertex;
       this.prevGLFragment = fragment;
-    } else if (this.shader) {
+    } else {
       // Update existing shader uniforms through the named group
       Object.entries(uniforms).forEach(([key, value]) => {
         this.shader.resources.shaderUniforms.uniforms[key] = value.value;
       });
     }
 
-    const geometry = new PIXI.Geometry({
-      attributes: {
-        aPosition: [0, height, width, height, width, 0, 0, 0], // x, y
-        aUV: [0, 1, 1, 1, 1, 0, 0, 0],
-      },
-      indexBuffer: [0, 1, 2, 0, 2, 3],
-    });
+    if (
+      !this.geometry ||
+      this.geometrySize.width !== width ||
+      this.geometrySize.height !== height
+    ) {
+      // the last mesh may still be on screen until the next draw, so the old
+      // geometry is left to Pixi's garbage collection rather than destroyed
+      this.geometry = new PIXI.Geometry({
+        attributes: {
+          aPosition: [0, height, width, height, width, 0, 0, 0], // x, y
+          aUV: [0, 1, 1, 1, 1, 0, 0, 0],
+        },
+        indexBuffer: [0, 1, 2, 0, 2, 3],
+      });
+      this.geometrySize = { width, height };
+    }
+    const geometry = this.geometry;
     const newContainer = new PIXI.Container();
     newContainer.addChild(new PIXI.Mesh({ geometry, shader: this.shader }));
 
@@ -510,6 +541,8 @@ export class Shader extends DRAW_Base implements TextureMirrorSource {
       texture.destroy(true),
     );
     this.ownedTextures = {};
+    this.geometry?.destroy();
+    this.geometry = undefined;
   };
 
   public getUpdateBehaviour(): UpdateBehaviourClass {

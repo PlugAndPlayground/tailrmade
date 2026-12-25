@@ -79,6 +79,7 @@ export abstract class DRAW_Base extends PPNode implements Layoutable {
   listenIDMove = '';
   isDragging = false;
   drawID = 0;
+  private pendingDraw: (() => Promise<string | undefined>) | undefined;
 
   hoverTextLabel: PIXI.Text | undefined = undefined;
 
@@ -335,8 +336,18 @@ export abstract class DRAW_Base extends PPNode implements Layoutable {
     if (this.drawImmediately()) {
       await draw();
     } else {
-      cancelAnimationFrame(this.drawID);
-      this.drawID = requestAnimationFrame(draw);
+      // Draw the latest state once per frame. Cancelling and rescheduling
+      // instead would never draw a node that runs more often than the
+      // screen refreshes, such as a shader fed by a live microphone.
+      this.pendingDraw = draw;
+      if (!this.drawID) {
+        this.drawID = requestAnimationFrame(() => {
+          this.drawID = 0;
+          const latest = this.pendingDraw;
+          this.pendingDraw = undefined;
+          void latest?.();
+        });
+      }
     }
   }
 

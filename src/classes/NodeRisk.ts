@@ -11,6 +11,7 @@ export const CONSEQUENCE = {
   changesYourData: 'Can change your data',
   reachesYourComputer: 'Can reach your computer',
   revealsYouVisited: 'Can reveal your visit',
+  recordsYou: 'Can see or hear you',
 } as const;
 
 export type Consequence = (typeof CONSEQUENCE)[keyof typeof CONSEQUENCE];
@@ -414,6 +415,25 @@ export class AIUsageRisk extends NodeRisk {
         ? `Can send prompts and images to ${destination}. May incur charges on your provider account.`
         : `Can send prompts and images to ${destination}. Uses your AI allowance.`;
   }
+}
+
+// Browsers grant the camera and microphone to Tailrmade as a whole, not per
+// app, so once allowed for one app every other app gets them without asking.
+// The review is the only place a shared app's use of them shows up.
+export class CameraRisk extends NodeRisk {
+  readonly kind = 'camera';
+  readonly title = 'Use your camera';
+  readonly description =
+    'Can see and take pictures through your camera once you switch it on. If your browser already allows Tailrmade to use it, it will not ask again.';
+  readonly consequences = [CONSEQUENCE.recordsYou] as const;
+}
+
+export class MicrophoneRisk extends NodeRisk {
+  readonly kind = 'microphone';
+  readonly title = 'Use your microphone';
+  readonly description =
+    'Can listen through your microphone once you switch it on. If your browser already allows Tailrmade to use it, it will not ask again.';
+  readonly consequences = [CONSEQUENCE.recordsYou] as const;
 }
 
 export interface RiskSource {

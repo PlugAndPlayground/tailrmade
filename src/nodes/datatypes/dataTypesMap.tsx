@@ -30,6 +30,7 @@ import { ImageResourceMapType } from './imageResourceMapType';
 import { ThreeDVectorType } from './threeDVectorType';
 import { SvgImageType } from './svgImageType';
 import { WidgetLayoutType } from './widgetLayoutType';
+import { MediaStreamType } from './mediaStreamType';
 
 // I hate this but what can you do
 export const allDataTypes = {
@@ -63,6 +64,7 @@ export const allDataTypes = {
   ImageResourceMapType: ImageResourceMapType,
   SvgImageType: SvgImageType,
   WidgetLayoutType: WidgetLayoutType,
+  MediaStreamType: MediaStreamType,
 };
 
 export const dropDownSelectableTypes = {

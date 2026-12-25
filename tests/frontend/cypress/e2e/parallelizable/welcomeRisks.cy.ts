@@ -22,6 +22,8 @@ const loadLibraryApp = (name: string) => {
   cy.request({
     url: `https://raw.githubusercontent.com/PlugAndPlayground/tailrmade-library/${LIBRARY_REF}/apps/examples/${encodeURIComponent(name)}.tmapp`,
     encoding: 'utf8',
+    // GitHub answers 503 now and then
+    retryOnStatusCodeFailure: true,
   }).then(({ body }) => {
     const graph = typeof body === 'string' ? body : JSON.stringify(body);
     doWithTestController((controller) =>
