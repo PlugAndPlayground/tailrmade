@@ -5,6 +5,21 @@
 
 export type MediaKind = 'camera' | 'microphone';
 
+/**
+ * The parts of the Webcam and Microphone docs that say the same thing: how
+ * the device starts, the Stream output and the Status output.
+ */
+export const mediaDocs = (
+  kind: MediaKind,
+  streamIs: string,
+  afterOff = '',
+): { intro: string; stream: string; status: string } => ({
+  intro: `Switch **Active** on, or click **Turn on ${kind}** on the node, to start the ${kind}. The browser asks for permission the first time; nothing is asked while Active is off${afterOff}.`,
+  stream: `- **Stream** is ${streamIs}, for Record and other nodes that take a media stream. It isn't saved with the app.`,
+  status:
+    '- **Status** is one of off, asking, on, denied, unsupported or error, so an app can show a fallback.',
+});
+
 export type MediaStatus =
   'off' | 'asking' | 'on' | 'denied' | 'unsupported' | 'error';
 

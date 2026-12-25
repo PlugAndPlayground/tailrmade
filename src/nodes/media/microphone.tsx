@@ -26,6 +26,7 @@ import {
   computeRms,
   getDeviceOptions,
   groupSpectrum,
+  mediaDocs,
   quantize,
   rmsToLevel,
   smoothLevel,
@@ -91,12 +92,13 @@ export class Microphone extends HybridNode2 {
   }
 
   public getDocs(): string {
-    return `Switch **Active** on, or click **Turn on microphone** on the node, to start the microphone. The browser asks for permission the first time; nothing is asked while Active is off.
+    const shared = mediaDocs('microphone', 'the live sound');
+    return `${shared.intro}
 
-- **Stream** is the live sound, for Record and other nodes that take a media stream. It isn't saved with the app.
+${shared.stream}
 - **Level** is the loudness from 0 to 1, about 30 times a second: rises at once, falls back over about 0.3 s. Good for meters or a "clap to start" threshold.
 - **Spectrum** is ${SPECTRUM_BINS} values from 0 to 1, low to high pitch, for visualisers. It's only measured while something is wired to it.
-- **Status** is one of off, asking, on, denied, unsupported or error.
+${shared.status}
 
 Turn **Echo cancellation** and **Noise suppression** off for music: they're made for speech. To keep what was said, wire Stream into Record.`;
   }

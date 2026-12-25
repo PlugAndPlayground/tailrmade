@@ -43,6 +43,7 @@ import {
   DEFAULT_DEVICE_LABEL,
   buildVideoConstraints,
   getDeviceOptions,
+  mediaDocs,
 } from './mediaHelpers';
 import {
   canTurnOn,
@@ -162,14 +163,19 @@ export class Webcam extends HybridNode2 {
   }
 
   public getDocs(): string {
-    return `Switch **Active** on, or click **Turn on camera** on the node, to start the camera. The browser asks for permission the first time; nothing is asked while Active is off, so opening an app never turns your camera on by itself.
+    const shared = mediaDocs(
+      'camera',
+      'the live camera',
+      ', so opening an app never turns your camera on by itself',
+    );
+    return `${shared.intro}
 
-- **Stream** is the live camera, for Record and other nodes that take a media stream. It isn't saved with the app.
+${shared.stream}
 - **Graphics** draws the live picture, for Combine objects and the other Draw nodes, on the canvas and on app pages.
 - **Texture** is the live picture for **Draw shader**: wire it into the shader's Images input. It stays the same texture while the camera is off, black, so a shader keeps working.
 - **Image** is a still picture, taken on **Capture** and every **Capture every** seconds.
 - **Details** says what the camera actually delivers: width, height, frame rate, camera name, facing mode (user or environment, on phones) and whether the picture is mirrored. Width and height are 0 while the camera is off.
-- **Status** is one of off, asking, on, denied, unsupported or error, so an app can show a fallback.
+${shared.status}
 
 Nodes wired to Graphics and Texture update with every new camera frame. The camera stops when Active goes off, the node is removed, the app is closed or the tab is hidden.`;
   }
