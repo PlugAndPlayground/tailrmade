@@ -1,15 +1,14 @@
 import PPNode from '../../classes/NodeClass';
 import PPSocket from '../../classes/SocketClass';
-import {
-  NodeExecutionError,
-  NodeExecutionWarning,
-} from '../../classes/ErrorClass';
+import { NodeExecutionError } from '../../classes/ErrorClass';
 import { TRgba } from '../../utils/color';
 import { NODE_TYPE_COLOR, SOCKET_TYPE } from '../../utils/constants';
 import { AnyType } from '../datatypes/anyType';
 import { BooleanType } from '../datatypes/booleanType';
 import { FileType } from '../datatypes/fileType';
+import { JSONType } from '../datatypes/jsonType';
 import { NumberType } from '../datatypes/numberType';
+import { isProblem, mediaDetails } from './mediaHelpers';
 import {
   AUDIO_FILE_EXTENSIONS,
   SPEECH_SAMPLE_RATE,
@@ -25,13 +24,16 @@ export const decodeRateName = 'Sample rate';
 export const decodeMonoName = 'Mono';
 
 export const decodeSamplesName = 'Samples';
-export const decodeDurationName = 'Duration';
+export const decodeDetailsName = 'Details';
 
 interface DecodedAudio {
   samples: Float32Array | Float32Array[];
   duration: number;
   sampleRate: number;
+  channels: number;
 }
+
+const NO_AUDIO = { name: null, duration: 0, sampleRate: null, channels: 0 };
 
 const decode = async (
   blob: Blob,
@@ -48,6 +50,7 @@ const decode = async (
     samples: mono ? downmixToMono(channels) : channels,
     duration: audio.duration,
     sampleRate: audio.sampleRate,
+    channels: mono ? 1 : channels.length,
   };
 };
 
@@ -56,6 +59,7 @@ export class DecodeAudio extends PPNode {
   // what the current samples were made from, so a re-run doesn't decode again
   private decodedKey?: string;
   private decoded?: DecodedAudio;
+  private problem?: string;
 
   public getName(): string {
     return 'Decode audio';
@@ -70,7 +74,7 @@ export class DecodeAudio extends PPNode {
 
 - **Samples** is a Float32Array of values from -1 to 1. With **Mono** off it's an array with one Float32Array per channel.
 - **Sample rate** is how many samples there are per second. Speech-to-text models such as Whisper expect ${SPEECH_SAMPLE_RATE}, the default; use 44100 or 48000 for music.
-- **Duration** is in seconds.
+- **Details** has the status and a message to show, and the file's name, duration in seconds, sample rate and number of channels. Its status is one of idle, ready or error.
 
 Which formats work depends on the browser. A long file takes a lot of memory: one minute at ${SPEECH_SAMPLE_RATE} is about 4 MB.`;
   }
@@ -113,12 +117,11 @@ Which formats work depends on the browser. A long file takes a lot of memory: on
       ),
       // Any, not Array: an array socket would unpack the Float32Array
       new PPSocket(SOCKET_TYPE.OUT, decodeSamplesName, new AnyType(), null),
-      new PPSocket(SOCKET_TYPE.OUT, decodeDurationName, new NumberType(), 0),
       new PPSocket(
         SOCKET_TYPE.OUT,
-        decodeRateName,
-        new NumberType(true),
-        SPEECH_SAMPLE_RATE,
+        decodeDetailsName,
+        new JSONType(),
+        mediaDetails('idle', undefined, NO_AUDIO),
         false,
       ),
     ];
@@ -136,6 +139,7 @@ Which formats work depends on the browser. A long file takes a lot of memory: on
       this.stored.cancel();
       this.decodedKey = undefined;
       this.decoded = undefined;
+      this.problem = undefined;
       if (resourceId) {
         this.decoded = await this.read(resourceId, sampleRate, mono);
       }
@@ -143,8 +147,22 @@ Which formats work depends on the browser. A long file takes a lot of memory: on
     }
     // null, not undefined, which would leave the last samples on the socket
     output[decodeSamplesName] = this.decoded?.samples ?? null;
-    output[decodeDurationName] = this.decoded?.duration ?? 0;
-    output[decodeRateName] = this.decoded?.sampleRate ?? sampleRate;
+    const status = this.problem ? 'error' : this.decoded ? 'ready' : 'idle';
+    if (isProblem(status)) {
+      this.setStatus(new NodeExecutionError(this.problem));
+    }
+    output[decodeDetailsName] = mediaDetails(
+      status,
+      this.problem,
+      this.decoded
+        ? {
+            name: resourceTitle(resourceId),
+            duration: this.decoded.duration,
+            sampleRate: this.decoded.sampleRate,
+            channels: this.decoded.channels,
+          }
+        : NO_AUDIO,
+    );
   }
 
   private async read(
@@ -157,20 +175,14 @@ Which formats work depends on the browser. A long file takes a lot of memory: on
     if (this.destroyed) return undefined;
     if (!blob) {
       this.stored.waitFor(resourceId, () => void this.executeOptimizedChain());
-      this.setStatus(
-        new NodeExecutionWarning(`${title} isn't stored in this browser.`),
-      );
+      this.problem = `${title} isn't stored in this browser.`;
       return undefined;
     }
     try {
       return await decode(blob, sampleRate, mono);
     } catch (error) {
       console.warn('Could not decode audio', error);
-      this.setStatus(
-        new NodeExecutionError(
-          `No sound could be read from ${title}. It may have none, or this browser can't decode it.`,
-        ),
-      );
+      this.problem = `No sound could be read from ${title}. It may have none, or this browser can't decode it.`;
       return undefined;
     }
   }

@@ -13,7 +13,7 @@ const turnOn = (type: 'Webcam' | 'Microphone', id: string, y = 0) => {
     await tc.executeNodeByID(id);
   });
   shouldWithTestController((tc) => {
-    expect(tc.getNodeOutputValue(id, 'Status')).to.equal('on');
+    expect(tc.getNodeOutputValue(id, 'Details').status).to.equal('on');
   });
 };
 
@@ -25,10 +25,9 @@ const stopRecording = (id = 'rec') =>
 
 const shouldHaveRecorded = (format: string, id = 'rec') =>
   shouldWithTestController((tc) => {
-    expect(tc.getNodeOutputValue(id, 'Status')).to.equal('idle');
+    expect(tc.getNodeOutputValue(id, 'Details').status).to.equal('idle');
     expect(tc.getNodeOutputValue(id, 'Done')).to.equal(1);
-    expect(tc.getNodeOutputValue(id, 'Recording')).to.equal(false);
-    expect(tc.getNodeOutputValue(id, 'Format')).to.equal(format);
+    expect(tc.getNodeOutputValue(id, 'Details').format).to.equal(format);
     expect(tc.getNodeOutputValue(id, 'Resource ID')).to.match(/\.webm-\d+$/);
   });
 
@@ -86,11 +85,13 @@ describe('Record node', () => {
     cy.get('[data-cy="record-toggle"]').click();
     cy.get('[data-cy="record-caption"]').should('contain', 'Wire Stream');
     doWithTestController(async (tc) => {
-      expect(tc.getNodeOutputValue('rec', 'Status')).to.equal('error');
+      expect(tc.getNodeOutputValue('rec', 'Details').status).to.equal('error');
       await tc.addNode('Microphone', 'mic', 0, 0);
       await tc.connectNodesByID('mic', 'rec', 'Stream', 'Audio stream');
       await (tc.getNodeByID('rec') as any).startRecording();
-      expect(tc.getNodeOutputValue('rec', 'Recording')).to.equal(false);
+      expect(tc.getNodeOutputValue('rec', 'Details').status).to.not.equal(
+        'recording',
+      );
     });
     cy.get('[data-cy="record-caption"]').should(
       'contain',
@@ -102,7 +103,7 @@ describe('Record node', () => {
       await tc.executeNodeByID('mic');
     });
     shouldWithTestController((tc) => {
-      expect(tc.getNodeOutputValue('rec', 'Status')).to.equal('idle');
+      expect(tc.getNodeOutputValue('rec', 'Details').status).to.equal('idle');
     });
   });
 
@@ -117,7 +118,9 @@ describe('Record node', () => {
     cy.get('[data-cy="record-toggle"]').click();
     cy.get('[data-cy="record-elapsed"]').should('exist');
     shouldWithTestController((tc) => {
-      expect(tc.getNodeOutputValue('rec', 'Recording')).to.equal(true);
+      expect(tc.getNodeOutputValue('rec', 'Details').status).to.equal(
+        'recording',
+      );
     });
     cy.wait(2000);
     cy.get('[data-cy="record-toggle"]').should('contain', 'Stop').click();
@@ -125,7 +128,7 @@ describe('Record node', () => {
 
     const checkSamples = (tc: any) => {
       const samples = tc.getNodeOutputValue('decode', 'Samples');
-      const duration = tc.getNodeOutputValue('decode', 'Duration');
+      const duration = tc.getNodeOutputValue('decode', 'Details').duration;
       // the app's own realm, so instanceof against the spec's class would fail
       expect(Object.prototype.toString.call(samples)).to.equal(
         '[object Float32Array]',
@@ -142,8 +145,8 @@ describe('Record node', () => {
     let stored: any;
     let resourceId = '';
     doWithTestController(async (tc) => {
-      expect(tc.getNodeOutputValue('rec', 'Duration')).to.be.closeTo(
-        tc.getNodeOutputValue('decode', 'Duration'),
+      expect(tc.getNodeOutputValue('rec', 'Details').duration).to.be.closeTo(
+        tc.getNodeOutputValue('decode', 'Details').duration,
         0.6,
       );
       resourceId = tc.getNodeOutputValue('rec', 'Resource ID');
@@ -215,14 +218,17 @@ describe('Record node', () => {
     turnOn('Microphone', 'mic');
     doWithTestController(async (tc) => {
       await tc.addNode('Recorder', 'rec', 400, 0);
-      tc.setNodeInputValue('rec', 'Max duration', 1);
+      tc.setNodeInputValue('rec', 'Max duration (s)', 1);
       await tc.connectNodesByID('mic', 'rec', 'Stream', 'Audio stream');
     });
     startRecording();
     shouldHaveRecorded('audio/webm');
     doWithTestController((tc) => {
-      expect(tc.getNodeOutputValue('rec', 'Duration')).to.be.within(0.9, 1.6);
-      tc.setNodeInputValue('rec', 'Max duration', 0);
+      expect(tc.getNodeOutputValue('rec', 'Details').duration).to.be.within(
+        0.9,
+        1.6,
+      );
+      tc.setNodeInputValue('rec', 'Max duration (s)', 0);
     });
 
     startRecording();
@@ -233,7 +239,9 @@ describe('Record node', () => {
     });
     shouldWithTestController((tc) => {
       expect(tc.getNodeOutputValue('rec', 'Done')).to.equal(2);
-      expect(tc.getNodeOutputValue('rec', 'Recording')).to.equal(false);
+      expect(tc.getNodeOutputValue('rec', 'Details').status).to.not.equal(
+        'recording',
+      );
     });
   });
 
@@ -271,7 +279,7 @@ describe('Audio player node', () => {
       await tc.addNode('Recorder', 'rec', 400, 0);
       await tc.addNode('AudioPlayer', 'player', 800, 0);
       await tc.connectNodesByID('mic', 'rec', 'Stream', 'Audio stream');
-      await tc.connectNodesByID('rec', 'player', 'Resource ID', 'Audio');
+      await tc.connectNodesByID('rec', 'player', 'Resource ID', 'Source');
       await tc.connectNodesByID('rec', 'player', 'Done', 'Play');
     });
     startRecording();
@@ -279,12 +287,14 @@ describe('Audio player node', () => {
     stopRecording();
     shouldHaveRecorded('audio/webm');
     shouldWithTestController((tc) => {
-      expect(tc.getNodeOutputValue('player', 'Duration (s)')).to.be.within(
+      expect(tc.getNodeOutputValue('player', 'Details').duration).to.be.within(
         0.8,
         5,
       );
-      expect(tc.getNodeOutputValue('player', 'Ended')).to.equal(1);
-      expect(tc.getNodeOutputValue('player', 'Playing')).to.equal(false);
+      expect(tc.getNodeOutputValue('player', 'Done')).to.equal(1);
+      expect(tc.getNodeOutputValue('player', 'Details').status).to.equal(
+        'idle',
+      );
     });
   });
 
@@ -301,7 +311,7 @@ describe('Audio player node', () => {
         .find((node) => node.type.toLowerCase() === 'audioplayer');
       expect(player, 'an Audio player was added').to.not.equal(undefined);
       playerId = player!.id;
-      expect(tc.getNodeOutputValue(playerId, 'Duration (s)')).to.be.closeTo(
+      expect(tc.getNodeOutputValue(playerId, 'Details').duration).to.be.closeTo(
         3,
         0.05,
       );
@@ -309,13 +319,17 @@ describe('Audio player node', () => {
     cy.contains(/0:00 \/ 0:03 · tone\.wav/).should('exist');
     cy.get('[data-cy="audio-player-toggle"]').click();
     shouldWithTestController((tc) => {
-      expect(tc.getNodeOutputValue(playerId, 'Playing')).to.equal(true);
+      expect(tc.getNodeOutputValue(playerId, 'Details').status).to.equal(
+        'playing',
+      );
     });
     doWithTestController((tc) => (tc.getNodeByID(playerId) as any).stop());
     shouldWithTestController((tc) => {
-      expect(tc.getNodeOutputValue(playerId, 'Playing')).to.equal(false);
+      expect(tc.getNodeOutputValue(playerId, 'Details').status).to.equal(
+        'idle',
+      );
       expect(tc.getNodeOutputValue(playerId, 'Position (s)')).to.equal(0);
-      expect(tc.getNodeOutputValue(playerId, 'Ended')).to.equal(0);
+      expect(tc.getNodeOutputValue(playerId, 'Done')).to.equal(0);
     });
   });
 
@@ -323,18 +337,95 @@ describe('Audio player node', () => {
     doWithTestController(async (tc) => {
       await tc.addNode('AudioPlayer', 'player', 400, 0);
       const player = tc.getNodeByID('player') as any;
-      tc.setNodeInputValue('player', 'Audio', 'https://example.com/a.mp3');
+      tc.setNodeInputValue('player', 'Source', 'https://example.com/a.mp3');
       expect(player.getRisks().map((risk) => risk.kind)).to.deep.equal([
         'external-audio',
       ]);
-      tc.setNodeInputValue('player', 'Audio', '');
+      tc.setNodeInputValue('player', 'Source', '');
       await tc.addNode('CustomFunction', 'code', 0, 0);
       tc.setNodeInputValue('code', 'Code', '() => "https://example.com/a.mp3"');
       await tc.executeNodeByID('code');
-      await tc.connectNodesByID('code', 'player', 'OutData', 'Audio');
+      await tc.connectNodesByID('code', 'player', 'OutData', 'Source');
       await tc.executeNodeByID('player');
       expect(player.view.error).to.contain('from another site');
       expect(player.audio.getAttribute('src')).to.equal(null);
+    });
+  });
+});
+
+describe('Media node sockets', () => {
+  beforeEach(() => {
+    openNewGraph();
+  });
+
+  it('show only the result, with status in a hidden Details', () => {
+    doWithTestController(async (tc) => {
+      const shown = {
+        Webcam: ['Texture', 'Image'],
+        Microphone: ['Level'],
+        Recorder: ['Resource ID'],
+        DecodeAudio: ['Samples'],
+        AudioPlayer: [],
+      };
+      for (const [type, expected] of Object.entries(shown)) {
+        const node = await tc.addNode(type, type, 0, 0);
+        const outputs = node.outputSocketArray.filter(
+          (socket) => socket.name !== 'ReactUI',
+        );
+        expect(
+          outputs.filter((socket) => socket.visible).map(({ name }) => name),
+          type,
+        ).to.deep.equal(expected);
+        const details = tc.getNodeOutputValue(type, 'Details');
+        expect(details, type).to.include.keys('status', 'message');
+        expect(outputs.map(({ name }) => name)).to.not.include('Status');
+        // every visible socket sits beside the node, not below it
+        const bottom = Math.max(
+          ...node
+            .getAllSockets()
+            .filter((socket) => socket.visible)
+            .map((socket) => socket.y + 24),
+        );
+        expect(node.nodeHeight, `${type} height`).to.be.at.least(bottom);
+      }
+      expect(
+        tc
+          .getNodeByID('Recorder')
+          .getOutputSocketByName('Resource ID')
+          .dataType.getName(),
+      ).to.equal('File');
+    });
+  });
+
+  it('gives a smooth position while a sound plays', () => {
+    turnOn('Microphone', 'mic');
+    doWithTestController(async (tc) => {
+      await tc.addNode('Recorder', 'rec', 400, 0);
+      await tc.addNode('AudioPlayer', 'player', 400, 300);
+      await tc.addNode('Add', 'follow', 800, 0);
+      await tc.connectNodesByID('mic', 'rec', 'Stream', 'Audio stream');
+      await tc.connectNodesByID('rec', 'player', 'Resource ID', 'Source');
+      await tc.connectNodesByID('player', 'follow', 'Position (s)');
+    });
+    startRecording();
+    cy.wait(2500);
+    stopRecording();
+    shouldHaveRecorded('audio/webm');
+    shouldWithTestController((tc) => {
+      expect(tc.getNodeOutputValue('player', 'Details').duration).to.be.above(
+        1.5,
+      );
+    });
+    let before = 0;
+    doWithTestController(async (tc) => {
+      await (tc.getNodeByID('player') as any).play();
+      before = (tc.getNodeByID('follow') as any).debug_timesExecuted;
+    });
+    cy.wait(1000);
+    doWithTestController((tc) => {
+      const runs =
+        (tc.getNodeByID('follow') as any).debug_timesExecuted - before;
+      expect(runs, 'updates in about a second').to.be.above(12);
     });
   });
 });

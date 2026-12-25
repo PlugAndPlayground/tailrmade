@@ -33,7 +33,7 @@ import { editorInputSocketName } from './nodes/editor/abstractEditor';
 import { TRgba } from './utils/color';
 import { inputResourceIdSocketName as pdfInputResourceIdSocketName } from './nodes/pdf/PDF';
 import { imageOutputName } from './nodes/image/image';
-import { audioInputName } from './nodes/media/audioPlayer';
+import { audioSourceName } from './nodes/media/audioPlayer';
 import { AUDIO_FILE_EXTENSIONS } from './nodes/media/recordingHelpers';
 
 export const SUPPORTED_FILE_EXTENSIONS = {
@@ -319,7 +319,7 @@ export const handleFileDrop = async (
               newNode = await PPGraph.currentGraph.addNewNode('AudioPlayer', {
                 nodePosX,
                 nodePosY,
-                defaultArguments: { [audioInputName]: data },
+                defaultArguments: { [audioSourceName]: data },
               });
             }
             break;

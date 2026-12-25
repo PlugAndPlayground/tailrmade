@@ -37,8 +37,8 @@ export class FileType extends AbstractType {
     return parseString(data);
   }
 
-  allowedAsOutput(): boolean {
-    return false;
+  recommendedOutputNodeWidgets(): string[] {
+    return ['audioplayer', 'video', 'decodeaudio'];
   }
 
   recommendedInputNodeWidgets(): string[] {

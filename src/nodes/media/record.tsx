@@ -17,7 +17,7 @@ import {
 } from '../../utils/constants';
 import { getWidgetControlProps } from '../../utils/nodeInteractivity';
 import { constructLocalResourceId } from '../../utils/utils';
-import { BooleanType } from '../datatypes/booleanType';
+import { FileType } from '../datatypes/fileType';
 import { JSONType } from '../datatypes/jsonType';
 import { MediaStreamType, isMediaStream } from '../datatypes/mediaStreamType';
 import { NumberType } from '../datatypes/numberType';
@@ -25,6 +25,7 @@ import { StringType } from '../datatypes/stringType';
 import { TriggerType } from '../datatypes/triggerType';
 import { pushOutputs } from './livePush';
 import { MediaRecording } from './mediaRecording';
+import { isProblem, mediaDetails } from './mediaHelpers';
 import { mediaBodyGrabThroughSx } from './mediaStatusOverlay';
 import {
   formatDuration,
@@ -37,18 +38,15 @@ export const recordVideoName = 'Video stream';
 export const recordAudioName = 'Audio stream';
 export const recordStartName = 'Start';
 export const recordStopName = 'Stop';
-export const recordMaxDurationName = 'Max duration';
+export const recordMaxDurationName = 'Max duration (s)';
 export const recordNameName = 'Name';
 // Hidden: outputs aren't saved with an app, so the recording to offer again
 // after a reload is remembered here.
 export const recordLastName = 'Last recording';
 
 export const recordResourceName = 'Resource ID';
-export const recordDurationName = 'Duration';
-export const recordRecordingName = 'Recording';
-export const recordFormatName = 'Format';
 export const recordDoneName = 'Done';
-export const recordStatusName = 'Status';
+export const recordDetailsName = 'Details';
 
 const DEFAULT_MAX_SECONDS = 300;
 
@@ -66,6 +64,14 @@ interface RecordView {
   message?: string;
   last?: SavedRecording;
 }
+
+// getDefaultIO runs from the base constructor, before the node has a view
+const describeRecording = (view: RecordView | undefined) =>
+  mediaDetails(view?.status ?? 'idle', view?.message, {
+    name: view?.last ? resourceTitle(view.last.resourceId) : null,
+    duration: view?.last?.duration ?? 0,
+    format: view?.last?.format ?? null,
+  });
 
 const isSavedRecording = (value: unknown): value is SavedRecording =>
   typeof (value as SavedRecording | null)?.resourceId === 'string' &&
@@ -112,12 +118,10 @@ export class Recorder extends HybridNode2 {
     return `Wire **Stream** from Webcam into **Video stream**, **Stream** from Microphone into **Audio stream**, or both for a video with sound. Then trigger **Start** and **Stop**, or use the button on the node.
 
 - **Resource ID** is the finished recording, the same kind of value a dropped file has. Wire it into Video player, Audio player or Decode audio.
-- **Duration** is its length in seconds and **Format** its type: video/mp4 or audio/mp4 in Safari, video/webm or audio/webm in most other browsers.
-- **Recording** is true while it records.
 - **Done** counts up after each recording is saved and the nodes wired to it have run, so it can trigger the next step.
-- **Status** is one of idle, recording, saving, unsupported or error.
+- **Details** has the status and a message to show, and the finished recording's name, duration in seconds and format: video/mp4 or audio/mp4 in Safari, video/webm or audio/webm in most other browsers. Its status is one of idle, recording, saving, unsupported or error.
 
-It stops by itself after **Max duration** seconds (0 for no limit), and when a wired camera or microphone goes off, including when the tab is hidden while the camera records. What was recorded until then is kept, also when the node is removed. Closing the tab loses a recording that is still running.
+It stops by itself after **Max duration (s)** (0 for no limit), and when a wired camera or microphone goes off, including when the tab is hidden while the camera records. What was recorded until then is kept, also when the node is removed. Closing the tab loses a recording that is still running.
 
 Recordings stay in the browser of whoever made them. A shared app doesn't carry them: everyone who opens it records their own. Each recording is a new file, named after **Name** and the time; delete old ones in the file list of a player's settings.`;
   }
@@ -173,28 +177,20 @@ Recordings stay in the browser of whoever made them. A shared app doesn't carry 
         false,
       ),
       new PPSocket(SOCKET_TYPE.IN, recordLastName, new JSONType(), null, false),
-      new PPSocket(SOCKET_TYPE.OUT, recordResourceName, new StringType(), ''),
-      new PPSocket(SOCKET_TYPE.OUT, recordDurationName, new NumberType(), 0),
-      new PPSocket(
-        SOCKET_TYPE.OUT,
-        recordRecordingName,
-        new BooleanType(),
-        false,
-      ),
-      new PPSocket(
-        SOCKET_TYPE.OUT,
-        recordFormatName,
-        new StringType(),
-        '',
-        false,
-      ),
+      new PPSocket(SOCKET_TYPE.OUT, recordResourceName, new FileType(), ''),
       // counts up, so that a trigger input wired to it fires
-      new PPSocket(SOCKET_TYPE.OUT, recordDoneName, new NumberType(true), 0),
       new PPSocket(
         SOCKET_TYPE.OUT,
-        recordStatusName,
-        new StringType(),
-        'idle',
+        recordDoneName,
+        new NumberType(true),
+        0,
+        false,
+      ),
+      new PPSocket(
+        SOCKET_TYPE.OUT,
+        recordDetailsName,
+        new JSONType(),
+        describeRecording(this.view),
         false,
       ),
     ];
@@ -211,16 +207,13 @@ Recordings stay in the browser of whoever made them. A shared app doesn't carry 
       this.missingSource = false;
       this.updateView({ status: 'idle', message: undefined });
     }
-    if (this.view.message) {
-      this.setStatus(new NodeExecutionError(this.view.message));
+    const { last, status, message } = this.view;
+    if (isProblem(status)) {
+      this.setStatus(new NodeExecutionError(message ?? status));
     }
-    const { last, status } = this.view;
     output[recordResourceName] = last?.resourceId ?? '';
-    output[recordDurationName] = last?.duration ?? 0;
-    output[recordFormatName] = last?.format ?? '';
-    output[recordRecordingName] = status === 'recording';
     output[recordDoneName] = this.doneCount;
-    output[recordStatusName] = status;
+    output[recordDetailsName] = describeRecording(this.view);
     await super.onExecute(input, output);
   }
 
@@ -317,6 +310,10 @@ Recordings stay in the browser of whoever made them. A shared app doesn't carry 
     try {
       const { blob, durationMs, format } = await recording.finished;
       this.updateView({ status: 'saving' });
+      if (!this.destroyed) {
+        this.setOutputData(recordDetailsName, describeRecording(this.view));
+        pushOutputs(this, [recordDetailsName]);
+      }
       const fileName = recordingFileName(name, format, new Date());
       const resourceId = constructLocalResourceId(fileName, blob.size);
       const stored = await PPStorage.getInstance().storeResource(

@@ -207,7 +207,13 @@ export class Video extends HybridNode2 {
         [],
         false,
       ),
-      new PPSocket(SOCKET_TYPE.OUT, outputDetailsSocketName, new JSONType()),
+      new PPSocket(
+        SOCKET_TYPE.OUT,
+        outputDetailsSocketName,
+        new JSONType(),
+        undefined,
+        false,
+      ),
     ];
   }
 
