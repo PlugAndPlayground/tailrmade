@@ -194,6 +194,18 @@ export class ExternalImageRisk extends NodeRisk {
   }
 }
 
+export class ExternalAudioRisk extends NodeRisk {
+  readonly kind = 'external-audio';
+  readonly severity = 'info' as const;
+  readonly title = 'Load audio from other sites';
+  readonly description = 'Each site sees your IP address when the audio loads.';
+  readonly consequences = [CONSEQUENCE.revealsYouVisited] as const;
+
+  constructor(url: string) {
+    super(resolveDestination(url));
+  }
+}
+
 // An address only known once the app runs can carry app data to any site.
 abstract class DynamicAddressRisk extends NodeRisk {
   readonly description =
@@ -424,7 +436,7 @@ export class CameraRisk extends NodeRisk {
   readonly kind = 'camera';
   readonly title = 'Use your camera';
   readonly description =
-    'Can see and take pictures through your camera once you switch it on. If your browser already allows Tailrmade to use it, it will not ask again.';
+    'Can see, take pictures and record through your camera once you switch it on. If your browser already allows Tailrmade to use it, it will not ask again.';
   readonly consequences = [CONSEQUENCE.recordsYou] as const;
 }
 
@@ -432,7 +444,7 @@ export class MicrophoneRisk extends NodeRisk {
   readonly kind = 'microphone';
   readonly title = 'Use your microphone';
   readonly description =
-    'Can listen through your microphone once you switch it on. If your browser already allows Tailrmade to use it, it will not ask again.';
+    'Can listen and record through your microphone once you switch it on. If your browser already allows Tailrmade to use it, it will not ask again.';
   readonly consequences = [CONSEQUENCE.recordsYou] as const;
 }
 

@@ -33,6 +33,8 @@ import { editorInputSocketName } from './nodes/editor/abstractEditor';
 import { TRgba } from './utils/color';
 import { inputResourceIdSocketName as pdfInputResourceIdSocketName } from './nodes/pdf/PDF';
 import { imageOutputName } from './nodes/image/image';
+import { audioInputName } from './nodes/media/audioPlayer';
+import { AUDIO_FILE_EXTENSIONS } from './nodes/media/recordingHelpers';
 
 export const SUPPORTED_FILE_EXTENSIONS = {
   graph: ['tmapp', 'ppgraph'],
@@ -56,6 +58,8 @@ export const SUPPORTED_FILE_EXTENSIONS = {
     'webm',
     'wmv',
   ],
+  // ogg and webm stay videos above: either may hold a picture
+  audio: AUDIO_FILE_EXTENSIONS,
   database: ['db', 'db3', 's3db', 'sl3', 'sqlite', 'sqlite3', 'pxshow'],
   pdf: ['pdf'],
 };
@@ -69,6 +73,7 @@ const FILE_TYPE_GROUPS = {
   Spreadsheets: ['spreadsheet', 'parquet'],
   'Text files': ['text'],
   Videos: ['video'],
+  Audio: ['audio'],
   'PDF files': ['pdf'],
 };
 
@@ -84,6 +89,7 @@ export type FileInterpretation =
   | 'image'
   | 'svg'
   | 'video'
+  | 'audio'
   | 'database'
   | 'pdf'
   | 'binary';
@@ -184,6 +190,7 @@ export const handleFileDrop = async (
           break;
 
         case 'video':
+        case 'audio':
         case 'database':
         case 'pdf':
           // NOTE, we pass the resourceId down to the node
@@ -301,6 +308,18 @@ export const handleFileDrop = async (
                 defaultArguments: {
                   [inputResourceIdSocketName]: data,
                 },
+              });
+            }
+            break;
+
+          case 'audio':
+            if (existingNode?.type === 'AudioPlayer' && options.shiftKey) {
+              existingNode.updateAndExecute(data);
+            } else {
+              newNode = await PPGraph.currentGraph.addNewNode('AudioPlayer', {
+                nodePosX,
+                nodePosY,
+                defaultArguments: { [audioInputName]: data },
               });
             }
             break;

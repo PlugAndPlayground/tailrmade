@@ -608,6 +608,14 @@ function getMimeTypeFromExtension(ext: string): string {
     flv: 'video/*',
     wmv: 'video/*',
     mkv: 'video/*',
+    // Audio
+    aac: 'audio/*',
+    flac: 'audio/*',
+    m4a: 'audio/*',
+    mp3: 'audio/*',
+    oga: 'audio/*',
+    opus: 'audio/*',
+    wav: 'audio/*',
     // Documents
     pdf: 'application/pdf',
     // Spreadsheets and tabular data

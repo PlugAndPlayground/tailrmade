@@ -1,0 +1,145 @@
+/**
+ * Browser-free helpers behind the Record, Decode audio and Audio player nodes,
+ * kept apart so they can be tested without a MediaRecorder or an AudioContext.
+ */
+
+/** What speech-to-text models such as Whisper expect. */
+export const SPEECH_SAMPLE_RATE = 16000;
+// every browser's AudioContext takes this range
+const MIN_SAMPLE_RATE = 8000;
+const MAX_SAMPLE_RATE = 96000;
+
+export const clampSampleRate = (rate: unknown): number => {
+  const wanted = Math.round(Number(rate));
+  if (!(wanted > 0)) return SPEECH_SAMPLE_RATE;
+  return Math.min(MAX_SAMPLE_RATE, Math.max(MIN_SAMPLE_RATE, wanted));
+};
+
+export const downmixToMono = (channels: Float32Array[]): Float32Array => {
+  if (channels.length === 0) return new Float32Array(0);
+  if (channels.length === 1) return channels[0];
+  const length = Math.min(...channels.map((channel) => channel.length));
+  const mono = new Float32Array(length);
+  for (let i = 0; i < length; i += 1) {
+    let sum = 0;
+    for (const channel of channels) sum += channel[i];
+    mono[i] = sum / channels.length;
+  }
+  return mono;
+};
+
+// --- recording format ----------------------------------------------------------
+
+/**
+ * The first format the browser can record. Newer Safaris list WebM too but
+ * MP4 is what they handle best, so there it goes first; Chrome and Firefox
+ * record WebM. undefined leaves the choice to MediaRecorder.
+ */
+export const pickRecordingFormat = (
+  hasVideo: boolean,
+  preferMp4: boolean,
+  isTypeSupported: (mimeType: string) => boolean,
+): string | undefined => {
+  const kind = hasVideo ? 'video' : 'audio';
+  const containers = preferMp4 ? ['mp4', 'webm'] : ['webm', 'mp4'];
+  return containers
+    .map((container) => `${kind}/${container}`)
+    .find((mimeType) => {
+      try {
+        return isTypeSupported(mimeType);
+      } catch {
+        return false;
+      }
+    });
+};
+
+/** "video/webm;codecs=vp8,opus" → "video/webm". */
+export const baseMimeType = (mimeType: string): string =>
+  mimeType.split(';')[0].trim().toLowerCase();
+
+const EXTENSIONS: Record<string, string> = {
+  'audio/mp4': 'm4a',
+  'audio/ogg': 'ogg',
+  'video/mp4': 'mp4',
+  'video/x-matroska': 'mkv',
+};
+
+const twoDigits = (value: number): string => String(value).padStart(2, '0');
+
+/** A file name that tells takes apart: "Recording 2026-12-25 14.03.22.webm". */
+export const recordingFileName = (
+  name: unknown,
+  format: string,
+  date: Date,
+): string => {
+  const safeName =
+    String(name ?? '')
+      .replace(/[\\/:*?"<>|]+/g, '-')
+      .trim() || 'Recording';
+  const day = [
+    date.getFullYear(),
+    twoDigits(date.getMonth() + 1),
+    twoDigits(date.getDate()),
+  ].join('-');
+  const time = [date.getHours(), date.getMinutes(), date.getSeconds()]
+    .map(twoDigits)
+    .join('.');
+  return `${safeName} ${day} ${time}.${EXTENSIONS[format] ?? 'webm'}`;
+};
+
+export const formatDuration = (seconds: number): string => {
+  if (!Number.isFinite(seconds)) return '0:00';
+  const whole = Math.max(0, Math.floor(seconds));
+  return `${Math.floor(whole / 60)}:${twoDigits(whole % 60)}`;
+};
+
+// --- stored files and audio sources ----------------------------------------------
+
+/** Resource IDs are "<file name>-<size>"; anything else is shown as it is. */
+export const resourceTitle = (resourceId: string): string =>
+  resourceId.match(/(.+)-\d+$/)?.[1] ?? resourceId;
+
+export const AUDIO_FILE_EXTENSIONS = [
+  'aac',
+  'flac',
+  'm4a',
+  'mp3',
+  'oga',
+  'opus',
+  'wav',
+];
+
+/** Files that open as video when dropped, but hold sound too. */
+export const VIDEO_WITH_SOUND_EXTENSIONS = [
+  'm4v',
+  'mkv',
+  'mov',
+  'mp4',
+  'ogg',
+  'webm',
+];
+
+export type AudioSource =
+  | { kind: 'none' }
+  // playable as it is: a data or object url, a file on Tailrmade's own site
+  | { kind: 'url'; url: string }
+  // an http(s) address on another site
+  | { kind: 'remote'; url: string }
+  // a file stored in this browser, by its local resource id
+  | { kind: 'resource'; id: string };
+
+/** Tells apart the kinds of value an Audio player can be given. */
+export const classifyAudioSource = (
+  value: unknown,
+  isSameOrigin: (url: string) => boolean,
+): AudioSource => {
+  if (typeof value !== 'string' || !value.trim()) return { kind: 'none' };
+  const source = value.trim();
+  if (/^(data|blob):/i.test(source)) return { kind: 'url', url: source };
+  if (/^(https?:)?\/\//i.test(source)) {
+    return isSameOrigin(source)
+      ? { kind: 'url', url: source }
+      : { kind: 'remote', url: source };
+  }
+  return { kind: 'resource', id: source };
+};

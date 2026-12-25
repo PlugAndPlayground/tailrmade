@@ -898,7 +898,8 @@ export default class PPStorage {
       .sortBy('date');
   }
 
-  async loadResource(resourceId: string): Promise<Blob> {
+  /** `quiet` skips the message, for nodes that read files as part of a flow. */
+  async loadResource(resourceId: string, quiet = false): Promise<Blob> {
     let foundResource;
     return this.db
       .transaction('rw', this.db.localResources, async () => {
@@ -909,12 +910,14 @@ export default class PPStorage {
             (resource) => resource.id === resourceId,
           );
           if (foundResource) {
-            InterfaceController.showSnackBar(
-              <span>
-                <b>{getFileNameFromLocalResourceId(resourceId)}</b> was loaded
-                from the local storage
-              </span>,
-            );
+            if (!quiet) {
+              InterfaceController.showSnackBar(
+                <span>
+                  <b>{getFileNameFromLocalResourceId(resourceId)}</b> was loaded
+                  from the local storage
+                </span>,
+              );
+            }
             return foundResource.data;
           }
         }
@@ -927,12 +930,25 @@ export default class PPStorage {
       });
   }
 
+  /** Whether this browser holds the file, without loading it. */
+  async hasResource(resourceId: string): Promise<boolean> {
+    return this.db.localResources
+      .where('id')
+      .equals(resourceId)
+      .count()
+      .then(
+        (count) => count > 0,
+        () => false,
+      );
+  }
+
+  /** Resolves to false if the browser refused, for example when it is full. */
   async storeResource(
     resourceId: string,
     size: number,
     data: Blob,
     name: string,
-  ): Promise<void> {
+  ): Promise<boolean> {
     return this.db
       .transaction('rw', this.db.localResources, async () => {
         const resources = await this.db.localResources.toArray();
@@ -966,9 +982,11 @@ export default class PPStorage {
         InterfaceController.notifyListeners(ListenEvent.ResourceUpdated, {
           id: resourceId,
         });
+        return true;
       })
       .catch((e) => {
         console.log(e.stack || e);
+        return false;
       });
   }
 
