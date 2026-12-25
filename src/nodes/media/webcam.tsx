@@ -184,6 +184,12 @@ Nodes wired to Graphics and Texture update with every new camera frame. The came
     return true;
   }
 
+  // on the canvas its Turn on button takes a click and the rest drags the
+  // node, like a widget: there is nothing in the body to edit
+  public isWidget(): boolean {
+    return true;
+  }
+
   public getTags(): string[] {
     return ['Media'].concat(super.getTags());
   }
@@ -655,7 +661,7 @@ const WebcamView: React.FC<HybridWidgetContentProps<Webcam>> = ({
           height: '100%',
           bgcolor: '#000',
           overflow: 'hidden',
-          ...mediaBodyGrabThroughSx(Boolean(props.inDashboard)),
+          ...mediaBodyGrabThroughSx(node, Boolean(props.inDashboard)),
         }}
       >
         <video

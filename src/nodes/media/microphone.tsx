@@ -118,6 +118,12 @@ ${shared.stream}
 Turn **Echo cancellation** and **Noise suppression** off for music: they're made for speech. To keep what was said, wire Stream into Record.`;
   }
 
+  // on the canvas its Turn on button takes a click and the rest drags the
+  // node, like a widget: there is nothing in the body to edit
+  public isWidget(): boolean {
+    return true;
+  }
+
   public getTags(): string[] {
     return ['Media'].concat(super.getTags());
   }
@@ -376,7 +382,7 @@ const MicrophoneView: React.FC<HybridWidgetContentProps<Microphone>> = ({
           height: '100%',
           bgcolor: '#111',
           overflow: 'hidden',
-          ...mediaBodyGrabThroughSx(Boolean(inDashboard)),
+          ...mediaBodyGrabThroughSx(node, Boolean(inDashboard)),
         }}
       >
         {stream && (

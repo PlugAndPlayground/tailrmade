@@ -61,6 +61,34 @@ describe('Webcam node', () => {
     cy.get('[data-cy="media-turn-on"]').should('not.exist');
   });
 
+  it('follows the widget rules on the canvas', () => {
+    doWithTestController(async (tc) => {
+      await tc.addNode('Webcam', 'cam', 0, 0);
+      await tc.addNode('Constant', 'other', 500, 0);
+      tc.selectNodesById(['cam', 'other']);
+    });
+    // in a multi-selection a press drags the nodes instead
+    cy.get('[data-cy="media-turn-on"]').should(
+      'have.css',
+      'pointer-events',
+      'none',
+    );
+    doWithTestController((tc) => {
+      tc.selectNodesById(['cam']);
+    });
+    cy.get('[data-cy="media-turn-on"]').should(
+      'have.css',
+      'pointer-events',
+      'auto',
+    );
+    // and there is no edit mode to enter
+    doWithTestController((tc) => {
+      const cam = tc.getNodeByID('cam') as any;
+      expect(cam.onEnterKeyPressed()).to.equal(false);
+      expect(cam.isInteractionEnabled()).to.equal(false);
+    });
+  });
+
   it('turns on from its body on an app page', () => {
     let camId = '';
     doWithTestController(async (tc) => {

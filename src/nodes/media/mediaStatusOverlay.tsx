@@ -6,6 +6,7 @@ import {
   PNPAction,
   SetSocketValueActionArgs,
 } from '../../classes/Action';
+import type HybridNode2 from '../../classes/HybridNode2';
 import type PPNode from '../../classes/NodeClass';
 import { SOCKET_TYPE } from '../../utils/constants';
 import {
@@ -42,15 +43,20 @@ export const turnOn = (node: PPNode, activeName: string): void => {
 
 /**
  * The status overlay lets the pointer through to the picture, so its Turn on
- * button needs pointer events handed back. On the canvas a node's body also
- * ignores the pointer until edit mode: the grab-through rule there gives a
- * single click to the button while the rest of the body still drags the node
- * (and gives nothing on a phone, where the canvas only pans).
+ * button needs pointer events handed back. On the canvas these nodes follow
+ * the widget rules (see isWidget): marked controls take a single click while
+ * the rest of the body drags the node, except in a multi-selection, and on a
+ * phone, where the canvas only pans.
  */
-export const mediaBodyGrabThroughSx = (inDashboard: boolean) =>
-  inDashboard
-    ? { [`& [${WIDGET_CONTROL_ATTRIBUTE}]`]: { pointerEvents: 'auto' } }
-    : getCanvasGrabThroughSx();
+export const mediaBodyGrabThroughSx = (
+  node: HybridNode2,
+  inDashboard: boolean,
+) => {
+  if (inDashboard) {
+    return { [`& [${WIDGET_CONTROL_ATTRIBUTE}]`]: { pointerEvents: 'auto' } };
+  }
+  return node.isCanvasInteractionBlocked() ? {} : getCanvasGrabThroughSx();
+};
 
 const text = (
   kind: MediaKind,

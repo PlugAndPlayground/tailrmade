@@ -36,7 +36,6 @@ import {
   getCanvasWidgetPointerEvents,
   shouldCanvasContainerBeInteractive,
   shouldNodeStayInteractionEnabled,
-  WIDGET_CONTROL_ATTRIBUTE,
   WIDGET_DRAG_CONTROL_ATTRIBUTE,
 } from '../utils/nodeInteractivity';
 import { TouchPanHandoff } from '../utils/touchGestures';
@@ -118,12 +117,7 @@ function blockDisabledCanvasInteraction(
   node: HybridNode2,
   event: React.SyntheticEvent,
 ): void {
-  // a non-widget node's body is inert until edit mode, except for controls
-  // it marks as such (Webcam's Turn on button), which take a single click
-  const isMarkedControl =
-    !node.isWidget() &&
-    (event.target as Element).closest?.(`[${WIDGET_CONTROL_ATTRIBUTE}]`);
-  if (node.isCanvasInteractionBlocked() && !isMarkedControl) {
+  if (node.isCanvasInteractionBlocked()) {
     event.preventDefault();
     event.stopPropagation();
   }
