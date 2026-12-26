@@ -34,7 +34,9 @@ export class FileType extends AbstractType {
   }
 
   parse(data: any): TParseType {
-    return parseString(data);
+    // Resource IDs are "<file name>-<size>", so a bare number names no file:
+    // it's what the first element of an empty list of files arrives as.
+    return parseString(/^\d+$/.test(String(data)) ? '' : data);
   }
 
   recommendedOutputNodeWidgets(): string[] {

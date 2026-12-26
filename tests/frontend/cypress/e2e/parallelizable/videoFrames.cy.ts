@@ -329,6 +329,24 @@ describe('Video player node', () => {
     });
   });
 
+  it('waits quietly when no file has been picked yet', () => {
+    doWithTestController(async (tc) => {
+      await tc.addNode('Video', 'video', 0, 0);
+      await tc.addNode('VideoFrames', 'frames', 0, 300);
+      for (const [id, name] of [
+        ['video', 'Source'],
+        ['frames', 'Resource ID'],
+      ]) {
+        // what the first of an empty list of files comes in as
+        tc.setNodeInputValue(id, name, '0');
+        await tc.executeNodeByID(id);
+        expect(tc.getNodeOutputValue(id, 'Details').status).to.equal('idle');
+        expect(tc.getNodeOutputValue(id, 'Details').name).to.equal(null);
+        expect(tc.doesNodeHaveError(id)).to.equal(false);
+      }
+    });
+  });
+
   it('counts Done at the end, and has one player however often it is drawn', () => {
     storeVideo('numbered-vp9.webm').then((id) =>
       doWithTestController(async (tc) => {
