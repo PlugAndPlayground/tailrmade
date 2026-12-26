@@ -263,6 +263,28 @@ describe('Record node', () => {
     cy.get('[data-cy="record-caption"]').should('contain', '.webm');
   });
 
+  it('records from an app page', () => {
+    turnOn('Microphone', 'mic');
+    doWithTestController(async (tc) => {
+      await tc.addNode('UISurfaceNode', 'page', 0, 400);
+      await tc.addNode('Recorder', 'rec', 400, 0);
+      await tc.connectNodesByID('mic', 'rec', 'Stream', 'Audio stream');
+      const result = await tc.callAITool('set_surface_layout', {
+        node_id: 'page',
+        layout: { direction: 'column', children: [{ widget: 'rec' }] },
+      });
+      expect(result.is_error, String(result.content)).to.not.equal(true);
+      tc.toggleDashboard('OPEN');
+    });
+    cy.get('[data-cy="dashboard"] [data-cy="record-toggle"]').click();
+    cy.get('[data-cy="dashboard"] [data-cy="record-elapsed"]').should('exist');
+    cy.wait(1000);
+    cy.get('[data-cy="dashboard"] [data-cy="record-toggle"]')
+      .should('contain', 'Stop')
+      .click();
+    shouldHaveRecorded('audio/webm');
+  });
+
   it('stops at Max duration and when its source goes off', () => {
     turnOn('Microphone', 'mic');
     doWithTestController(async (tc) => {
