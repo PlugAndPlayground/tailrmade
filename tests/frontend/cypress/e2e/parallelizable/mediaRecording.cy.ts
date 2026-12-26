@@ -214,6 +214,55 @@ describe('Record node', () => {
     });
   });
 
+  it('records MP4 when asked, or says why it could not', () => {
+    turnOn('Webcam', 'cam');
+    turnOn('Microphone', 'mic', 400);
+    doWithTestController(async (tc) => {
+      // on screen, so that its caption is drawn
+      const rec = await tc.addNode('Recorder', 'rec', 400, 0);
+      expect(rec.getInputSocketByName('Format').visible).to.equal(false);
+      await tc.connectNodesByID('cam', 'rec', 'Stream', 'Video stream');
+      await tc.connectNodesByID('mic', 'rec', 'Stream', 'Audio stream');
+      tc.setNodeInputValue('rec', 'Format', 'MP4');
+    });
+    // Chromium builds without H.264 and AAC may still offer MP4, or only WebM
+    cy.window().then((win) => {
+      const container = (win as any).MediaRecorder.isTypeSupported('video/mp4')
+        ? 'mp4'
+        : 'webm';
+      startRecording();
+      cy.wait(1500);
+      stopRecording();
+      shouldWithTestController((tc) => {
+        const details = tc.getNodeOutputValue('rec', 'Details');
+        expect(tc.getNodeOutputValue('rec', 'Done')).to.equal(1);
+        expect(details.format).to.equal(`video/${container}`);
+        expect(tc.getNodeOutputValue('rec', 'Resource ID')).to.include(
+          `.${container}-`,
+        );
+      });
+    });
+    // a browser without MP4: the take is kept as WebM, and Details says so
+    cy.window().then((win) => {
+      const Native = (win as any).MediaRecorder;
+      cy.stub(Native, 'isTypeSupported').callsFake((type: string) =>
+        type.includes('webm'),
+      );
+    });
+    startRecording();
+    cy.get('[data-cy="record-caption"]').should('contain', "can't record MP4");
+    cy.wait(1500);
+    stopRecording();
+    shouldWithTestController((tc) => {
+      const details = tc.getNodeOutputValue('rec', 'Details');
+      expect(tc.getNodeOutputValue('rec', 'Done')).to.equal(2);
+      expect(details.status).to.equal('idle');
+      expect(details.format).to.equal('video/webm');
+      expect(details.message).to.contain("can't record MP4");
+    });
+    cy.get('[data-cy="record-caption"]').should('contain', '.webm');
+  });
+
   it('stops at Max duration and when its source goes off', () => {
     turnOn('Microphone', 'mic');
     doWithTestController(async (tc) => {

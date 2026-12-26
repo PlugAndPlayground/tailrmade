@@ -30,27 +30,55 @@ export const downmixToMono = (channels: Float32Array[]): Float32Array => {
 
 // --- recording format ----------------------------------------------------------
 
+export const RECORDING_FORMATS = ['Automatic', 'MP4', 'WebM'] as const;
+export type RecordingFormat = (typeof RECORDING_FORMATS)[number];
+
+// Asked for plain MP4, Chrome may put VP9 and Opus inside, which not every app
+// can open. H.264 and AAC play nearly everywhere.
+const MP4_CODECS = {
+  video: 'video/mp4;codecs=avc1,mp4a.40.2',
+  audio: 'audio/mp4;codecs=mp4a.40.2',
+};
+
 /**
- * The first format the browser can record. Newer Safaris list WebM too but
- * MP4 is what they handle best, so there it goes first; Chrome and Firefox
- * record WebM. undefined leaves the choice to MediaRecorder.
+ * The first format the browser can record, the wanted one if possible.
+ * Automatic: newer Safaris list WebM too but MP4 is what they handle best, so
+ * there it goes first; Chrome and Firefox record WebM. undefined leaves the
+ * choice to MediaRecorder.
  */
 export const pickRecordingFormat = (
   hasVideo: boolean,
   preferMp4: boolean,
   isTypeSupported: (mimeType: string) => boolean,
+  wanted: RecordingFormat = 'Automatic',
 ): string | undefined => {
   const kind = hasVideo ? 'video' : 'audio';
-  const containers = preferMp4 ? ['mp4', 'webm'] : ['webm', 'mp4'];
-  return containers
-    .map((container) => `${kind}/${container}`)
-    .find((mimeType) => {
-      try {
-        return isTypeSupported(mimeType);
-      } catch {
-        return false;
-      }
-    });
+  const mp4First = wanted === 'Automatic' ? preferMp4 : wanted === 'MP4';
+  const mimeTypes = mp4First
+    ? [`${kind}/mp4`, `${kind}/webm`]
+    : [`${kind}/webm`, `${kind}/mp4`];
+  if (wanted === 'MP4') mimeTypes.unshift(MP4_CODECS[kind]);
+  return mimeTypes.find((mimeType) => {
+    try {
+      return isTypeSupported(mimeType);
+    } catch {
+      return false;
+    }
+  });
+};
+
+/** Says so when a recording isn't in the wanted format. */
+export const formatFallbackMessage = (
+  wanted: RecordingFormat,
+  mimeType: string | undefined,
+): string | undefined => {
+  if (wanted === 'Automatic' || !mimeType) return undefined;
+  const container = baseMimeType(mimeType).split('/')[1];
+  if (container === wanted.toLowerCase()) return undefined;
+  const actual =
+    RECORDING_FORMATS.find((format) => format.toLowerCase() === container) ??
+    container;
+  return `This browser can't record ${wanted}, so it records ${actual} instead.`;
 };
 
 /** "video/webm;codecs=vp8,opus" → "video/webm". */
