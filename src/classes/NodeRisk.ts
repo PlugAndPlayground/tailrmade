@@ -169,12 +169,9 @@ export class NetworkRisk extends NodeRisk {
   }
 }
 
-export class ExternalHtmlRisk extends NodeRisk {
-  readonly kind = 'external-html';
+// Loading from a known address on another site shows that site the visitor.
+abstract class ExternalContentRisk extends NodeRisk {
   readonly severity = 'info' as const;
-  readonly title = 'Load content from other sites';
-  readonly description =
-    'Each site sees your IP address when it loads or is clicked.';
   readonly consequences = [CONSEQUENCE.revealsYouVisited] as const;
 
   constructor(url: string) {
@@ -182,16 +179,23 @@ export class ExternalHtmlRisk extends NodeRisk {
   }
 }
 
-export class ExternalImageRisk extends NodeRisk {
+export class ExternalHtmlRisk extends ExternalContentRisk {
+  readonly kind = 'external-html';
+  readonly title = 'Load content from other sites';
+  readonly description =
+    'Each site sees your IP address when it loads or is clicked.';
+}
+
+export class ExternalImageRisk extends ExternalContentRisk {
   readonly kind = 'external-image';
-  readonly severity = 'info' as const;
   readonly title = 'Load images from other sites';
   readonly description = 'Each site sees your IP address when the image loads.';
-  readonly consequences = [CONSEQUENCE.revealsYouVisited] as const;
+}
 
-  constructor(url: string) {
-    super(resolveDestination(url));
-  }
+export class ExternalAudioRisk extends ExternalContentRisk {
+  readonly kind = 'external-audio';
+  readonly title = 'Load audio from other sites';
+  readonly description = 'Each site sees your IP address when the audio loads.';
 }
 
 // An address only known once the app runs can carry app data to any site.
@@ -424,7 +428,7 @@ export class CameraRisk extends NodeRisk {
   readonly kind = 'camera';
   readonly title = 'Use your camera';
   readonly description =
-    'Can see and take pictures through your camera once you switch it on. If your browser already allows Tailrmade to use it, it will not ask again.';
+    'Can see, take pictures and record through your camera once you switch it on. If your browser already allows Tailrmade to use it, it will not ask again.';
   readonly consequences = [CONSEQUENCE.recordsYou] as const;
 }
 
@@ -432,7 +436,7 @@ export class MicrophoneRisk extends NodeRisk {
   readonly kind = 'microphone';
   readonly title = 'Use your microphone';
   readonly description =
-    'Can listen through your microphone once you switch it on. If your browser already allows Tailrmade to use it, it will not ask again.';
+    'Can listen and record through your microphone once you switch it on. If your browser already allows Tailrmade to use it, it will not ask again.';
   readonly consequences = [CONSEQUENCE.recordsYou] as const;
 }
 

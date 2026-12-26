@@ -89,3 +89,11 @@ export class LivePush {
     return true;
   }
 }
+
+/**
+ * Runs the nodes wired to the given outputs once, for a change that happens
+ * now and then (a recording was saved, playback ended). Unlike a live push it
+ * is never dropped: the nodes downstream would be left with the old state.
+ */
+export const pushOutputs = (node: LivePushNode, socketNames: string[]): void =>
+  void new LivePush(node, socketNames).push();

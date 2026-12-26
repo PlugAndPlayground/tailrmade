@@ -1217,7 +1217,8 @@ export const downloadFile = (
   a.href = URL.createObjectURL(file);
   a.download = fileName;
   a.click();
-  URL.revokeObjectURL(a.href);
+  // Safari starts a download later, and a big file takes a while to hand over
+  setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
 };
 
 export const getObjectAtPoint = (point): PIXI.Container => {
