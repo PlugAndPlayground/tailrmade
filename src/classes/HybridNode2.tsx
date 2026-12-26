@@ -272,7 +272,10 @@ export default abstract class HybridNode2 extends PPNode implements Layoutable {
 
   public async onNodeAdded(source: TNodeSource): Promise<void> {
     await super.onNodeAdded(source);
-    this.createContainerComponent();
+    // a redraw while the line above ran may have made it already; a second one
+    // would leave the first on the page for good
+    if (this.container) this.forceRerender();
+    else this.createContainerComponent();
     if (this.shouldFocusWhenNew() && source === NODE_SOURCE.NEW) {
       setTimeout(() => {
         if (!this.destroyed) {

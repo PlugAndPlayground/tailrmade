@@ -1,5 +1,5 @@
 /**
- * Browser-free helpers behind the Record, Decode audio and Audio player nodes,
+ * Browser-free helpers behind the Record, Audio samples and Audio player nodes,
  * kept apart so they can be tested without a MediaRecorder or an AudioContext.
  */
 

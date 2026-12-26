@@ -110,7 +110,7 @@ export class Recorder extends HybridNode2 {
   public getDocs(): string {
     return `Wire **Stream** from Webcam into **Video stream**, **Stream** from Microphone into **Audio stream**, or both for a video with sound. Then trigger **Start** and **Stop**, or use the button on the node.
 
-- **Resource ID** is the finished recording, the same kind of value a dropped file has. Wire it into Video player, Audio player or Decode audio.
+- **Resource ID** is the finished recording, the same kind of value a dropped file has. Wire it into Video player, Audio player or Audio samples.
 - **Done** counts up after each recording is saved and the nodes wired to it have run, so it can trigger the next step.
 - **Details** has the status and a message to show, and the finished recording's name, duration in seconds and format, such as video/mp4 or audio/webm. Its status is one of idle, recording, saving, unsupported or error.
 

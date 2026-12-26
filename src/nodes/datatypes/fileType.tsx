@@ -40,7 +40,7 @@ export class FileType extends AbstractType {
   }
 
   recommendedOutputNodeWidgets(): string[] {
-    return ['audioplayer', 'video', 'decodeaudio', 'videoframes'];
+    return ['audioplayer', 'video', 'audiosamples', 'videoframes'];
   }
 
   recommendedInputNodeWidgets(): string[] {
