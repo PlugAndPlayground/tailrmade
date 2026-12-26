@@ -192,7 +192,9 @@ describe('Webcam node', () => {
     doWithTestController(async (tc) => {
       const graphApp = tc.getGraph().app;
       const Container = graphApp.stage.constructor;
-      const cameraTexture = (tc.getNodeByID('cam') as any).graphicsTexture;
+      const cameraTexture = (tc.getNodeByID('cam') as any).picture
+        .graphicsTexture;
+      expect(cameraTexture).to.exist;
       const pictureAt = async () => {
         const container = new Container();
         await tc

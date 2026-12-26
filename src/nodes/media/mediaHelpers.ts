@@ -42,6 +42,33 @@ export const mediaDetails = <T extends object>(
   ...facts,
 });
 
+/** What Audio player and Video player know about their playback. */
+export interface PlayerState {
+  playing: boolean;
+  position: number;
+  duration: number;
+  loading: boolean;
+  // autoplay rules hold sound back until the page is clicked once
+  blocked: boolean;
+  error?: string;
+}
+
+export type PlayerStatus =
+  'idle' | 'loading' | 'playing' | 'paused' | 'blocked' | 'error';
+
+export const playerStatus = (state: PlayerState): PlayerStatus => {
+  if (state.error) return 'error';
+  if (state.blocked) return 'blocked';
+  if (state.loading) return 'loading';
+  if (state.playing) return 'playing';
+  return state.position > 0 && state.position < state.duration
+    ? 'paused'
+    : 'idle';
+};
+
+export const playerMessage = (state: PlayerState): string | undefined =>
+  state.error ?? (state.blocked ? 'Click anywhere to allow sound.' : undefined);
+
 /** The option that leaves the choice to the browser. */
 export const DEFAULT_DEVICE_LABEL = 'Default';
 /** Phones: pick the camera by the way it faces instead of by name. */
