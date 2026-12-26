@@ -382,6 +382,19 @@ describe('Audio player node', () => {
     });
   });
 
+  it('is drawn once, also when a redraw comes before it is fully added', () => {
+    doWithTestController(async (tc) => {
+      const graph = tc.getGraph();
+      const node = graph.createNode('audioplayer', { overrideId: 'player' });
+      // what a redraw does on a slow machine, while the node is being added
+      (node as any).createContainerComponent();
+      await graph.addNode(node, 'NEW');
+    });
+    cy.get('[data-cy="audio-player-toggle"]').should('have.length', 1);
+    doWithTestController((tc) => tc.removeNode('player'));
+    cy.get('[data-cy="audio-player-toggle"]').should('not.exist');
+  });
+
   it('refuses an address from another site that arrives while running', () => {
     doWithTestController(async (tc) => {
       await tc.addNode('AudioPlayer', 'player', 400, 0);
@@ -466,15 +479,27 @@ describe('Media node sockets', () => {
       );
     });
     let before = 0;
+    cy.window().then((win) => cy.spy(win, 'setInterval').as('setInterval'));
     doWithTestController(async (tc) => {
-      await (tc.getNodeByID('player') as any).play();
+      tc.setNodeInputValue('player', 'Loop', true);
+      await tc.executeNodeByID('player');
       before = (tc.getNodeByID('follow') as any).debug_timesExecuted;
+      await (tc.getNodeByID('player') as any).play();
     });
-    cy.wait(1000);
-    doWithTestController((tc) => {
+    // the pace is read from the timer: how many updates arrive in a second
+    // depends on how busy the machine is, as a slow chain drops some
+    cy.get('@setInterval').should((spy: any) => {
+      const paces = spy.getCalls().map((call) => call.args[1]);
+      expect(
+        paces.some((ms) => ms > 30 && ms < 35),
+        'about 30 times a second',
+      ).to.equal(true);
+    });
+    shouldWithTestController((tc) => {
       const runs =
         (tc.getNodeByID('follow') as any).debug_timesExecuted - before;
-      expect(runs, 'updates in about a second').to.be.above(12);
+      expect(runs, 'updates reach the connected node').to.be.above(12);
+      expect(tc.getNodeOutputValue('player', 'Position (s)')).to.be.above(0);
     });
   });
 });
