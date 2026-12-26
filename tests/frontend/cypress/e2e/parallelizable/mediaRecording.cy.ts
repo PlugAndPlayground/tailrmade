@@ -309,6 +309,78 @@ describe('Record node', () => {
     shouldHaveRecorded('audio');
   });
 
+  it('downloads a recording from the node and from the file list', () => {
+    const downloads: { name: string; blob: Blob }[] = [];
+    turnOn('Microphone', 'mic');
+    doWithTestController(async (tc) => {
+      const rec = await tc.addNode('Recorder', 'rec', 400, 0);
+      await tc.connectNodesByID('mic', 'rec', 'Stream', 'Audio stream');
+      tc.setNodeInputValue(
+        'rec',
+        'Name',
+        'A take with a long name that never fits on one line of the file list',
+      );
+      expect(rec.nodeWidth).to.be.above(0);
+    });
+    cy.get('[data-cy="record-toggle"]').should('exist');
+    cy.get('[data-cy="record-download"]').should('not.exist');
+    startRecording();
+    cy.wait(1000);
+    stopRecording();
+    shouldHaveRecorded('audio');
+    cy.window().then((win: any) => {
+      const blobs = new Map<string, Blob>();
+      const createObjectURL = win.URL.createObjectURL.bind(win.URL);
+      cy.stub(win.URL, 'createObjectURL').callsFake((blob: Blob) => {
+        const url = createObjectURL(blob);
+        blobs.set(url, blob);
+        return url;
+      });
+      cy.stub(win.HTMLAnchorElement.prototype, 'click').callsFake(function () {
+        downloads.push({ name: this.download, blob: blobs.get(this.href)! });
+      });
+    });
+    cy.get('[data-cy="record-download"]').click();
+    cy.wrap(downloads).should('have.length', 1);
+
+    doWithTestController(async (tc) => {
+      await tc.addNode('AudioPlayer', 'player', 400, 300);
+      tc.selectNodesById(['player']);
+      tc.toggleRightSideDrawer('OPEN');
+    });
+    cy.get('#inspector-filter-in').click();
+    cy.get('[data-cy="file-select"] [role="combobox"]').click();
+    cy.contains('li', 'A take with a long name')
+      .should(($row) => {
+        const row = $row[0].getBoundingClientRect();
+        const text = $row.find('.MuiListItemText-root')[0];
+        const name = text.getBoundingClientRect();
+        const button = $row
+          .find('[data-cy="file-download"]')[0]
+          .getBoundingClientRect();
+        expect(name.right, 'the name ends before the icons').to.be.at.most(
+          button.left,
+        );
+        expect(text.scrollWidth, 'the whole name shows').to.be.at.most(
+          text.clientWidth,
+        );
+        expect(row.right).to.be.at.most(Cypress.config('viewportWidth'));
+      })
+      .find('[data-cy="file-download"]')
+      .click();
+    cy.wrap(downloads).should('have.length', 2);
+    doWithTestController((tc) => {
+      const { name } = tc.getNodeOutputValue('rec', 'Details');
+      for (const download of downloads) {
+        expect(download.name).to.equal(name);
+        expect(download.blob.size).to.be.above(1000);
+      }
+      // downloading doesn't pick the file
+      expect(tc.getNodeInputValue('player', 'Source')).to.equal('');
+    });
+    cy.screenshot('file-list', { capture: 'viewport' });
+  });
+
   it('stops at Max duration and when its source goes off', () => {
     turnOn('Microphone', 'mic');
     doWithTestController(async (tc) => {

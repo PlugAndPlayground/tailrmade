@@ -990,6 +990,21 @@ export default class PPStorage {
       });
   }
 
+  /** Saves a file held by this browser to the computer. */
+  async downloadResource(resourceId: string): Promise<void> {
+    const fileName = getFileNameFromLocalResourceId(resourceId);
+    const blob = await this.loadResource(resourceId, true);
+    if (blob) {
+      downloadFile(blob, fileName, blob.type);
+      return;
+    }
+    InterfaceController.showSnackBar(
+      <span>
+        <b>{fileName}</b> is no longer stored in this browser
+      </span>,
+    );
+  }
+
   async deleteResource(resourceId: string): Promise<void> {
     return this.db
       .transaction('rw', this.db.localResources, async () => {
