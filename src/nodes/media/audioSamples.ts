@@ -19,12 +19,12 @@ import {
 } from './recordingHelpers';
 import { StoredResourceWait } from './storedResource';
 
-export const decodeResourceName = 'Resource ID';
-export const decodeRateName = 'Sample rate';
-export const decodeMonoName = 'Mono';
+export const samplesResourceName = 'Resource ID';
+export const samplesRateName = 'Sample rate';
+export const samplesMonoName = 'Mono';
 
-export const decodeSamplesName = 'Samples';
-export const decodeDetailsName = 'Details';
+export const samplesOutputName = 'Samples';
+export const samplesDetailsName = 'Details';
 
 interface DecodedAudio {
   samples: Float32Array | Float32Array[];
@@ -54,7 +54,7 @@ const decode = async (
   };
 };
 
-export class DecodeAudio extends PPNode {
+export class AudioSamples extends PPNode {
   private stored = new StoredResourceWait();
   // what the current samples were made from, so a re-run doesn't decode again
   private decodedKey?: string;
@@ -62,11 +62,11 @@ export class DecodeAudio extends PPNode {
   private problem?: string;
 
   public getName(): string {
-    return 'Decode audio';
+    return 'Audio samples';
   }
 
   public getDescription(): string {
-    return 'Turns a recording, audio file or video file into sound samples, ready for speech-to-text';
+    return 'Decodes a recording, audio file or video file into sound samples, ready for speech-to-text';
   }
 
   public getDocs(): string {
@@ -88,14 +88,14 @@ Which formats work depends on the browser. A long file takes a lot of memory: on
   }
 
   getPreferredInputSocketName(): string {
-    return decodeResourceName;
+    return samplesResourceName;
   }
 
   protected getDefaultIO(): PPSocket[] {
     return [
       new PPSocket(
         SOCKET_TYPE.IN,
-        decodeResourceName,
+        samplesResourceName,
         new FileType([
           ...AUDIO_FILE_EXTENSIONS,
           ...VIDEO_WITH_SOUND_EXTENSIONS,
@@ -104,22 +104,22 @@ Which formats work depends on the browser. A long file takes a lot of memory: on
       ),
       new PPSocket(
         SOCKET_TYPE.IN,
-        decodeRateName,
+        samplesRateName,
         new NumberType(true, 8000, 96000),
         SPEECH_SAMPLE_RATE,
       ),
       new PPSocket(
         SOCKET_TYPE.IN,
-        decodeMonoName,
+        samplesMonoName,
         new BooleanType(),
         true,
         false,
       ),
       // Any, not Array: an array socket would unpack the Float32Array
-      new PPSocket(SOCKET_TYPE.OUT, decodeSamplesName, new AnyType(), null),
+      new PPSocket(SOCKET_TYPE.OUT, samplesOutputName, new AnyType(), null),
       new PPSocket(
         SOCKET_TYPE.OUT,
-        decodeDetailsName,
+        samplesDetailsName,
         new JSONType(),
         mediaDetails('idle', undefined, NO_AUDIO),
         false,
@@ -131,9 +131,9 @@ Which formats work depends on the browser. A long file takes a lot of memory: on
     input: Record<string, unknown>,
     output: Record<string, unknown>,
   ): Promise<void> {
-    const resourceId = String(input[decodeResourceName] ?? '').trim();
-    const sampleRate = clampSampleRate(input[decodeRateName]);
-    const mono = input[decodeMonoName] !== false;
+    const resourceId = String(input[samplesResourceName] ?? '').trim();
+    const sampleRate = clampSampleRate(input[samplesRateName]);
+    const mono = input[samplesMonoName] !== false;
     const key = JSON.stringify([resourceId, sampleRate, mono]);
     if (key !== this.decodedKey) {
       this.stored.cancel();
@@ -146,12 +146,12 @@ Which formats work depends on the browser. A long file takes a lot of memory: on
       if (this.decoded) this.decodedKey = key;
     }
     // null, not undefined, which would leave the last samples on the socket
-    output[decodeSamplesName] = this.decoded?.samples ?? null;
+    output[samplesOutputName] = this.decoded?.samples ?? null;
     const status = this.problem ? 'error' : this.decoded ? 'ready' : 'idle';
     if (isProblem(status)) {
       this.setStatus(new NodeExecutionError(this.problem));
     }
-    output[decodeDetailsName] = mediaDetails(
+    output[samplesDetailsName] = mediaDetails(
       status,
       this.problem,
       this.decoded

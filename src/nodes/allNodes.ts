@@ -43,7 +43,7 @@ const getNodeCategories = () => ({
   webcam: require('./media/webcam'),
   microphone: require('./media/microphone'),
   record: require('./media/record'),
-  decodeAudio: require('./media/decodeAudio'),
+  audioSamples: require('./media/audioSamples'),
   audioPlayer: require('./media/audioPlayer'),
   json: require('./data/json'),
   logViewer: require('./logViewer'),

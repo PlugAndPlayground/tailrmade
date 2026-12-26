@@ -111,7 +111,7 @@ describe('Record node', () => {
     turnOn('Microphone', 'mic');
     doWithTestController(async (tc) => {
       await tc.addNode('Recorder', 'rec', 400, 0);
-      await tc.addNode('DecodeAudio', 'decode', 800, 0);
+      await tc.addNode('AudioSamples', 'decode', 800, 0);
       await tc.connectNodesByID('mic', 'rec', 'Stream', 'Audio stream');
       await tc.connectNodesByID('rec', 'decode', 'Resource ID', 'Resource ID');
     });
@@ -185,7 +185,7 @@ describe('Record node', () => {
       await tc.addNode('Recorder', 'rec', 800, 0);
       // on screen: Video player reads the file only while it's drawn
       await tc.addNode('Video', 'video', 400, 0);
-      await tc.addNode('DecodeAudio', 'decode', 800, 400);
+      await tc.addNode('AudioSamples', 'decode', 800, 400);
       await tc.connectNodesByID('cam', 'rec', 'Stream', 'Video stream');
       await tc.connectNodesByID('mic', 'rec', 'Stream', 'Audio stream');
       await tc.connectNodesByID(
@@ -426,7 +426,7 @@ describe('Media node sockets', () => {
         Webcam: ['Texture', 'Image'],
         Microphone: ['Level'],
         Recorder: ['Resource ID'],
-        DecodeAudio: ['Samples'],
+        AudioSamples: ['Samples'],
         AudioPlayer: [],
       };
       for (const [type, expected] of Object.entries(shown)) {
