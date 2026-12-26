@@ -12,6 +12,7 @@ import {
   pickRecordingFormat,
   recordingFileName,
   resourceTitle,
+  waveformOf,
 } from '../../../src/nodes/media/recordingHelpers';
 import { patchWebmHeader } from '../../../src/nodes/media/webmDuration';
 import { ExternalAudioRisk } from '../../../src/classes/NodeRisk';
@@ -92,6 +93,22 @@ describe('audio helpers', () => {
     ]);
     expect(Array.from(mono)).toEqual([0.5, 0.25, -1]);
     expect(downmixToMono([])).toHaveLength(0);
+  });
+
+  it('keeps the loudest point of each part, whatever the channel', () => {
+    const left = new Float32Array(640);
+    const right = new Float32Array(640);
+    left[5] = -0.5;
+    left[6] = 0.2;
+    right[639] = 1.2;
+    const bars = waveformOf([left, right]);
+    expect(bars).toHaveLength(64);
+    expect(bars[0]).toBe(0.5);
+    expect(bars[1]).toBe(0);
+    expect(bars[63]).toBe(1);
+    // shorter than the number of parts, and nothing at all
+    expect(Math.max(...waveformOf([new Float32Array([0.5])]))).toBe(0.5);
+    expect(waveformOf([])).toEqual([]);
   });
 
   it('keeps the sample rate to what browsers accept', () => {

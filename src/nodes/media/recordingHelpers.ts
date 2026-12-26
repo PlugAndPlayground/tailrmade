@@ -28,6 +28,30 @@ export const downmixToMono = (channels: Float32Array[]): Float32Array => {
   return mono;
 };
 
+export const WAVEFORM_BARS = 64;
+
+/** The loudest point of each of 64 equal parts, 0 to 1, over all channels. */
+export const waveformOf = (channels: Float32Array[]): number[] => {
+  if (!channels.length) return [];
+  const { length } = channels[0];
+  return Array.from({ length: WAVEFORM_BARS }, (_, bar) => {
+    const end = Math.floor(((bar + 1) * length) / WAVEFORM_BARS);
+    let peak = 0;
+    for (const channel of channels) {
+      for (
+        let i = Math.floor((bar * length) / WAVEFORM_BARS);
+        i < end;
+        i += 1
+      ) {
+        const size = Math.abs(channel[i]);
+        if (size > peak) peak = size;
+      }
+    }
+    // decoders overshoot a little
+    return Math.min(1, peak);
+  });
+};
+
 // --- recording format ----------------------------------------------------------
 
 export const RECORDING_FORMATS = ['Automatic', 'MP4', 'WebM'] as const;

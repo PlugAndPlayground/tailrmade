@@ -139,6 +139,9 @@ describe('Record node', () => {
         samples.some((sample: number) => Math.abs(sample) > 0.01),
         'the beep made it into the samples',
       ).to.equal(true);
+      const waveform = tc.getNodeOutputValue('decode', 'Waveform');
+      expect(waveform).to.have.length(64);
+      expect(Math.max(...waveform)).to.be.within(0.01, 1);
     };
     shouldWithTestController(checkSamples);
 
@@ -175,6 +178,7 @@ describe('Record node', () => {
       expect(tc.getNodeByID('rec')).to.not.equal(undefined);
       expect(tc.getNodeOutputValue('rec', 'Resource ID')).to.equal('');
       expect(tc.getNodeOutputValue('decode', 'Samples')).to.equal(null);
+      expect(tc.getNodeOutputValue('decode', 'Waveform')).to.deep.equal([]);
     });
   });
 
