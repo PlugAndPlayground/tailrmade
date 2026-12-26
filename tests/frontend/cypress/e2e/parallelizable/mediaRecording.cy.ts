@@ -23,12 +23,26 @@ const startRecording = (id = 'rec') =>
 const stopRecording = (id = 'rec') =>
   doWithTestController((tc) => (tc.getNodeByID(id) as any).stopRecording());
 
-const shouldHaveRecorded = (format: string, id = 'rec') =>
-  shouldWithTestController((tc) => {
-    expect(tc.getNodeOutputValue(id, 'Details').status).to.equal('idle');
-    expect(tc.getNodeOutputValue(id, 'Done')).to.equal(1);
-    expect(tc.getNodeOutputValue(id, 'Details').format).to.equal(format);
-    expect(tc.getNodeOutputValue(id, 'Resource ID')).to.match(/\.webm-\d+$/);
+// what Automatic picks: Chromium builds without AAC fall back to WebM
+const automaticFormat = (kind: 'audio' | 'video', win: any) => {
+  const codecs = kind === 'video' ? 'avc1,mp4a.40.2' : 'mp4a.40.2';
+  return win.MediaRecorder.isTypeSupported(`${kind}/mp4;codecs=${codecs}`)
+    ? `${kind}/mp4`
+    : `${kind}/webm`;
+};
+
+const shouldHaveRecorded = (kind: 'audio' | 'video', wanted?: string) =>
+  cy.window().then((win) => {
+    const format = wanted ?? automaticFormat(kind, win);
+    const extension = { 'audio/mp4': 'm4a', 'video/mp4': 'mp4' }[format];
+    shouldWithTestController((tc) => {
+      expect(tc.getNodeOutputValue('rec', 'Details').status).to.equal('idle');
+      expect(tc.getNodeOutputValue('rec', 'Done')).to.equal(1);
+      expect(tc.getNodeOutputValue('rec', 'Details').format).to.equal(format);
+      expect(tc.getNodeOutputValue('rec', 'Resource ID')).to.match(
+        new RegExp(`\\.${extension ?? 'webm'}-\\d+$`),
+      );
+    });
   });
 
 const resourceNames = (): Promise<string[]> =>
@@ -124,7 +138,7 @@ describe('Record node', () => {
     });
     cy.wait(2000);
     cy.get('[data-cy="record-toggle"]').should('contain', 'Stop').click();
-    shouldHaveRecorded('audio/webm');
+    shouldHaveRecorded('audio');
 
     const checkSamples = (tc: any) => {
       const samples = tc.getNodeOutputValue('decode', 'Samples');
@@ -200,10 +214,11 @@ describe('Record node', () => {
       );
       await tc.connectNodesByID('rec', 'decode', 'Resource ID', 'Resource ID');
     });
+    doWithTestController((tc) => tc.setNodeInputValue('rec', 'Format', 'WebM'));
     startRecording();
     cy.wait(2500);
     stopRecording();
-    shouldHaveRecorded('video/webm');
+    shouldHaveRecorded('video', 'video/webm');
     // MediaRecorder leaves the length out, which players show as Infinity
     shouldWithTestController((tc) => {
       const details = tc.getNodeOutputValue('video', 'Details');
@@ -218,7 +233,7 @@ describe('Record node', () => {
     });
   });
 
-  it('records MP4 when asked, or says why it could not', () => {
+  it('records MP4 with a known length, or says why it could not', () => {
     turnOn('Webcam', 'cam');
     turnOn('Microphone', 'mic', 400);
     doWithTestController(async (tc) => {
@@ -228,6 +243,8 @@ describe('Record node', () => {
       await tc.connectNodesByID('cam', 'rec', 'Stream', 'Video stream');
       await tc.connectNodesByID('mic', 'rec', 'Stream', 'Audio stream');
       tc.setNodeInputValue('rec', 'Format', 'MP4');
+      await tc.addNode('AudioSamples', 'decode', 800, 400);
+      await tc.connectNodesByID('rec', 'decode', 'Resource ID', 'Resource ID');
     });
     // Chromium builds without H.264 and AAC may still offer MP4, or only WebM
     cy.window().then((win) => {
@@ -244,6 +261,9 @@ describe('Record node', () => {
         expect(tc.getNodeOutputValue('rec', 'Resource ID')).to.include(
           `.${container}-`,
         );
+        const sound = tc.getNodeOutputValue('decode', 'Details');
+        expect(sound.status).to.equal('ready');
+        expect(sound.duration).to.be.closeTo(details.duration, 0.6);
       });
     });
     // a browser without MP4: the take is kept as WebM, and Details says so
@@ -286,7 +306,7 @@ describe('Record node', () => {
     cy.get('[data-cy="dashboard"] [data-cy="record-toggle"]')
       .should('contain', 'Stop')
       .click();
-    shouldHaveRecorded('audio/webm');
+    shouldHaveRecorded('audio');
   });
 
   it('stops at Max duration and when its source goes off', () => {
@@ -297,7 +317,7 @@ describe('Record node', () => {
       await tc.connectNodesByID('mic', 'rec', 'Stream', 'Audio stream');
     });
     startRecording();
-    shouldHaveRecorded('audio/webm');
+    shouldHaveRecorded('audio');
     doWithTestController((tc) => {
       expect(tc.getNodeOutputValue('rec', 'Details').duration).to.be.within(
         0.9,
@@ -337,7 +357,7 @@ describe('Record node', () => {
       const names = await resourceNames();
       expect(names.length).to.equal(before + 1);
       expect(
-        names.some((name) => /^Removed take .*\.webm$/.test(name)),
+        names.some((name) => /^Removed take .*\.(m4a|webm)$/.test(name)),
       ).to.equal(true);
     });
   });
@@ -360,7 +380,7 @@ describe('Audio player node', () => {
     startRecording();
     cy.wait(1500);
     stopRecording();
-    shouldHaveRecorded('audio/webm');
+    shouldHaveRecorded('audio');
     shouldWithTestController((tc) => {
       expect(tc.getNodeOutputValue('player', 'Details').duration).to.be.within(
         0.8,
@@ -498,7 +518,7 @@ describe('Media node sockets', () => {
     startRecording();
     cy.wait(2500);
     stopRecording();
-    shouldHaveRecorded('audio/webm');
+    shouldHaveRecorded('audio');
     shouldWithTestController((tc) => {
       expect(tc.getNodeOutputValue('player', 'Details').duration).to.be.above(
         1.5,

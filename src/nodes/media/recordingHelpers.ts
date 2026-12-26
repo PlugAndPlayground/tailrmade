@@ -66,22 +66,22 @@ const MP4_CODECS = {
 
 /**
  * The first format the browser can record, the wanted one if possible.
- * Automatic: newer Safaris list WebM too but MP4 is what they handle best, so
- * there it goes first; Chrome and Firefox record WebM. undefined leaves the
+ * Automatic is MP4 where it can hold H.264 and AAC, as in Chrome, or in Safari,
+ * whose plain MP4 does; otherwise WebM, as in Firefox. undefined leaves the
  * choice to MediaRecorder.
  */
 export const pickRecordingFormat = (
   hasVideo: boolean,
-  preferMp4: boolean,
+  isSafari: boolean,
   isTypeSupported: (mimeType: string) => boolean,
   wanted: RecordingFormat = 'Automatic',
 ): string | undefined => {
   const kind = hasVideo ? 'video' : 'audio';
-  const mp4First = wanted === 'Automatic' ? preferMp4 : wanted === 'MP4';
+  const mp4First = wanted === 'Automatic' ? isSafari : wanted === 'MP4';
   const mimeTypes = mp4First
     ? [`${kind}/mp4`, `${kind}/webm`]
     : [`${kind}/webm`, `${kind}/mp4`];
-  if (wanted === 'MP4') mimeTypes.unshift(MP4_CODECS[kind]);
+  if (wanted !== 'WebM') mimeTypes.unshift(MP4_CODECS[kind]);
   return mimeTypes.find((mimeType) => {
     try {
       return isTypeSupported(mimeType);

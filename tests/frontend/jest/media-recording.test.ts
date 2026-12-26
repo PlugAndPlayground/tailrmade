@@ -20,11 +20,17 @@ import { ExternalAudioRisk } from '../../../src/classes/NodeRisk';
 describe('recording format', () => {
   const chrome = (type: string) => /webm|mp4/.test(type);
 
-  it('records WebM, but MP4 in Safari even if it lists WebM', () => {
-    expect(pickRecordingFormat(true, false, chrome)).toBe('video/webm');
-    expect(pickRecordingFormat(false, false, chrome)).toBe('audio/webm');
-    expect(pickRecordingFormat(true, true, chrome)).toBe('video/mp4');
-    expect(pickRecordingFormat(false, true, chrome)).toBe('audio/mp4');
+  it('records MP4 with codecs other apps can open', () => {
+    expect(pickRecordingFormat(true, false, chrome)).toBe(
+      'video/mp4;codecs=avc1,mp4a.40.2',
+    );
+    expect(pickRecordingFormat(false, false, chrome)).toBe(
+      'audio/mp4;codecs=mp4a.40.2',
+    );
+    const plainOnly = (type: string) => !type.includes('codecs');
+    // Safari's plain MP4 holds them too, elsewhere it may be VP9 and Opus
+    expect(pickRecordingFormat(true, true, plainOnly)).toBe('video/mp4');
+    expect(pickRecordingFormat(true, false, plainOnly)).toBe('video/webm');
   });
 
   it('falls back to the other container, then to the browser', () => {
