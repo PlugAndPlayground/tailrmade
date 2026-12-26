@@ -17,6 +17,7 @@ import {
 } from '../../utils/constants';
 import { getWidgetControlProps } from '../../utils/nodeInteractivity';
 import { constructLocalResourceId } from '../../utils/utils';
+import { EnumType } from '../datatypes/enumType';
 import { FileType } from '../datatypes/fileType';
 import { JSONType } from '../datatypes/jsonType';
 import { MediaStreamType, isMediaStream } from '../datatypes/mediaStreamType';
@@ -29,7 +30,10 @@ import { isProblem, mediaDetails } from './mediaHelpers';
 import { mediaBodyGrabThroughSx } from './mediaStatusOverlay';
 import { ViewStore } from './viewStore';
 import {
+  RECORDING_FORMATS,
+  RecordingFormat,
   formatDuration,
+  formatFallbackMessage,
   pickRecordingFormat,
   recordingFileName,
   resourceTitle,
@@ -40,6 +44,7 @@ export const recordAudioName = 'Audio stream';
 export const recordStartName = 'Start';
 export const recordStopName = 'Stop';
 export const recordMaxDurationName = 'Max duration (s)';
+export const recordFormatName = 'Format';
 export const recordNameName = 'Name';
 // Hidden: outputs aren't saved with an app, so the recording to offer again
 // after a reload is remembered here.
@@ -107,9 +112,11 @@ export class Recorder extends HybridNode2 {
 
 - **Resource ID** is the finished recording, the same kind of value a dropped file has. Wire it into Video player, Audio player or Decode audio.
 - **Done** counts up after each recording is saved and the nodes wired to it have run, so it can trigger the next step.
-- **Details** has the status and a message to show, and the finished recording's name, duration in seconds and format: video/mp4 or audio/mp4 in Safari, video/webm or audio/webm in most other browsers. Its status is one of idle, recording, saving, unsupported or error.
+- **Details** has the status and a message to show, and the finished recording's name, duration in seconds and format, such as video/mp4 or audio/webm. Its status is one of idle, recording, saving, unsupported or error.
 
 It stops by itself after **Max duration (s)** (0 for no limit), and when a wired camera or microphone goes off, including when the tab is hidden while the camera records. What was recorded until then is kept, also when the node is removed. Closing the tab loses a recording that is still running.
+
+**Format** is MP4 in Safari and WebM in most other browsers when left on Automatic. Pick MP4 for a file that opens in most video and audio apps. A browser that can't record the format you pick uses the one it can, and **Details** says so.
 
 Recordings stay in the browser of whoever made them. A shared app doesn't carry them: everyone who opens it records their own. Each recording is a new file, named after **Name** and the time; delete old ones in the file list of a player's settings.`;
   }
@@ -161,6 +168,13 @@ Recordings stay in the browser of whoever made them. A shared app doesn't carry 
         recordMaxDurationName,
         new NumberType(false, 0, 3600),
         DEFAULT_MAX_SECONDS,
+        false,
+      ),
+      new PPSocket(
+        SOCKET_TYPE.IN,
+        recordFormatName,
+        new EnumType(RECORDING_FORMATS.map((text) => ({ text }))),
+        RECORDING_FORMATS[0],
         false,
       ),
       new PPSocket(
@@ -261,15 +275,21 @@ Recordings stay in the browser of whoever made them. A shared app doesn't carry 
       await this.fail(tracks);
       return;
     }
+    const chosen = this.getInputData(recordFormatName);
+    // anything else that is wired in counts as Automatic
+    const wanted: RecordingFormat =
+      RECORDING_FORMATS.find((format) => format === chosen) ?? 'Automatic';
+    const mimeType = pickRecordingFormat(
+      tracks.some((track) => track.kind === 'video'),
+      prefersMp4(),
+      (type) => MediaRecorder.isTypeSupported(type),
+      wanted,
+    );
     let recording: MediaRecording;
     try {
       recording = new MediaRecording({
         tracks,
-        mimeType: pickRecordingFormat(
-          tracks.some((track) => track.kind === 'video'),
-          prefersMp4(),
-          (mimeType) => MediaRecorder.isTypeSupported(mimeType),
-        ),
+        mimeType,
         maxDurationMs:
           Math.max(0, Number(this.getInputData(recordMaxDurationName)) || 0) *
           1000,
@@ -281,7 +301,11 @@ Recordings stay in the browser of whoever made them. A shared app doesn't carry 
     }
     this.recording = recording;
     this.missingSource = false;
-    this.view.update({ status: 'recording', elapsedMs: 0, message: undefined });
+    this.view.update({
+      status: 'recording',
+      elapsedMs: 0,
+      message: formatFallbackMessage(wanted, mimeType),
+    });
     // the name it had when it started, whatever happens to the node meanwhile
     void this.save(recording, this.getInputData(recordNameName));
     await this.executeOptimizedChain();
@@ -369,8 +393,11 @@ const RecordBody: React.FC<HybridWidgetContentProps<Recorder>> = ({
     node.view.getState,
   );
   const recording = status === 'recording';
+  const problem = isProblem(status);
+  // a note about the format shows while recording, then stays in Details
+  const shownMessage = problem || recording ? message : undefined;
   const caption =
-    message ??
+    shownMessage ??
     (recording
       ? undefined
       : status === 'saving'
@@ -443,11 +470,11 @@ const RecordBody: React.FC<HybridWidgetContentProps<Recorder>> = ({
             variant="caption"
             data-cy="record-caption"
             title={caption}
-            noWrap={!message}
+            noWrap={!shownMessage}
             sx={{
               maxWidth: '100%',
               textAlign: 'center',
-              color: message ? '#ff8a80' : '#bbb',
+              color: problem ? '#ff8a80' : '#bbb',
             }}
           >
             {caption}

@@ -8,6 +8,7 @@ import {
   classifyAudioSource,
   downmixToMono,
   formatDuration,
+  formatFallbackMessage,
   pickRecordingFormat,
   recordingFileName,
   resourceTitle,
@@ -35,6 +36,34 @@ describe('recording format', () => {
         throw new Error('no');
       }),
     ).toBeUndefined();
+  });
+
+  it('records the wanted format, with codecs other apps can open for MP4', () => {
+    expect(pickRecordingFormat(true, false, chrome, 'MP4')).toBe(
+      'video/mp4;codecs=avc1,mp4a.40.2',
+    );
+    expect(pickRecordingFormat(false, false, chrome, 'MP4')).toBe(
+      'audio/mp4;codecs=mp4a.40.2',
+    );
+    expect(pickRecordingFormat(true, true, chrome, 'WebM')).toBe('video/webm');
+    const plainOnly = (type: string) => !type.includes('codecs');
+    expect(pickRecordingFormat(true, false, plainOnly, 'MP4')).toBe(
+      'video/mp4',
+    );
+  });
+
+  it('uses the other format when the wanted one is missing, and says so', () => {
+    const webmOnly = (type: string) => type.endsWith('webm');
+    expect(pickRecordingFormat(true, false, webmOnly, 'MP4')).toBe(
+      'video/webm',
+    );
+    expect(formatFallbackMessage('MP4', 'video/webm')).toBe(
+      "This browser can't record MP4, so it records WebM instead.",
+    );
+    expect(
+      formatFallbackMessage('MP4', 'video/mp4;codecs=avc1'),
+    ).toBeUndefined();
+    expect(formatFallbackMessage('Automatic', 'video/webm')).toBeUndefined();
   });
 
   it('drops the codecs', () => {
