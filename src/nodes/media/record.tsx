@@ -1,5 +1,6 @@
 import React, { useSyncExternalStore } from 'react';
-import { Box, Button, Typography } from '@mui/material';
+import { Box, Button, IconButton, Typography } from '@mui/material';
+import DownloadIcon from '@mui/icons-material/Download';
 import { ErrorBoundary } from 'react-error-boundary';
 import ErrorFallback from '../../components/ErrorFallback';
 import PPStorage from '../../PPStorage';
@@ -86,7 +87,7 @@ const isSavedRecording = (value: unknown): value is SavedRecording =>
 const canRecord = (): boolean => typeof MediaRecorder !== 'undefined';
 
 // Safari, and every browser on iPhone and iPad
-const prefersMp4 = (): boolean => /apple/i.test(navigator.vendor ?? '');
+const isSafari = (): boolean => /apple/i.test(navigator.vendor ?? '');
 
 export class Recorder extends HybridNode2 {
   private recording?: MediaRecording;
@@ -111,12 +112,13 @@ export class Recorder extends HybridNode2 {
     return `Wire **Stream** from Webcam into **Video stream**, **Stream** from Microphone into **Audio stream**, or both for a video with sound. Then trigger **Start** and **Stop**, or use the button on the node.
 
 - **Resource ID** is the finished recording, the same kind of value a dropped file has. Wire it into Video player, Audio player or Audio samples.
+- **Download**, the arrow beside the button, saves the last recording to your computer.
 - **Done** counts up after each recording is saved and the nodes wired to it have run, so it can trigger the next step.
 - **Details** has the status and a message to show, and the finished recording's name, duration in seconds and format, such as video/mp4 or audio/webm. Its status is one of idle, recording, saving, unsupported or error.
 
 It stops by itself after **Max duration (s)** (0 for no limit), and when a wired camera or microphone goes off, including when the tab is hidden while the camera records. What was recorded until then is kept, also when the node is removed. Closing the tab loses a recording that is still running.
 
-**Format** is MP4 in Safari and WebM in most other browsers when left on Automatic. Pick MP4 for a file that opens in most video and audio apps. A browser that can't record the format you pick uses the one it can, and **Details** says so.
+**Format** is MP4 when left on Automatic, which opens in most video and audio apps, or WebM where the browser can't record that, as in Firefox. A browser that can't record the format you pick uses the one it can, and **Details** says so.
 
 Recordings stay in the browser of whoever made them. A shared app doesn't carry them: everyone who opens it records their own. Each recording is a new file, named after **Name** and the time; delete old ones in the file list of a player's settings.`;
   }
@@ -281,7 +283,7 @@ Recordings stay in the browser of whoever made them. A shared app doesn't carry 
       RECORDING_FORMATS.find((format) => format === chosen) ?? 'Automatic';
     const mimeType = pickRecordingFormat(
       tracks.some((track) => track.kind === 'video'),
-      prefersMp4(),
+      isSafari(),
       (type) => MediaRecorder.isTypeSupported(type),
       wanted,
     );
@@ -314,6 +316,11 @@ Recordings stay in the browser of whoever made them. A shared app doesn't carry 
   /** The Stop trigger and button; the rest happens in save(). */
   stopRecording = async (): Promise<void> => {
     this.recording?.stop();
+  };
+
+  downloadLast = async (): Promise<void> => {
+    const { last } = this.view.state;
+    if (last) await PPStorage.getInstance().downloadResource(last.resourceId);
   };
 
   private async fail(
@@ -450,21 +457,40 @@ const RecordBody: React.FC<HybridWidgetContentProps<Recorder>> = ({
             </Typography>
           </Box>
         )}
-        <Button
-          variant="contained"
-          size="small"
-          color={recording ? 'error' : 'primary'}
-          disabled={status === 'saving' || status === 'unsupported'}
-          data-cy="record-toggle"
-          {...getWidgetControlProps()}
-          onPointerDown={(event) => event.stopPropagation()}
-          onClick={(event) => {
-            event.stopPropagation();
-            void (recording ? node.stopRecording() : node.startRecording());
-          }}
-        >
-          {recording ? 'Stop' : 'Record'}
-        </Button>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+          <Button
+            variant="contained"
+            size="small"
+            color={recording ? 'error' : 'primary'}
+            disabled={status === 'saving' || status === 'unsupported'}
+            data-cy="record-toggle"
+            {...getWidgetControlProps()}
+            onPointerDown={(event) => event.stopPropagation()}
+            onClick={(event) => {
+              event.stopPropagation();
+              void (recording ? node.stopRecording() : node.startRecording());
+            }}
+          >
+            {recording ? 'Stop' : 'Record'}
+          </Button>
+          {last && !recording && status !== 'saving' && (
+            <IconButton
+              size="small"
+              aria-label="Download recording"
+              title="Download recording"
+              data-cy="record-download"
+              sx={{ color: '#fff' }}
+              {...getWidgetControlProps()}
+              onPointerDown={(event) => event.stopPropagation()}
+              onClick={(event) => {
+                event.stopPropagation();
+                void node.downloadLast();
+              }}
+            >
+              <DownloadIcon fontSize="small" />
+            </IconButton>
+          )}
+        </Box>
         {caption && (
           <Typography
             variant="caption"

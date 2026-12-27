@@ -12,6 +12,7 @@ import {
   pickRecordingFormat,
   recordingFileName,
   resourceTitle,
+  waveformOf,
 } from '../../../src/nodes/media/recordingHelpers';
 import { patchWebmHeader } from '../../../src/nodes/media/webmDuration';
 import { ExternalAudioRisk } from '../../../src/classes/NodeRisk';
@@ -19,11 +20,17 @@ import { ExternalAudioRisk } from '../../../src/classes/NodeRisk';
 describe('recording format', () => {
   const chrome = (type: string) => /webm|mp4/.test(type);
 
-  it('records WebM, but MP4 in Safari even if it lists WebM', () => {
-    expect(pickRecordingFormat(true, false, chrome)).toBe('video/webm');
-    expect(pickRecordingFormat(false, false, chrome)).toBe('audio/webm');
-    expect(pickRecordingFormat(true, true, chrome)).toBe('video/mp4');
-    expect(pickRecordingFormat(false, true, chrome)).toBe('audio/mp4');
+  it('records MP4 with codecs other apps can open', () => {
+    expect(pickRecordingFormat(true, false, chrome)).toBe(
+      'video/mp4;codecs=avc1,mp4a.40.2',
+    );
+    expect(pickRecordingFormat(false, false, chrome)).toBe(
+      'audio/mp4;codecs=mp4a.40.2',
+    );
+    const plainOnly = (type: string) => !type.includes('codecs');
+    // Safari's plain MP4 holds them too, elsewhere it may be VP9 and Opus
+    expect(pickRecordingFormat(true, true, plainOnly)).toBe('video/mp4');
+    expect(pickRecordingFormat(true, false, plainOnly)).toBe('video/webm');
   });
 
   it('falls back to the other container, then to the browser', () => {
@@ -92,6 +99,22 @@ describe('audio helpers', () => {
     ]);
     expect(Array.from(mono)).toEqual([0.5, 0.25, -1]);
     expect(downmixToMono([])).toHaveLength(0);
+  });
+
+  it('keeps the loudest point of each part, whatever the channel', () => {
+    const left = new Float32Array(640);
+    const right = new Float32Array(640);
+    left[5] = -0.5;
+    left[6] = 0.2;
+    right[639] = 1.2;
+    const bars = waveformOf([left, right]);
+    expect(bars).toHaveLength(64);
+    expect(bars[0]).toBe(0.5);
+    expect(bars[1]).toBe(0);
+    expect(bars[63]).toBe(1);
+    // shorter than the number of parts, and nothing at all
+    expect(Math.max(...waveformOf([new Float32Array([0.5])]))).toBe(0.5);
+    expect(waveformOf([])).toEqual([]);
   });
 
   it('keeps the sample rate to what browsers accept', () => {

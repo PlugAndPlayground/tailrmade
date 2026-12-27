@@ -16,7 +16,6 @@ import {
   IconButton,
   InputLabel,
   ListItemText,
-  ListItemSecondaryAction,
   MenuItem,
   Popper,
   Select,
@@ -29,6 +28,7 @@ import {
   Typography,
 } from '@mui/material';
 import DeleteIcon from '@mui/icons-material/Delete';
+import DownloadIcon from '@mui/icons-material/Download';
 import PlayArrowIcon from '@mui/icons-material/PlayArrow';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import ExpandLessIcon from '@mui/icons-material/ExpandLess';
@@ -615,8 +615,6 @@ export const FileBrowserWidget: React.FunctionComponent<FileTypeProps> = (
   const [filterExtensions, setFilterExtensions] = useState(
     props.dataType.filterExtensions,
   );
-  const [hoveredItem, setHoveredItem] = useState(null);
-  const [menuOpen, setMenuOpen] = useState(false);
 
   const onOpen = useCallback(async () => {
     const listOfResources = await PPStorage.getInstance().getResources();
@@ -680,36 +678,54 @@ export const FileBrowserWidget: React.FunctionComponent<FileTypeProps> = (
     <MenuItem
       key={id}
       value={id}
-      onMouseEnter={() => setHoveredItem(id)}
-      onMouseLeave={() => setHoveredItem(null)}
       sx={{
         '&.Mui-selected': {
           backgroundColor: `${TRgba.fromString(MAIN_COLOR).negate()}`,
         },
         display: 'flex',
-        justifyContent: 'space-between',
         alignItems: 'center',
+        gap: 1,
+        whiteSpace: 'normal',
       }}
     >
-      <ListItemText>{name}</ListItemText>
-      <ListItemSecondaryAction sx={{ display: 'flex', alignItems: 'center' }}>
-        <Typography variant="body2" color="text.secondary" sx={{ mr: 1 }}>
-          {prettyBytes(size)}
-        </Typography>
-        {hoveredItem === id && menuOpen && (
-          <IconButton
-            edge="end"
-            aria-label="delete"
-            onClick={(e) => {
-              e.stopPropagation();
-              void handleDelete(id);
-            }}
-            size="small"
-          >
-            <DeleteIcon />
-          </IconButton>
-        )}
-      </ListItemSecondaryAction>
+      {/* wraps: the end of a name, its date and extension, tells files apart */}
+      <ListItemText sx={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>
+        {name}
+      </ListItemText>
+      <Typography
+        variant="body2"
+        color="text.secondary"
+        sx={{ whiteSpace: 'nowrap' }}
+      >
+        {prettyBytes(size)}
+      </Typography>
+      <Box sx={{ display: 'flex', flexShrink: 0 }}>
+        <IconButton
+          aria-label={`Download ${name}`}
+          title="Download"
+          data-cy="file-download"
+          onClick={(e) => {
+            e.stopPropagation();
+            void PPStorage.getInstance().downloadResource(id);
+          }}
+          size="small"
+        >
+          <DownloadIcon fontSize="small" />
+        </IconButton>
+        <IconButton
+          edge="end"
+          aria-label={`Delete ${name}`}
+          title="Delete"
+          data-cy="file-delete"
+          onClick={(e) => {
+            e.stopPropagation();
+            void handleDelete(id);
+          }}
+          size="small"
+        >
+          <DeleteIcon fontSize="small" />
+        </IconButton>
+      </Box>
     </MenuItem>
   );
 
@@ -717,6 +733,7 @@ export const FileBrowserWidget: React.FunctionComponent<FileTypeProps> = (
   // use MenuItem (it requires MenuListContext and would throw)
   const renderSelectedValue = ({ name }) => (
     <Box
+      title={name}
       sx={{
         overflow: 'hidden',
         textOverflow: 'ellipsis',
@@ -734,15 +751,15 @@ export const FileBrowserWidget: React.FunctionComponent<FileTypeProps> = (
         <Select
           variant="filled"
           value={filename}
-          onOpen={() => {
-            void onOpen();
-            setMenuOpen(true);
-          }}
-          onClose={() => setMenuOpen(false)}
+          onOpen={() => void onOpen()}
           onChange={onChange}
           sx={{ width: '100%' }}
+          data-cy="file-select"
           MenuProps={{
             style: { zIndex: 1500 },
+            slotProps: {
+              paper: { sx: { maxWidth: 'min(480px, calc(100vw - 32px))' } },
+            },
           }}
           renderValue={(selected) => {
             const selectedOption = options.find(

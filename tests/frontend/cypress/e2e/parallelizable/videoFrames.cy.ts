@@ -419,6 +419,66 @@ describe('Video player node', () => {
     });
   });
 
+  it('plays a live camera on an app page', () => {
+    doWithTestController(async (tc) => {
+      await tc.addNode('UISurfaceNode', 'page', 0, 400);
+      await tc.addNode('Webcam', 'cam', 0, 0);
+      await tc.addNode('Video', 'video', 400, 0);
+      await tc.connectNodesByID('cam', 'video', 'Stream', 'Source');
+      const result = await tc.callAITool('set_surface_layout', {
+        node_id: 'page',
+        layout: { direction: 'column', children: [{ widget: 'video' }] },
+      });
+      expect(result.is_error, String(result.content)).to.not.equal(true);
+      tc.setNodeInputValue('cam', 'Active', true);
+      await tc.executeNodeByID('cam');
+      tc.toggleDashboard('OPEN');
+    });
+    cy.get('[data-cy="dashboard"] [data-cy="video-player"]').should(($video) =>
+      expect(($video[0] as HTMLVideoElement).videoWidth).to.be.greaterThan(0),
+    );
+    shouldWithTestController((tc) => {
+      expect(tc.doesNodeHaveError('video')).to.equal(false);
+      expect(tc.getNodeOutputValue('video', 'Details').status).to.equal(
+        'playing',
+      );
+    });
+  });
+
+  it('plays a new recording and takes frames from it', () => {
+    doWithTestController(async (tc) => {
+      await tc.addNode('Webcam', 'cam', 0, 0);
+      await tc.addNode('Recorder', 'rec', 400, 0);
+      await tc.addNode('Video', 'video', 0, 400);
+      await tc.addNode('VideoFrames', 'frames', 400, 400);
+      await tc.connectNodesByID('cam', 'rec', 'Stream', 'Video stream');
+      await tc.connectNodesByID('rec', 'video', 'Resource ID', 'Source');
+      await tc.connectNodesByID('rec', 'frames', 'Resource ID', 'Resource ID');
+      tc.setNodeInputValue('frames', 'Mode', 'Count');
+      tc.setNodeInputValue('frames', 'Count', 5);
+      tc.setNodeInputValue('cam', 'Active', true);
+      await tc.executeNodeByID('cam');
+    });
+    shouldWithTestController((tc) => {
+      expect(tc.getNodeOutputValue('cam', 'Details').status).to.equal('on');
+    });
+    doWithTestController((tc) =>
+      (tc.getNodeByID('rec') as any).startRecording(),
+    );
+    cy.wait(2000);
+    doWithTestController((tc) =>
+      (tc.getNodeByID('rec') as any).stopRecording(),
+    );
+    shouldWithTestController((tc) => {
+      expect(tc.getNodeOutputValue('rec', 'Done')).to.equal(1);
+      const details = tc.getNodeOutputValue('video', 'Details');
+      expect(details.duration).to.be.within(1, 5);
+      expect(details.width).to.be.greaterThan(0);
+    });
+    extract();
+    shouldBeReady(5);
+  });
+
   it('keeps an app from before wired under the new names', () => {
     doWithTestController(async (tc) => {
       await tc.addNode('Video', 'video', 0, 0);
