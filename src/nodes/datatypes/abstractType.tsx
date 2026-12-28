@@ -223,6 +223,15 @@ export class AbstractType {
     return data;
   }
 
+  /**
+   * The value as it is now, unaffected by later changes to the original.
+   * Override it only for a live handle, which is shared because a copy would
+   * be a different thing or can't be made.
+   */
+  snapshot(data: unknown): unknown {
+    return structuredClone(data);
+  }
+
   public serialize(): string {
     return JSON.stringify(this);
   }

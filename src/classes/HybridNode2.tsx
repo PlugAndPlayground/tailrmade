@@ -40,7 +40,6 @@ import {
 } from '../utils/nodeInteractivity';
 import { TouchPanHandoff } from '../utils/touchGestures';
 import { DeferredReactTypeInterface } from '../nodes/datatypes/deferredHtmlType';
-import { isMediaStream } from '../nodes/datatypes/mediaStreamType';
 import uniqueId from 'lodash/uniqueId';
 import { WidgetWidthContext } from '../utils/widgetWidthContext';
 const backgroundColor = TRgba.fromString(COLOR_WHITE);
@@ -52,15 +51,6 @@ export const defaultHybridProps: WidgetProps = {
   minWidth: '48px',
   minHeight: '48px',
 };
-
-// a live stream can't be copied, only handed on
-const cloneInput = (input: Record<string, unknown>): Record<string, unknown> =>
-  Object.fromEntries(
-    Object.entries(input).map(([name, value]) => [
-      name,
-      isMediaStream(value) ? value : structuredClone(value),
-    ]),
-  );
 
 interface HybridProps extends WidgetProps {
   disabled?: boolean;
@@ -691,11 +681,23 @@ export default abstract class HybridNode2 extends PPNode implements Layoutable {
     }
   }
 
+  /** The input as it is now, for the page to render from. */
+  private snapshotInput(
+    input: Record<string, unknown>,
+  ): Record<string, unknown> {
+    return Object.fromEntries(
+      this.inputSocketArray.map(({ name, dataType }) => [
+        name,
+        dataType.snapshot(input[name]),
+      ]),
+    );
+  }
+
   protected async onExecute(input: any, output: any): Promise<void> {
     await super.onExecute(input, output);
 
     if (this.getOutputSocketByName(SOCKET_NAME_DASHBOARD_CONTENT)?.hasLink()) {
-      const reactUIProps = cloneInput(input);
+      const reactUIProps = this.snapshotInput(input);
       const ReactUI: DeferredReactTypeInterface = {
         renderFunction: (props) =>
           this.getDashboardWrapper({
