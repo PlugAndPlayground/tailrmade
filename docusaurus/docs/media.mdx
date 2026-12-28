@@ -77,6 +77,26 @@ Webcam and Video player can give you their picture in three ways:
 
 For many still pictures from a file, use the **Images** output of Video frames. For a snapshot every few seconds from a live camera, set **Capture every (s)** on Webcam.
 
+## Show the pictures from a video
+
+Video frames gives you a list of pictures. There are two ways to show them all:
+
+- An **image gallery** is part of your app's page. The pictures sit in a grid that adapts to the width of the page, and each one is a picture of its own.
+- A **contact sheet** is one new picture with all the frames on it, always laid out the same way. You can save, share or print it.
+
+| I want to                              | Use                                                                     |
+| -------------------------------------- | ----------------------------------------------------------------------- |
+| Look through the pictures in an app    | The **Image gallery** preset                                            |
+| Save or share all of them as one image | Draw nodes to arrange the pictures, and **Get image from Draw** to save |
+| Show one picture at a time             | **Get Element**, connected to an **Image** node                         |
+
+To add an image gallery:
+
+1. Drag a wire out of **Images** on Video frames and drop it on the empty canvas
+2. Pick **Image gallery**. It adds the grid, connected to your pictures, and a page to show it on
+
+Select the Image gallery node to change **Columns**, **Gap** and **Max items**. It shows up to 200 pictures. For many pictures, choose a small **Capture size** on Video frames, as each one takes up memory.
+
 ## Examples
 
 ### Record a video with sound and watch it
