@@ -2,7 +2,7 @@
   "version": 1,
   "id": "imagegallery",
   "name": "Image gallery",
-  "description": "A grid of pictures, one per image in a list, such as the frames taken out of a video",
+  "description": "A grid of pictures, like a contact sheet, one per image in a list, such as the frames taken out of a video",
   "tags": ["Preset", "Gallery"],
   "input": {
     "nodeId": "ig-list",
