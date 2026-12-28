@@ -15,7 +15,7 @@ export const mediaDocs = (
   afterOff = '',
 ): { intro: string; stream: string; status: string } => ({
   intro: `Switch **Active** on, or click **Turn on ${kind}** on the node, to start the ${kind}. The browser asks for permission the first time; nothing is asked while Active is off${afterOff}.`,
-  stream: `- **Stream** is ${streamIs}, for Record and other nodes that take a media stream. It isn't saved with the app.`,
+  stream: `- **Stream** is ${streamIs}, for **Record** and Video player. Wired into a node that needs a file, it gets a Record node in between. It isn't saved with the app.`,
   status:
     'It also has a status (off, asking, on, denied, unsupported or error) and a message to show, so an app can offer a fallback.',
 });

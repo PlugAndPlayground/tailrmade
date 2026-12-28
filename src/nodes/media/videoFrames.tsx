@@ -121,7 +121,9 @@ export class VideoFrames extends HybridNode2 {
   }
 
   public getDocs(): string {
-    return `Reads a video stored in this browser: a file you dropped in, or a recording from **Record**. Set what to take, then trigger **Extract** or use the button on the node.
+    return `**Use it to** take a video apart into many pictures. It reads a video stored in this browser: a file you dropped in, or a recording from **Record**. Wiring a live **Stream** in puts a Record node in between, as it reads files only. For a single picture, use **Capture** on Webcam or Video player instead.
+
+Set what to take, then trigger **Extract** or use the button on the node.
 
 - **Mode** is one of Count (that many frames, spread evenly from the first to the last), Every N s, At times (a list of seconds) or Every frame. All but At times keep to **Start (s)** and **End (s)**, where an End of 0 is the end of the video.
 - **Images** is the list of pictures, as JPEG data addresses for Draw image and other image nodes. It grows while the frames come in.

@@ -1,8 +1,8 @@
 import React from 'react';
 import type { TParseType } from '../../utils/interfaces';
-import { Compatibility, CompatibilityType } from './abstractType';
+import { AbstractType, Compatibility, CompatibilityType } from './abstractType';
 import { FileType, FileTypeProps } from './fileType';
-import { isMediaStream } from './mediaStreamType';
+import { isMediaStream, MediaStreamType } from './mediaStreamType';
 
 /**
  * Something to play: a file stored in this browser, by its resource ID, or a
@@ -37,6 +37,16 @@ export class MediaSourceType extends FileType {
 
   allowedToAutomaticallyAdapt(): boolean {
     return false;
+  }
+
+  // takes a stream as it is, also one that is off for now
+  public getCompatability(
+    data: unknown,
+    convertFrom?: AbstractType,
+  ): Compatibility {
+    return convertFrom instanceof MediaStreamType || isMediaStream(data)
+      ? new Compatibility(CompatibilityType.Exact)
+      : super.getCompatability(data, convertFrom);
   }
 
   protected dataIsCompatible(data: unknown): Compatibility {

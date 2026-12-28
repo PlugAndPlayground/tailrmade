@@ -39,6 +39,7 @@ import {
   MediaStatusOverlay,
   turnOn,
 } from './mediaStatusOverlay';
+import { wantsMediaStream } from './mediaWiring';
 
 export const microphoneActiveName = 'Active';
 export const microphoneDeviceName = 'Microphone';
@@ -108,7 +109,7 @@ export class Microphone extends HybridNode2 {
 
   public getDocs(): string {
     const shared = mediaDocs('microphone', 'the live sound');
-    return `${shared.intro}
+    return `**Use it to** hear your microphone live. ${shared.intro}
 
 ${shared.stream}
 - **Level** is the loudness from 0 to 1, about 30 times a second: rises at once, falls back over about 0.3 s. Good for meters or a "clap to start" threshold.
@@ -146,6 +147,13 @@ Turn **Echo cancellation** and **Noise suppression** off for music: they're made
 
   public getDefaultNodeHeight(): number {
     return Math.max(this.getMinNodeHeight(), 120);
+  }
+
+  // a wire from Record or a player, dropped on the node
+  public getSocketForNewConnection(socket: PPSocket): PPSocket | undefined {
+    return wantsMediaStream(socket)
+      ? this.getOutputSocketByName(microphoneStreamName)
+      : super.getSocketForNewConnection(socket);
   }
 
   protected getDefaultIO(): PPSocket[] {

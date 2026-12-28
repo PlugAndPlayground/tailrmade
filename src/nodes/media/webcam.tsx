@@ -48,6 +48,7 @@ import {
   MediaStatusOverlay,
   turnOn,
 } from './mediaStatusOverlay';
+import { wantsMediaStream } from './mediaWiring';
 import { captureScale, captureStill, staticStill } from './stillImage';
 
 export const webcamActiveName = 'Active';
@@ -141,7 +142,7 @@ export class Webcam extends HybridNode2 {
       'the live camera',
       ', so opening an app never turns your camera on by itself',
     );
-    return `${shared.intro}
+    return `**Use it to** see your camera live. ${shared.intro}
 
 ${shared.stream}
 - **Graphics** draws the live picture, for Combine objects and the other Draw nodes, on the canvas and on app pages.
@@ -191,6 +192,13 @@ Nodes wired to Graphics and Texture update with every new camera frame. The came
 
   public getDefaultNodeHeight(): number {
     return Math.max(this.getMinNodeHeight(), 240);
+  }
+
+  // a wire from Record or a player, dropped on the node
+  public getSocketForNewConnection(socket: PPSocket): PPSocket | undefined {
+    return wantsMediaStream(socket)
+      ? this.getOutputSocketByName(webcamStreamName)
+      : super.getSocketForNewConnection(socket);
   }
 
   protected getDefaultIO(): PPSocket[] {

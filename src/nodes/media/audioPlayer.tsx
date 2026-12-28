@@ -38,6 +38,7 @@ import {
   playerStatus,
 } from './mediaHelpers';
 import { mediaBodyGrabThroughSx } from './mediaStatusOverlay';
+import { wantsMediaFile } from './mediaWiring';
 import { ViewStore } from './viewStore';
 import {
   AUDIO_FILE_EXTENSIONS,
@@ -56,6 +57,7 @@ const volumeName = 'Volume';
 const playName = 'Play';
 const stopName = 'Stop';
 const positionOutputName = 'Position (s)';
+const resourceOutputName = 'Resource ID';
 const doneOutputName = 'Done';
 const detailsOutputName = 'Details';
 
@@ -110,10 +112,11 @@ export class AudioPlayer extends HybridNode2 {
   }
 
   public getDocs(): string {
-    return `Plays what is wired or typed into **Source**: the **Resource ID** of a recording from Record, a file stored in this browser (drop one onto the canvas), or the address of an audio file.
+    return `**Use it to** listen to a sound. It plays what is wired or typed into **Source**: the **Resource ID** of a recording from Record, a file stored in this browser (drop one onto the canvas), or the address of an audio file. Wiring a live **Stream** in puts a **Record** node in between, as it plays files only.
 
 - **Play** and **Stop** are triggers. With **Autoplay** on, each new sound starts by itself.
 - **Position (s)** follows the playback about 30 times a second, for a playhead or a line drawn along with the sound.
+- **Resource ID** is the file it plays, for Audio samples or another player. It's empty for an address.
 - **Done** counts up each time the sound finishes, so it can trigger the next step.
 - **Details** has the status and a message to show, and the sound's name and duration in seconds. Its status is one of idle, loading, playing, paused, blocked or error.
 
@@ -151,6 +154,13 @@ An address on another site has to be typed into this node, so the app review can
 
   getPreferredInputSocketName(): string {
     return audioSourceName;
+  }
+
+  // a wire from Audio samples or another player, dropped on the node
+  public getSocketForNewConnection(socket: PPSocket): PPSocket | undefined {
+    return wantsMediaFile(socket)
+      ? this.getOutputSocketByName(resourceOutputName)
+      : super.getSocketForNewConnection(socket);
   }
 
   protected getDefaultIO(): PPSocket[] {
@@ -196,6 +206,14 @@ An address on another site has to be typed into this node, so the app review can
         positionOutputName,
         new NumberType(false, 0, 3600),
         0,
+        false,
+      ),
+      // passes on the file it plays, for the nodes that take a file apart
+      new PPSocket(
+        SOCKET_TYPE.OUT,
+        resourceOutputName,
+        new FileType(),
+        '',
         false,
       ),
       // counts up each time playback finishes, so a trigger input fires
@@ -330,6 +348,8 @@ An address on another site has to be typed into this node, so the app review can
     output: Record<string, unknown>,
   ): Promise<void> {
     await super.onExecute(input, output);
+    const source = classifyAudioSource(input[audioSourceName], isSameOrigin);
+    output[resourceOutputName] = source.kind === 'resource' ? source.id : '';
     const audio = this.audio;
     audio.loop = Boolean(input[loopName]);
     audio.volume = Math.min(1, Math.max(0, Number(input[volumeName] ?? 1)));

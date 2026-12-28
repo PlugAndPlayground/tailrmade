@@ -23,6 +23,7 @@ import { getCanvasWidgetPointerEvents } from '../../utils/nodeInteractivity';
 import { BooleanType } from '../datatypes/booleanType';
 import { DeferredPixiType } from '../datatypes/deferredPixiType';
 import { EnumType } from '../datatypes/enumType';
+import { FileType } from '../datatypes/fileType';
 import { ImageResourceMapType } from '../datatypes/imageResourceMapType';
 import { ImageType } from '../datatypes/imageType';
 import { JSONType } from '../datatypes/jsonType';
@@ -39,6 +40,7 @@ import {
   PlayerState,
   playerStatus,
 } from './mediaHelpers';
+import { wantsMediaFile } from './mediaWiring';
 import { resourceTitle, VIDEO_FILE_EXTENSIONS } from './recordingHelpers';
 import { captureScale, captureStill, staticStill } from './stillImage';
 import { scaledSize } from './stillImageFormat';
@@ -61,6 +63,7 @@ export const videoCaptureName = 'Capture';
 export const videoGraphicsName = 'Graphics';
 export const videoTextureName = 'Texture';
 export const videoImageName = 'Image';
+export const videoResourceName = 'Resource ID';
 export const videoDoneName = 'Done';
 export const videoDetailsName = 'Details';
 
@@ -145,11 +148,12 @@ export class Video extends HybridNode2 {
   }
 
   public getDocs(): string {
-    return `Plays what is wired or picked in **Source**: a file stored in this browser (drop one onto the canvas), the **Resource ID** of a recording from Record, or the live **Stream** of a Webcam.
+    return `**Use it to** watch a video or a live camera. It plays what is wired or picked in **Source**: a file stored in this browser (drop one onto the canvas), the **Resource ID** of a recording from Record, or the live **Stream** of a Webcam.
 
 - **Graphics** draws the playing picture, for Combine objects and the other Draw nodes, on the canvas and on app pages.
 - **Texture** is the playing picture for **Draw shader**: wire it into the shader's Images input. It stays the same texture while there is no video, black, so a shader keeps working.
 - **Image** is a still picture of the current frame, taken on **Capture**. To take many out of a file, use **Video frames**.
+- **Resource ID** is the file it plays, for Video frames, Audio samples or another player. It's empty while a live camera plays: record that with **Record** first.
 - **Done** counts up each time the video reaches its end, so it can trigger the next step. With **Loop** on it never does.
 - **Details** has the status and a message to show, the video's name, duration in seconds, width and height, and the size of a captured picture (captureWidth and captureHeight). Its status is one of idle, loading, playing, paused, blocked or error.
 
@@ -228,6 +232,13 @@ Browsers block sound until the page has been clicked once. A video that starts w
       .map((name) => this.getInputSocketByName(name))
       .concat(this.getOutputSocketByName('FrameArray'))
       .forEach((socket) => socket && this.removeSocket(socket));
+  }
+
+  // a wire from Video frames or another player, dropped on the node
+  public getSocketForNewConnection(socket: PPSocket): PPSocket | undefined {
+    return wantsMediaFile(socket)
+      ? this.getOutputSocketByName(videoResourceName)
+      : super.getSocketForNewConnection(socket);
   }
 
   protected getDefaultIO(): PPSocket[] {
@@ -319,6 +330,14 @@ Browsers block sound until the page has been clicked once. A video that starts w
         videoImageName,
         new ImageType(),
         DEFAULT_IMAGE,
+      ),
+      // passes on the file it plays, for the nodes that take a file apart
+      new PPSocket(
+        SOCKET_TYPE.OUT,
+        videoResourceName,
+        new FileType(),
+        '',
+        false,
       ),
       // counts up each time playback finishes, so a trigger input fires
       new PPSocket(
@@ -453,6 +472,7 @@ Browsers block sound until the page has been clicked once. A video that starts w
     output[videoGraphicsName] = this.picture.getGraphics();
     output[videoTextureName] = { Image: this.picture.getTexture() };
     output[videoImageName] = this.lastImage;
+    output[videoResourceName] = typeof source === 'string' ? source.trim() : '';
     output[videoDoneName] = this.doneCount;
     output[videoDetailsName] = describeVideo(
       this.view.state,
