@@ -40,7 +40,7 @@ import {
   PlayerState,
   playerStatus,
 } from './mediaHelpers';
-import { wantsMediaFile } from './mediaWiring';
+import { wantsLiveTexture, wantsMediaFile } from './mediaWiring';
 import { resourceTitle, VIDEO_FILE_EXTENSIONS } from './recordingHelpers';
 import { captureScale, captureStill, staticStill } from './stillImage';
 import { scaledSize } from './stillImageFormat';
@@ -234,10 +234,14 @@ Browsers block sound until the page has been clicked once. A video that starts w
       .forEach((socket) => socket && this.removeSocket(socket));
   }
 
-  // a wire from Video frames or another player, dropped on the node
+  // A wire dropped on the node takes the output that fits it, not the still
+  // picture just because that one is visible.
   public getSocketForNewConnection(socket: PPSocket): PPSocket | undefined {
-    return wantsMediaFile(socket)
-      ? this.getOutputSocketByName(videoResourceName)
+    if (wantsMediaFile(socket)) {
+      return this.getOutputSocketByName(videoResourceName);
+    }
+    return wantsLiveTexture(socket)
+      ? this.getOutputSocketByName(videoTextureName)
       : super.getSocketForNewConnection(socket);
   }
 

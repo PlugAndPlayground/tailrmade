@@ -535,8 +535,8 @@ describe('Media node sockets', () => {
   it('show only the result, with status in a hidden Details', () => {
     doWithTestController(async (tc) => {
       const shown = {
-        Webcam: ['Texture', 'Image'],
-        Microphone: ['Level'],
+        Webcam: ['Stream', 'Image'],
+        Microphone: ['Stream', 'Level'],
         Recorder: ['Resource ID'],
         AudioSamples: ['Samples'],
         AudioPlayer: [],

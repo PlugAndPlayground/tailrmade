@@ -167,8 +167,8 @@ describe('Webcam node', () => {
             (socket) => socket.visible && socket.name !== 'ReactUI',
           )
           .map((socket) => socket.name);
-      expect(visible('cam')).to.deep.equal(['Texture', 'Image']);
-      expect(visible('mic')).to.deep.equal(['Level']);
+      expect(visible('cam')).to.deep.equal(['Stream', 'Image']);
+      expect(visible('mic')).to.deep.equal(['Stream', 'Level']);
     });
   });
 

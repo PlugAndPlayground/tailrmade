@@ -134,6 +134,7 @@ describe('Wiring media nodes', () => {
         'VideoFrames',
         'AudioPlayer',
         'AudioSamples',
+        'Shader',
       ]) {
         await tc.addNode(type, type, 0, 0);
       }
@@ -144,6 +145,9 @@ describe('Wiring media nodes', () => {
             tc.getNodeByID(target).getInputSocketByName(input),
           )?.name;
       expect(pick('Webcam', 'Recorder', 'Video stream')).to.equal('Stream');
+      // live, not the still picture that is visible
+      expect(pick('Webcam', 'Shader', 'Images')).to.equal('Texture');
+      expect(pick('Video', 'Shader', 'Images')).to.equal('Texture');
       expect(pick('Webcam', 'Video', 'Source')).to.equal('Stream');
       expect(pick('Webcam', 'VideoFrames', 'Resource ID')).to.equal('Stream');
       expect(pick('Microphone', 'AudioSamples', 'Resource ID')).to.equal(
