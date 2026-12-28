@@ -19,12 +19,17 @@ import {
   smoothLevel,
 } from '../../../src/nodes/media/mediaHelpers';
 import { LivePush } from '../../../src/nodes/media/livePush';
+import { AbstractType } from '../../../src/nodes/datatypes/abstractType';
+import { MediaSourceType } from '../../../src/nodes/datatypes/mediaSourceType';
 import { MediaStreamType } from '../../../src/nodes/datatypes/mediaStreamType';
 import {
   CONSEQUENCE,
   CameraRisk,
   MicrophoneRisk,
 } from '../../../src/classes/NodeRisk';
+
+// a file input's widget loads the whole app
+jest.mock('../../../src/widgets', () => ({ FileBrowserWidget: () => null }));
 
 // --- fakes -------------------------------------------------------------------
 
@@ -420,6 +425,20 @@ describe('LivePush', () => {
 describe('MediaStreamType', () => {
   const type = new MediaStreamType();
 
+  it('shares its stream in a snapshot, where other types make a copy', () => {
+    // what a page renders from must not change along with the original
+    const value = { list: [1] };
+    const copy = new AbstractType().snapshot(value);
+    expect(copy).toEqual(value);
+    value.list.push(2);
+    expect(copy).toEqual({ list: [1] });
+
+    const stream = { clone: jest.fn() };
+    expect(type.snapshot(stream)).toBe(stream);
+    // a second stream would keep the camera on
+    expect(stream.clone).not.toHaveBeenCalled();
+  });
+
   it('is never saved', () => {
     expect(type.prepareDataForSaving()).toBeUndefined();
   });
@@ -434,6 +453,15 @@ describe('MediaStreamType', () => {
   it('shows Live or Off instead of a value', () => {
     expect(type.getComment(new FakeMediaStream())).toBe('Live');
     expect(type.getComment(undefined)).toBe('Off');
+  });
+});
+
+describe('MediaSourceType', () => {
+  it('shares a stream in a snapshot, and keeps a file ID', () => {
+    const type = new MediaSourceType();
+    const stream = new FakeMediaStream();
+    expect(type.snapshot(stream)).toBe(stream);
+    expect(type.snapshot('clip.mp4-12')).toBe('clip.mp4-12');
   });
 });
 
