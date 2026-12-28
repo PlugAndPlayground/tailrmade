@@ -35,6 +35,11 @@ export class MediaSourceType extends FileType {
     return isMediaStream(data) ? '' : data;
   }
 
+  /** A stream is shared, see MediaStreamType. */
+  snapshot(data: unknown): unknown {
+    return isMediaStream(data) ? data : super.snapshot(data);
+  }
+
   allowedToAutomaticallyAdapt(): boolean {
     return false;
   }
