@@ -1,0 +1,104 @@
+# Work with video and sound
+
+Use your camera, your microphone and your video and audio files in an app: show them, record them, or take them apart into pictures and numbers.
+
+## Live or file?
+
+Everything here is one of two things:
+
+- **Live** is what your camera or microphone picks up right now. It has no beginning or end, and it's never saved. It travels through a socket called **Stream**.
+- A **file** is a finished video or sound: one you dropped onto the canvas, or one you recorded. It travels through a socket called **Resource ID**, which is the name of the file in your browser.
+
+**Record** turns live into a file.
+
+```text
+LIVE                       FILE                      RESULT
+
+Webcam ──────┐                          ┌─► Video player   watch it
+   Stream    ├─► Record ─► Resource ID ─┼─► Video frames   get pictures
+Microphone ──┘                 ▲        ├─► Audio player   listen to it
+                               │        └─► Audio samples  get numbers
+                         dropped files
+
+
+Webcam ─► Stream ─► Video player     watch it live, without recording
+```
+
+## Which node do I need?
+
+| I want to                                    | Node              | Give it                       | Get from it                           |
+| -------------------------------------------- | ----------------- | ----------------------------- | ------------------------------------- |
+| See my camera                                | **Webcam**        | Switch **Active** on          | Stream, Image, Texture, Graphics      |
+| React to how loud it is                      | **Microphone**    | Switch **Active** on          | Stream, Level, Spectrum               |
+| Keep what the camera or microphone picks up  | **Record**        | A Stream from one or both     | Resource ID                           |
+| Watch a video or a live camera               | **Video player**  | A file or a Stream            | Image, Texture, Graphics, Resource ID |
+| Listen to a sound                            | **Audio player**  | A file, or the address of one | Position (s), Resource ID             |
+| Get many pictures out of a video             | **Video frames**  | A file                        | Images                                |
+| Get the sound as numbers, for speech-to-text | **Audio samples** | A file                        | Samples, Waveform                     |
+
+Two names tell you what an input takes:
+
+- **Source**, on the two players, is something to play.
+- **Resource ID**, on Video frames and Audio samples, is always a file.
+
+:::tip
+Some of these sockets are hidden at first, such as **Stream** on Webcam and Microphone. Select the node and click the eye icon next to the socket in the [inspector](/help/docs/inspector) to show it.
+:::
+
+## Connect them
+
+| From         | To                          | Connect                                                                       |
+| ------------ | --------------------------- | ----------------------------------------------------------------------------- |
+| Webcam       | Video player                | **Stream** → **Source**                                                       |
+| Webcam       | Record                      | **Stream** → **Video stream**                                                 |
+| Microphone   | Record                      | **Stream** → **Audio stream**                                                 |
+| Record       | Video player, Audio player  | **Resource ID** → **Source**                                                  |
+| Record       | Video frames, Audio samples | **Resource ID** → **Resource ID**                                             |
+| Webcam       | Video frames                | **Stream** → **Resource ID**. A Record node is added in between               |
+| Microphone   | Audio player, Audio samples | **Stream** → **Source** or **Resource ID**. A Record node is added in between |
+| Video player | Video frames                | **Resource ID** → **Resource ID**                                             |
+| Audio player | Audio samples               | **Resource ID** → **Resource ID**                                             |
+
+### Why is there suddenly a Record node?
+
+Video frames, Audio samples and Audio player need a finished file. When you connect a live Stream to one of them, _tailrmade_ adds a **Record** node in between. Nothing arrives until you have recorded something: turn the camera or microphone on, click **Record**, then **Stop**.
+
+A Video player that shows a live camera has no file to pass on, so its Resource ID is empty. Record the camera first.
+
+## Which picture do I use?
+
+Webcam and Video player can give you their picture in three ways:
+
+| Output       | What it is         | Use it for                                              |
+| ------------ | ------------------ | ------------------------------------------------------- |
+| **Image**    | One still picture  | Snapshots. It's taken each time you trigger **Capture** |
+| **Graphics** | The moving picture | Combine objects and the other Draw nodes                |
+| **Texture**  | The moving picture | The **Images** input of Draw shader                     |
+
+For many still pictures from a file, use the **Images** output of Video frames. For a snapshot every few seconds from a live camera, set **Capture every (s)** on Webcam.
+
+## Examples
+
+### Record a video with sound and watch it
+
+1. Add **Webcam**, **Microphone**, **Record** and **Video player**
+2. Connect Webcam's **Stream** to **Video stream** on Record, and Microphone's **Stream** to **Audio stream**
+3. Connect Record's **Resource ID** to Video player's **Source**
+4. Turn the camera and the microphone on
+5. Click **Record**, then **Stop**. The recording opens in Video player
+
+### Get pictures from every new recording
+
+1. Connect Record's **Resource ID** to Video frames' **Resource ID**
+2. Connect Record's **Done** to Video frames' **Extract**
+3. Choose how many frames you want in the inspector. They arrive in **Images** after each recording
+
+**Done** counts up when a node has finished, so you can use it to start the next step. Record, Video frames and both players have one.
+
+## Good to know
+
+- **Permission:** the browser asks before it turns on a camera or microphone, and only when **Active** is switched on.
+- **Where files are kept:** videos, sounds and recordings stay in the browser they were added or recorded in. They aren't part of the app you share, so everyone who opens it uses their own files.
+- **Length:** Record stops by itself after 5 minutes. Change **Max duration (s)** for longer recordings, or set it to 0 for no limit.
+- **Format:** Record saves MP4 where the browser can, and WebM where it can't. Which files play depends on the browser.
+- **When something doesn't work:** every one of these nodes has a hidden **Details** output with its status and a message that says what is wrong.
