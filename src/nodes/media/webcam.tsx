@@ -48,7 +48,7 @@ import {
   MediaStatusOverlay,
   turnOn,
 } from './mediaStatusOverlay';
-import { wantsMediaStream } from './mediaWiring';
+import { wantsLiveTexture, wantsMediaStream } from './mediaWiring';
 import { captureScale, captureStill, staticStill } from './stillImage';
 
 export const webcamActiveName = 'Active';
@@ -194,10 +194,14 @@ Nodes wired to Graphics and Texture update with every new camera frame. The came
     return Math.max(this.getMinNodeHeight(), 240);
   }
 
-  // a wire from Record or a player, dropped on the node
+  // A wire dropped on the node takes the live output that fits it, not the
+  // still picture just because that one is visible.
   public getSocketForNewConnection(socket: PPSocket): PPSocket | undefined {
-    return wantsMediaStream(socket)
-      ? this.getOutputSocketByName(webcamStreamName)
+    if (wantsMediaStream(socket)) {
+      return this.getOutputSocketByName(webcamStreamName);
+    }
+    return wantsLiveTexture(socket)
+      ? this.getOutputSocketByName(webcamTextureName)
       : super.getSocketForNewConnection(socket);
   }
 
@@ -252,13 +256,7 @@ Nodes wired to Graphics and Texture update with every new camera frame. The came
         SIMPLE_SIZE_OPTIONS[1].text,
         false,
       ),
-      new PPSocket(
-        SOCKET_TYPE.OUT,
-        webcamStreamName,
-        new MediaStreamType(),
-        undefined,
-        false,
-      ),
+      new PPSocket(SOCKET_TYPE.OUT, webcamStreamName, new MediaStreamType()),
       new PPSocket(
         SOCKET_TYPE.OUT,
         webcamGraphicsName,
@@ -270,6 +268,8 @@ Nodes wired to Graphics and Texture update with every new camera frame. The came
         SOCKET_TYPE.OUT,
         webcamTextureName,
         new ImageResourceMapType(),
+        undefined,
+        false,
       ),
       new PPSocket(SOCKET_TYPE.OUT, webcamImageName, new ImageType()),
       new PPSocket(
