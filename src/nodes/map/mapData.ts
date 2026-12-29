@@ -3,16 +3,31 @@
 // No MapLibre imports: the node loads MapLibre lazily, and tests run this
 // without a browser.
 
+import { DEFAULT_COLOR, getColorsByValue, toCssColor } from './mapColors';
+import { Position, RouteShape, getRouteLine } from './mapCurves';
+
 export const OPENFREEMAP_BRIGHT = 'https://tiles.openfreemap.org/styles/bright';
 
-// Each drawn feature carries its row's index and label in these properties.
+// Each drawn feature carries only its row's index, label and look, in these
+// properties. The row's own values stay out: the map copies features to a
+// worker, and one value it cannot copy would make it drop all the data.
 export const ROW_INDEX_PROPERTY = '__tmRow';
 export const LABEL_PROPERTY = '__tmLabel';
+export const COLOR_PROPERTY = '__tmColor';
+export const DEFAULT_COLOR_PROPERTY = '__tmDefaultColor';
+export const WIDTH_PROPERTY = '__tmWidth';
+export const SIZE_PROPERTY = '__tmSize';
+
+export const DEFAULT_LINE_WIDTH = 2.5;
+export const DEFAULT_PIN_SIZE = 7;
+const MAX_PIXELS = 100;
 
 const LAT_KEYS = ['lat', 'latitude'];
 const LNG_KEYS = ['lng', 'lon', 'long', 'longitude'];
 
-type Position = [number, number];
+// Written fromLat, from_lat, startLatitude and so on.
+const START_KEYS = ['from', 'start', 'origin', 'source'];
+const END_KEYS = ['to', 'end', 'destination', 'dest', 'target'];
 
 export interface MapFeatureCollection {
   type: 'FeatureCollection';
@@ -25,6 +40,14 @@ export interface MapData {
   rows: unknown[];
   // Field names Label can pick from.
   fields: string[];
+}
+
+export interface MapDataOptions {
+  // The field Color by picked. It goes before a row's own color.
+  colorBy?: string;
+  // What features without a color of their own get.
+  color?: unknown;
+  routeShape?: RouteShape;
 }
 
 const isObject = (value: unknown): value is Record<string, any> =>
@@ -50,12 +73,61 @@ export function getRowPosition(row: unknown): Position | undefined {
   const latKey = findKey(row, LAT_KEYS);
   const lngKey = findKey(row, LNG_KEYS);
   if (!latKey || !lngKey) return undefined;
-  const lat = toNumber(row[latKey]);
-  const lng = toNumber(row[lngKey]);
+  return toPosition(row[latKey], row[lngKey]);
+}
+
+function toPosition(
+  latValue: unknown,
+  lngValue: unknown,
+): Position | undefined {
+  const lat = toNumber(latValue);
+  const lng = toNumber(lngValue);
   if (lat === undefined || lng === undefined) return undefined;
   if (Math.abs(lat) > 90 || Math.abs(lng) > 180) return undefined;
   return [lng, lat];
 }
+
+function getRouteEnd(
+  row: Record<string, any>,
+  prefixes: string[],
+): Position | undefined {
+  const values = new Map(
+    Object.entries(row).map(([key, value]) => [
+      key.toLowerCase().replace(/[^a-z]/g, ''),
+      value,
+    ]),
+  );
+  for (const prefix of prefixes) {
+    // {from: {lat, lng}} or {fromLat, fromLng}
+    const nested = getRowPosition(values.get(prefix));
+    if (nested) return nested;
+    const pick = (keys: string[]) =>
+      keys.map((key) => values.get(prefix + key)).find((v) => v !== undefined);
+    const flat = toPosition(pick(LAT_KEYS), pick(LNG_KEYS));
+    if (flat) return flat;
+  }
+  return undefined;
+}
+
+// Both ends of a row that describes a route rather than a place.
+export function getRowRoute(row: unknown): [Position, Position] | undefined {
+  if (!isObject(row)) return undefined;
+  const start = getRouteEnd(row, START_KEYS);
+  const end = start && getRouteEnd(row, END_KEYS);
+  return start && end ? [start, end] : undefined;
+}
+
+const readPixels = (
+  properties: Record<string, any>,
+  name: string,
+  fallback: number,
+): number => {
+  const key = findKey(properties, [name]);
+  const value = key === undefined ? undefined : toNumber(properties[key]);
+  return value === undefined
+    ? fallback
+    : Math.max(0, Math.min(MAX_PIXELS, value));
+};
 
 const GEOMETRY_TYPES = new Set([
   'Point',
@@ -70,6 +142,15 @@ const GEOMETRY_TYPES = new Set([
 const isGeometry = (value: unknown): boolean =>
   isObject(value) && GEOMETRY_TYPES.has(value.type);
 
+// A fresh object for the same reason. The coordinates are not copied.
+const toPlainGeometry = (geometry: any): any =>
+  geometry.type === 'GeometryCollection'
+    ? {
+        type: geometry.type,
+        geometries: (geometry.geometries ?? []).map(toPlainGeometry),
+      }
+    : { type: geometry.type, coordinates: geometry.coordinates };
+
 const isFeature = (value: unknown): boolean =>
   isObject(value) &&
   value.type === 'Feature' &&
@@ -81,10 +162,17 @@ const labelText = (value: unknown): string => {
 };
 
 // GeoJSON (a FeatureCollection, a Feature, a geometry, or an array of
-// features) or rows with lat/lng fields, such as Table or CSV output.
-export function parseMapData(data: unknown, labelField = ''): MapData {
+// features) or rows with lat/lng fields, such as Table or CSV output. Rows with
+// a start and an end position become a line between them.
+export function parseMapData(
+  data: unknown,
+  labelField = '',
+  { colorBy = '', color, routeShape }: MapDataOptions = {},
+): MapData {
+  const defaultColor = toCssColor(color) ?? DEFAULT_COLOR;
   const features: any[] = [];
   const rows: unknown[] = [];
+  const colorValues: unknown[] = [];
   const fields = new Set<string>();
 
   const addFeature = (
@@ -94,16 +182,23 @@ export function parseMapData(data: unknown, labelField = ''): MapData {
   ) => {
     if (!geometry) return;
     Object.keys(properties).forEach((key) => fields.add(key));
+    const colorKey = findKey(properties, ['color', 'colour']);
     features.push({
       type: 'Feature',
-      geometry,
+      geometry: toPlainGeometry(geometry),
       properties: {
-        ...properties,
         [ROW_INDEX_PROPERTY]: rows.length,
         [LABEL_PROPERTY]: labelField ? labelText(properties[labelField]) : '',
+        [COLOR_PROPERTY]:
+          (colorKey && toCssColor(properties[colorKey])) || defaultColor,
+        // Used when the row's color is not one the map can read.
+        [DEFAULT_COLOR_PROPERTY]: defaultColor,
+        [WIDTH_PROPERTY]: readPixels(properties, 'width', DEFAULT_LINE_WIDTH),
+        [SIZE_PROPERTY]: readPixels(properties, 'size', DEFAULT_PIN_SIZE),
       },
     });
     rows.push(row);
+    if (colorBy) colorValues.push(properties[colorBy]);
   };
 
   const addItem = (item: unknown) => {
@@ -117,10 +212,17 @@ export function parseMapData(data: unknown, labelField = ''): MapData {
     } else if (isGeometry(item)) {
       addFeature(item, {}, item);
     } else {
+      // A row with its own position stays a pin.
       const position = getRowPosition(item);
-      if (position) {
+      const route = position ? undefined : getRowRoute(item);
+      if (position || route) {
         addFeature(
-          { type: 'Point', coordinates: position },
+          route
+            ? {
+                type: 'LineString',
+                coordinates: getRouteLine(route[0], route[1], routeShape),
+              }
+            : { type: 'Point', coordinates: position },
           item as Record<string, any>,
           item,
         );
@@ -134,6 +236,12 @@ export function parseMapData(data: unknown, labelField = ''): MapData {
     (Array.isArray(data.features) ? data.features : []).forEach(addItem);
   } else {
     addItem(data);
+  }
+
+  if (colorBy) {
+    getColorsByValue(colorValues).forEach((value, i) => {
+      features[i].properties[COLOR_PROPERTY] = value ?? defaultColor;
+    });
   }
 
   return {

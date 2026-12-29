@@ -46,12 +46,9 @@ describe('Map node data', () => {
       'title',
     );
     expect(collection.rows).toEqual([feature]);
-    expect(collection.geojson.features[0].properties).toMatchObject({
-      title: 'A',
-      [LABEL_PROPERTY]: 'A',
-    });
+    expect(collection.geojson.features[0].properties[LABEL_PROPERTY]).toBe('A');
     expect(parseMapData(feature).rows).toEqual([feature]);
-    expect(parseMapData(line).geojson.features[0].geometry).toBe(line);
+    expect(parseMapData(line).geojson.features[0].geometry).toEqual(line);
     expect(parseMapData([feature, line]).rows).toHaveLength(2);
   });
 
