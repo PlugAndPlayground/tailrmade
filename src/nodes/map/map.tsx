@@ -52,6 +52,7 @@ const labelName = 'Label';
 const colorName = 'Color';
 const colorByName = 'Color by';
 const routeShapeName = 'Route shape';
+const projectionName = 'Projection';
 const dayNightName = 'Day and night';
 const timeName = 'Time';
 const centerName = 'Center';
@@ -79,6 +80,8 @@ const NIGHT_COLOR = '#0b1736';
 const NIGHT_OPACITY = 0.14;
 // The shadow moves a quarter of a degree in this time.
 const NIGHT_REFRESH_MS = 60_000;
+const PROJECTIONS = ['Flat', 'Globe'] as const;
+const SPACE_COLOR = '#1b2440';
 const FIT_PADDING = 40;
 const FIT_MAX_ZOOM = 15;
 
@@ -100,7 +103,7 @@ export class GeoMap extends HybridNode2 {
   }
 
   public getDescription(): string {
-    return 'Interactive world map (OpenStreetMap) that shows places, locations and GPS coordinates (lat/lng or GeoJSON) as pins, markers, lines or areas, curved routes between places, and day and night. Clicks and the current view come out as values.';
+    return 'Interactive world map (OpenStreetMap) that shows places, locations and GPS coordinates (lat/lng or GeoJSON) as pins, markers, lines or areas, curved routes between places, flat or as a globe, and day and night. Clicks and the current view come out as values.';
   }
 
   public getTags(): string[] {
@@ -142,6 +145,13 @@ purple (highest), other values get one color each, repeating after six. A row,
 or a GeoJSON feature's properties, can also set its own look: "color" (any CSS
 color), "width" (line width in pixels) and "size" (pin radius in pixels).
 "Color by" goes before a row's own color.
+
+## Globe
+"Projection" is Flat or Globe. The globe turns into the flat map by itself when
+zoomed in; use a Zoom of about 1 to see it whole. At the same Zoom it gets
+larger towards the poles. For routes on a globe, set
+"Route shape" to Great circle. Clicks beside the globe are ignored, and
+"Fit to data" cannot show places on opposite sides at once.
 
 ## Day and night
 "Day and night" shades the part of the earth where it is night, with twilight
@@ -205,6 +215,17 @@ way. The map's attribution stays visible.`;
         routeShapeName,
         new EnumType(ROUTE_SHAPES.map((text) => ({ text }))),
         ROUTE_SHAPES[0],
+        false,
+      ),
+      new Socket(
+        SOCKET_TYPE.IN,
+        projectionName,
+        new EnumType(
+          PROJECTIONS.map((text) => ({ text })),
+          undefined,
+          true,
+        ),
+        PROJECTIONS[0],
         false,
       ),
       new Socket(SOCKET_TYPE.IN, dayNightName, new BooleanType(), false, false),
@@ -324,6 +345,17 @@ function describeView(map: MapLibre.Map) {
       north: bounds.getNorth(),
     },
   };
+}
+
+// Set again after every style change, since a style brings its own.
+function showProjection(map: MapLibre.Map, globe: boolean): void {
+  map.setProjection({ type: globe ? 'globe' : 'mercator' });
+}
+
+// Beside the globe the map reports the nearest point on its edge, which is not
+// drawn where the click was.
+function isOnMap(map: MapLibre.Map, event: MapLibre.MapMouseEvent): boolean {
+  return map.project(event.lngLat).dist(event.point) < 2;
 }
 
 // Below the data, so pins and routes stay bright at night.
@@ -499,6 +531,9 @@ function MapView(props: WidgetContentProps) {
   );
   const mapDataRef = useRef(mapData);
   mapDataRef.current = mapData;
+  const globe = props[projectionName] === 'Globe';
+  const globeRef = useRef(globe);
+  globeRef.current = globe;
   const dayNight = props[dayNightName] === true;
   const time = props[timeName];
   const getNightTime = () => (dayNight ? readTime(time) : undefined);
@@ -545,6 +580,7 @@ function MapView(props: WidgetContentProps) {
 
     map.on('style.load', () => {
       styleReady.current = true;
+      showProjection(map, globeRef.current);
       addDataLayers(map, mapDataRef.current);
       showNight(map, getNightTimeRef.current());
       setMessage('');
@@ -573,7 +609,7 @@ function MapView(props: WidgetContentProps) {
       void node.sendOutputs({ [viewName]: describeView(map) });
     });
     map.on('click', (event) => {
-      if (!allowedRef.current) return;
+      if (!allowedRef.current || !isOnMap(map, event)) return;
       const point = { lat: event.lngLat.lat, lng: event.lngLat.lng };
       const layers = Object.values(LAYER_IDS).filter((id) => map.getLayer(id));
       const hit = layers.length
@@ -628,6 +664,11 @@ function MapView(props: WidgetContentProps) {
       MapLibre.GeoJSONSource | undefined;
     void source?.setData(mapData.geojson);
   }, [mapData, loaded]);
+
+  useEffect(() => {
+    if (!loaded || !mapRef.current || !styleReady.current) return;
+    showProjection(mapRef.current, globe);
+  }, [globe, loaded]);
 
   // While a style loads there is nothing to draw on; style.load catches up.
   useEffect(() => {
@@ -723,6 +764,7 @@ function MapView(props: WidgetContentProps) {
           width: '100%',
           height: '100%',
           pointerEvents: canvasLive ? 'auto' : 'none',
+          background: globe ? SPACE_COLOR : undefined,
         }}
       />
       <WidgetStatusOverlay message={message} background="#f2efe9" />
