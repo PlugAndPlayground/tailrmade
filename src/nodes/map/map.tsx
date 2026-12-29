@@ -107,7 +107,7 @@ export class GeoMap extends HybridNode2 {
   }
 
   public getTags(): string[] {
-    return ['Map', 'Widget'].concat(super.getTags());
+    return ['Widget'].concat(super.getTags());
   }
 
   public getDefaultNodeWidth(): number {
