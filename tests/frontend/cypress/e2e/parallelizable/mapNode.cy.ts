@@ -62,6 +62,24 @@ function expectReady() {
   }, 30000);
 }
 
+// MapLibre switches to the globe in the first frame it draws after the input
+// change. Until then a click still lands on the flat map.
+function waitForGlobe() {
+  cy.get(`${dashboard} [data-testid="map-node"]`).should(
+    'have.css',
+    'background-color',
+    'rgb(27, 36, 64)',
+  );
+  cy.window().then(
+    (win) =>
+      new Cypress.Promise<void>((resolve) => {
+        win.requestAnimationFrame(() => {
+          win.requestAnimationFrame(() => resolve());
+        });
+      }),
+  );
+}
+
 function clickMap() {
   cy.get(`${dashboard} [data-testid="map-node"] canvas`)
     .first()
@@ -102,6 +120,7 @@ describe('Map node', () => {
         0.5,
       );
     });
+    waitForGlobe();
     const canvas = `${dashboard} [data-testid="map-node"] canvas`;
     cy.get(canvas).first().click(3, 3, { force: true });
     // MapLibre holds a click back until it knows it is not a double click.
