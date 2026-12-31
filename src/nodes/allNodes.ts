@@ -42,6 +42,8 @@ const getNodeCategories = () => ({
   screenshot: require('./image/screenshot'),
   webcam: require('./media/webcam'),
   microphone: require('./media/microphone'),
+  qrCodeGenerator: require('./media/qrCodeGenerator'),
+  qrCodeReader: require('./media/qrCodeReader'),
   json: require('./data/json'),
   logViewer: require('./logViewer'),
   macro: require('./macro/macro'),

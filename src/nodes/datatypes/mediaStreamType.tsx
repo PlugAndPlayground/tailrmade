@@ -58,7 +58,7 @@ export class MediaStreamType extends AbstractType {
   }
 
   recommendedOutputNodeWidgets(): string[] {
-    return [];
+    return ['qrcodereader'];
   }
 
   recommendedInputNodeWidgets(): string[] {
