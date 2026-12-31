@@ -9,6 +9,7 @@ import {
 } from '@mui/material';
 import React from 'react';
 import PPGraph from '../../classes/GraphClass';
+import { stopFollowingAI } from '../../pixi/utils-pixi';
 import InterfaceController from '../../InterfaceController';
 import PPStorage from '../../PPStorage';
 import {
@@ -367,6 +368,7 @@ export const GraphContextMenu = (props) => {
         <MenuItem disabled>Viewport</MenuItem>
         <MenuItem
           onClick={() => {
+            stopFollowingAI();
             props.zoomToFitNodes();
           }}
         >

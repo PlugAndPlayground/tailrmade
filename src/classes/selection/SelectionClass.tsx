@@ -12,7 +12,7 @@ import {
 } from '../../utils/constants';
 import { isDoubleActivation } from '../../utils/touchGestures';
 import { TAlignOptions } from '../../utils/interfaces';
-import { getObjectsInsideBounds } from '../../pixi/utils-pixi';
+import { getObjectsInsideBounds, stopFollowingAI } from '../../pixi/utils-pixi';
 import {
   clearDocumentSelection,
   getDifferenceSelection,
@@ -459,6 +459,7 @@ export default class PPSelection extends PIXI.Container {
         const deltaX = targetPoint.x - this.lastPointMovedTo.x;
         const deltaY = targetPoint.y - this.lastPointMovedTo.y;
         this.lastPointMovedTo = targetPoint;
+        if (deltaX !== 0 || deltaY !== 0) stopFollowingAI();
         void this.moveSelection(deltaX, deltaY);
         this.drawRectanglesFromSelection(); // Update visual border during drag
         PPGraph.currentGraph.groupLayer.setDropTarget(this.getGroupToJoin());

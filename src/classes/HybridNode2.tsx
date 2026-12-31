@@ -19,6 +19,7 @@ import {
   WidgetProps,
   WidgetContentProps,
 } from '../utils/interfaces';
+import { stopFollowingAI } from '../pixi/utils-pixi';
 import {
   COLOR_WHITE,
   NODE_MARGIN,
@@ -170,6 +171,7 @@ function startCanvasTouchPan(
     if (!delta) {
       return;
     }
+    stopFollowingAI();
     viewport.x += delta.dx;
     viewport.y += delta.dy;
     viewport.emit('moved', { viewport, type: 'drag' });
