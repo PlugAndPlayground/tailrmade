@@ -16,7 +16,7 @@ const outputWidthName = 'Width';
 const outputHeightName = 'Height';
 const inputMarginName = 'Margin';
 
-export default class DRAW_Get_Bounds extends PPNode {
+export class DRAW_Get_Bounds extends PPNode {
   static hashedBounds: Record<string, PIXI.Rectangle> = {};
   public getName(): string {
     return 'Get Draw Bounds';
@@ -73,8 +73,13 @@ export default class DRAW_Get_Bounds extends PPNode {
 
     tempContainer.children.forEach((child) => {
       if (child instanceof PIXI.Sprite) {
-        const textureURL = child.texture.baseTexture.resource.url;
-        void PIXI.Assets.unload(textureURL);
+        // Only textures loaded from an address have a url; live ones, such
+        // as a Webcam's RenderTexture, belong to their node.
+        const resource = child.texture?.source?.resource as
+          { url?: unknown } | undefined;
+        if (typeof resource?.url === 'string') {
+          void PIXI.Assets.unload(resource.url);
+        }
       }
     });
 

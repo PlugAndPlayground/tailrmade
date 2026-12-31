@@ -18,16 +18,22 @@ import PPGraph from './classes/GraphClass';
 import { hri } from 'human-readable-ids';
 import { Button } from '@mui/material';
 import React from 'react';
-import { IGraphSearch, SerializedGraph, AccessType } from './utils/interfaces';
+import {
+  IGraphSearch,
+  SerializedGraph,
+  AccessType,
+  GraphLoadOptions,
+} from './utils/interfaces';
 import * as pako from 'pako';
 import { ActionHandler } from './classes/Action';
 import { CLOUD_MODE } from './services/shared-types';
 import { DASHBOARD_DEFAULT } from './utils/constants';
-import _ from 'lodash';
+import throttle from 'lodash/throttle';
 import { BackendGateway } from './services/BackendGateway';
 import { collectAppRisks } from './classes/NodeRisk';
 import { getGraphSource } from './services/graphSource';
 import { getAppFingerprint, rememberAppApproval } from './services/appTrust';
+import { appRisksAccepted, pendingAppRun } from './services/appExecution';
 
 (window as any).__PIXI_INSPECTOR_GLOBAL_HOOK__ &&
   (window as any).__PIXI_INSPECTOR_GLOBAL_HOOK__.register({ PIXI: PIXI });
@@ -127,7 +133,7 @@ function decompressString(urlSafeBase64) {
 export default class PPStorage {
   dateOfLastGraphLoaded = new Date();
 
-  autoBackupThrottled = _.throttle(
+  autoBackupThrottled = throttle(
     async () => {
       // we make auto save in case we have the graph stored already, otherwise not, this is so that you wouldn't start auto saving a graph a user has opened via URL but not saved for example
       const loadedGraph: StoredGraph | undefined = await this.getGraphFromDB(
@@ -195,6 +201,7 @@ export default class PPStorage {
     removeUrlParameter(constants.URL_PARAMETER_NAME.LOADLOCALGRAPH);
     removeUrlParameter(constants.URL_PARAMETER_NAME.LOADREMOTEGRAPH);
     removeUrlParameter(constants.URL_PARAMETER_NAME.NEW);
+    removeUrlParameter(constants.URL_PARAMETER_NAME.APPVIEW);
 
     ActionHandler.setUnsavedChange(false);
     return graphId;
@@ -394,7 +401,10 @@ export default class PPStorage {
     return wasDeleted;
   }
 
-  async loadGraphFromCloudReference(compactFormat: any): Promise<void> {
+  async loadGraphFromCloudReference(
+    compactFormat: any,
+    options: GraphLoadOptions = {},
+  ): Promise<void> {
     const [owner, name, location, access = 'public'] =
       compactFormat.split(';;');
     const isPublic = access === 'public';
@@ -420,15 +430,24 @@ export default class PPStorage {
       location,
       isPublic,
     );
+    // Where it was fetched from, not what the file says: the address is
+    // rewritten from these after loading, and a copy of it must open the same app.
+    data.name = name;
+    data.location = location;
+    data.owner = owner;
+    data.access = access;
     data.isRemote = true;
     console.log('data', data);
-    await this.loadGraphFromData(data);
+    await this.loadGraphFromData(data, options);
     console.log('loaded graph');
     // Remove the URL parameter after loading
     removeUrlParameter(constants.URL_PARAMETER_NAME.LOADGRAPH);
   }
 
-  async loadGraphFromData(fileData: StoredGraph) {
+  async loadGraphFromData(
+    fileData: StoredGraph,
+    options: GraphLoadOptions = {},
+  ) {
     try {
       document.body.style.cursor = 'wait';
       PPStorage.getInstance().dateOfLastGraphLoaded = new Date(fileData.date);
@@ -442,6 +461,7 @@ export default class PPStorage {
           migratedFileData,
           approvalGraphData,
           getGraphSource(fileData),
+          options,
         ))
       ) {
         return undefined;
@@ -477,9 +497,10 @@ export default class PPStorage {
 
   async loadGraphFromDataEmbeddedInURL(
     stringifiedGraph: string,
+    options: GraphLoadOptions = {},
   ): Promise<StoredGraph | undefined> {
     const graph = this.stringToStoredGraph(stringifiedGraph);
-    const result = await this.loadGraphFromData(graph);
+    const result = await this.loadGraphFromData(graph, options);
     // Remove the URL parameter after loading - this is a one-time load from URL
     removeUrlParameter(constants.URL_PARAMETER_NAME.LOADURLGRAPH);
     return result;
@@ -549,10 +570,20 @@ export default class PPStorage {
     }
   }
 
-  updateLocalURL = (storedGraph: StoredGraph) => {
+  updateLocalURL = (storedGraph: StoredGraph, appView = false) => {
     const urlObj = new URL(window.location.href);
     urlObj.searchParams.delete(constants.URL_PARAMETER_NAME.LOADLOCALGRAPH);
     urlObj.searchParams.delete(constants.URL_PARAMETER_NAME.LOADREMOTEGRAPH);
+    // Kept while it applies to the graph in the URL, so a reload stays in app
+    // view, and dropped once another graph opens.
+    if (!appView) {
+      urlObj.searchParams.delete(constants.URL_PARAMETER_NAME.APPVIEW);
+      const hashParams = new URLSearchParams(urlObj.hash.slice(1));
+      if (hashParams.has(constants.URL_PARAMETER_NAME.APPVIEW)) {
+        hashParams.delete(constants.URL_PARAMETER_NAME.APPVIEW);
+        urlObj.hash = hashParams.toString();
+      }
+    }
     if (storedGraph.isRemote) {
       urlObj.searchParams.set(
         constants.URL_PARAMETER_NAME.LOADREMOTEGRAPH,
@@ -567,7 +598,10 @@ export default class PPStorage {
     history.pushState(null, '', urlObj.toString());
   };
 
-  async loadGraphFromDB(id: string): Promise<void> {
+  async loadGraphFromDB(
+    id: string,
+    options: GraphLoadOptions = {},
+  ): Promise<void> {
     this.debug_timesLoaded++;
 
     // look for the graph in the database
@@ -575,7 +609,7 @@ export default class PPStorage {
     console.log('loaded', loadedGraph);
     if (loadedGraph !== undefined) {
       try {
-        await this.loadGraphFromData(loadedGraph);
+        await this.loadGraphFromData(loadedGraph, options);
       } catch (e) {
         console.warn('Error loading graph:', e);
         await this.createEmptyGraph();
@@ -696,12 +730,15 @@ export default class PPStorage {
     try {
       const storedGraph = PPGraph.currentGraph.getSerializedStoredGraph();
       // Bind trust to the snapshot being saved, even if editing continues during IO.
-      const savedApproval = setAsCurrentGraph
-        ? getAppFingerprint(
-            storedGraph.graphData,
-            collectAppRisks(Object.values(PPGraph.currentGraph.nodes)),
-          )
-        : null;
+      // Saving is not a decision about risks: an app still waiting for its
+      // review must ask again the next time it opens.
+      const savedApproval =
+        setAsCurrentGraph && appRisksAccepted.get() && !pendingAppRun.get()
+          ? getAppFingerprint(
+              storedGraph.graphData,
+              collectAppRisks(Object.values(PPGraph.currentGraph.nodes)),
+            )
+          : null;
       const savedDate = storedGraph.date;
 
       const oldName = storedGraph.name;
@@ -719,6 +756,16 @@ export default class PPStorage {
       storedGraph.owner = storedGraph.owner || 'unknown';
       storedGraph.isRemote = storedGraph.isRemote || false;
 
+      // An app opened from someone else's link is saved as your own private
+      // copy, never with the access it was shared with.
+      const currentUserId = BackendGateway.getInstance().getCurrentUserId();
+      const isOthersApp =
+        storedGraph.isRemote && storedGraph.owner !== currentUserId;
+      if (isOthersApp) {
+        storedGraph.owner = currentUserId || 'unknown';
+        storedGraph.access = 'private';
+      }
+
       // potentially save to cloud
       const savedToCloud = await this.potentiallySaveCloudGraph(
         storedGraph,
@@ -726,11 +773,18 @@ export default class PPStorage {
         oldName,
         oldLocation,
       );
+      // the copy lives in the cloud only if it was saved there
+      if (isOthersApp) storedGraph.isRemote = savedToCloud;
       const loadedGraphId = PPGraph.currentGraph.id;
       const existingGraphDB: StoredGraph | undefined =
         await this.db.graphs_data.get(loadedGraphId);
 
       const newId = this.graphIDFromNameAndLocation(newName, location);
+      if (setAsCurrentGraph && isOthersApp) {
+        PPGraph.currentGraph.owner = storedGraph.owner;
+        PPGraph.currentGraph.access = storedGraph.access;
+        PPGraph.currentGraph.isRemote = storedGraph.isRemote;
+      }
       if (saveNew || existingGraphDB === undefined) {
         storedGraph.id = newId;
         await this.saveGraphToDabase(storedGraph);
@@ -742,6 +796,8 @@ export default class PPStorage {
         // override old ID if exists
         storedGraph.id = existingGraphDB!.id;
         await this.saveGraphToDabase(storedGraph);
+        // the address still points at the app it was opened from
+        if (setAsCurrentGraph && isOthersApp) this.updateLocalURL(storedGraph);
       }
       if (savedApproval) rememberAppApproval(await savedApproval);
       if (setAsCurrentGraph) {

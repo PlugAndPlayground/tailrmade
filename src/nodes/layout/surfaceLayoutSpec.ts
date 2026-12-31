@@ -29,6 +29,8 @@ import {
 } from '../../utils/surfaceTree';
 import {
   normalizeTextProps,
+  STATIC_TEXT_DEFAULT_WIDTH,
+  staticTextWidth,
   TEXT_ALIGNMENTS,
   TEXT_TONES,
   TEXT_VARIANTS,
@@ -114,6 +116,9 @@ export interface ContainerSpecItem extends SpecItemIdentity {
   // 'column' (default) stacks the children vertically, 'wrap' lets them
   // wrap, 'row' keeps them side by side. No effect on 'column' containers.
   mobileBehavior?: 'row' | 'column' | 'wrap';
+  // px width of the label column of every widget inside whose Label position
+  // is Left (default 160), so a form's controls start at one edge
+  labelWidth?: number;
   // how much the container stands out: 'subtle' tints it with the theme's
   // text color, 'strong' makes it a card. Follows light/dark on its own.
   emphasis?: ContainerEmphasis;
@@ -129,6 +134,8 @@ export interface TextSpecItem extends SpecItemIdentity {
   variant?: TextVariant;
   tone?: TextTone;
   alignment?: TextAlignment;
+  // '100%' (fill, the default) or 'auto' (hug)
+  width?: string;
   props?: Record<string, unknown>;
 }
 
@@ -242,6 +249,7 @@ const SPEC_PROPERTY_TO_CRAFT_PROP: Record<string, string> = {
   align: 'alignItems',
   justify: 'justifyContent',
   mobileBehavior: 'mobileBehavior',
+  labelWidth: 'labelWidth',
   emphasis: 'emphasis',
   tone: 'tone',
   showLabel: 'showLabel',
@@ -266,10 +274,11 @@ export const SPEC_PROPERTIES_BY_KIND: Record<
     'align',
     'justify',
     'mobileBehavior',
+    'labelWidth',
     'emphasis',
     'tone',
   ],
-  text: ['text', 'variant', 'tone', 'alignment'],
+  text: ['text', 'variant', 'tone', 'alignment', 'width'],
   widget: [
     'width',
     'height',
@@ -281,6 +290,10 @@ export const SPEC_PROPERTIES_BY_KIND: Record<
     'collapsedByDefault',
   ],
 };
+
+const isLabelWidth = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isFinite(value) && value > 0;
+const LABEL_WIDTH_WARNING = '"labelWidth" must be a positive number of px';
 
 const CONTAINER_ENUMS: Record<string, readonly string[]> = {
   emphasis: CONTAINER_EMPHASES,
@@ -302,6 +315,10 @@ function textSpecProps(
   const props: Record<string, unknown> = {};
   if (typeof spec.text === 'string') {
     props.content = spec.text;
+  }
+  // validated with the other dimensions by normalizeDimensionProps
+  if (spec.width !== undefined) {
+    props.width = spec.width;
   }
   Object.entries(TEXT_ENUMS).forEach(([key, allowed]) => {
     const value = spec[key];
@@ -358,6 +375,19 @@ export function applySpecProperties(
       kind === 'container' ? CONTAINER_ENUMS[name] : undefined;
     if (allowedValues && !allowedValues.includes(value as string)) {
       warnings.push(`"${name}" must be ${allowedValues.join(' | ')}.`);
+      continue;
+    }
+    if (name === 'labelWidth') {
+      // null clears it, so the widgets fall back to their default
+      if (value === null) {
+        delete patched.labelWidth;
+      } else if (isLabelWidth(value)) {
+        patched.labelWidth = value;
+      } else {
+        warnings.push(`${LABEL_WIDTH_WARNING}, or null to clear it.`);
+        continue;
+      }
+      applied.push(name);
       continue;
     }
     if (name === 'padding') {
@@ -513,6 +543,15 @@ export function compileSurfaceSpec(
     }
     if (item.mobileBehavior !== undefined) {
       overrides.mobileBehavior = item.mobileBehavior;
+    }
+    if (item.labelWidth !== undefined) {
+      if (isLabelWidth(item.labelWidth)) {
+        overrides.labelWidth = item.labelWidth;
+      } else {
+        warnings.push(
+          `container "${id}": ${LABEL_WIDTH_WARNING}, so ${JSON.stringify(item.labelWidth)} was ignored.`,
+        );
+      }
     }
     Object.entries(CONTAINER_ENUMS).forEach(([key, allowed]) => {
       const value: unknown = item[key as keyof ContainerSpecItem];
@@ -739,6 +778,11 @@ function collectExtraProps(
 
 export function decompileSurfaceTree(
   tree: SerializedCraftTree,
+  // the same node-preferred widget props compileSurfaceSpec applies: a
+  // widget prop is only omitted when it matches what compile would put back,
+  // otherwise e.g. a width equal to the shared default but not to the node's
+  // own default would change on the next inspect -> set round trip
+  widgetPropsByNodeId?: Map<string, Record<string, unknown>>,
 ): DecompileSurfaceTreeResult {
   const unknownItems: string[] = [];
 
@@ -757,6 +801,7 @@ export function decompileSurfaceTree(
       'alignItems',
       'justifyContent',
       'mobileBehavior',
+      'labelWidth',
       'emphasis',
       'tone',
     ]);
@@ -785,6 +830,9 @@ export function decompileSurfaceTree(
       result.mobileBehavior = diffed.mobileBehavior as
         'row' | 'column' | 'wrap';
     }
+    if (diffed.labelWidth !== undefined) {
+      result.labelWidth = diffed.labelWidth as number;
+    }
     if (diffed.emphasis !== undefined) {
       result.emphasis = diffed.emphasis as ContainerEmphasis;
     }
@@ -801,10 +849,16 @@ export function decompileSurfaceTree(
       'alignItems',
       'justifyContent',
       'mobileBehavior',
+      'labelWidth',
       'emphasis',
       'tone',
     ]);
     if (extras) result.props = extras;
+    // Legacy roots omit pageMargins, which renders as off. Compiling a new
+    // root defaults it to on, so preserve the legacy meaning explicitly.
+    if (id === RootName && props.pageMargins === undefined) {
+      result.props = { ...result.props, pageMargins: false };
+    }
     return result;
   }
 
@@ -822,11 +876,16 @@ export function decompileSurfaceTree(
     if (textProps.alignment !== textDefaultProps.alignment) {
       result.alignment = textProps.alignment;
     }
+    const width = staticTextWidth(props);
+    if (width !== STATIC_TEXT_DEFAULT_WIDTH) {
+      result.width = width;
+    }
     const extras = collectExtraProps(props, textDefaultProps, [
       'content',
       'variant',
       'tone',
       'alignment',
+      'width',
     ]);
     if (extras) result.props = extras;
     return result;
@@ -840,7 +899,11 @@ export function decompileSurfaceTree(
       ? elementId.slice(NODE_ELEMENT_PREFIX.length)
       : elementId;
 
-    const diffed = diffProps(props, dynamicWidgetDefaultProps, [
+    const defaults = {
+      ...dynamicWidgetDefaultProps,
+      ...(widgetPropsByNodeId?.get(nodeId) ?? {}),
+    };
+    const diffed = diffProps(props, defaults, [
       'showLabel',
       'collapsible',
       'collapsedByDefault',
@@ -862,7 +925,7 @@ export function decompileSurfaceTree(
     if (diffed.height !== undefined) result.height = diffed.height as string;
     const extras = collectExtraProps(
       props,
-      dynamicWidgetDefaultProps,
+      defaults,
       ['showLabel', 'collapsible', 'collapsedByDefault', 'width', 'height'],
       // internal, recomputed on every compile - never round-tripped
       // randomMainColor is retired, but trees saved before that still carry

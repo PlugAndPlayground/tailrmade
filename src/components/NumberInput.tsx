@@ -22,6 +22,8 @@ import type { InputVariant } from '../utils/theme/tokens';
  */
 export interface NumberInputProps {
   label?: string;
+  /** The input's id, for a label drawn outside the field. */
+  id?: string;
   value: number | null; // null shows an empty field
   onChange?: (value: number) => void;
   onCommit?: (value: number) => void;
@@ -31,6 +33,8 @@ export interface NumberInputProps {
   step?: number | 'any';
   /** Rounds to this many fraction digits; omit to keep every digit. */
   decimals?: number;
+  /** Shows thousands separators ("2,026"); off for years, IDs and ports. */
+  grouping?: boolean;
   disabled?: boolean;
   readOnly?: boolean;
   required?: boolean;
@@ -61,6 +65,7 @@ InitialFilledMarker.muiName = 'Input';
 
 export const NumberInput = ({
   label,
+  id: givenId,
   value,
   onChange,
   onCommit,
@@ -68,6 +73,7 @@ export const NumberInput = ({
   max,
   step,
   decimals,
+  grouping = true,
   disabled,
   readOnly,
   required,
@@ -82,7 +88,8 @@ export const NumberInput = ({
   sx,
   ...rest
 }: NumberInputProps) => {
-  const id = useId();
+  const generatedId = useId();
+  const id = givenId ?? generatedId;
   // null while the field holds no complete number (empty, or a lone '-'): that
   // never reaches onChange, and leaving the field brings the last value back
   const [typed, setTyped] = useState<number | null>(value);
@@ -111,7 +118,14 @@ export const NumberInput = ({
       max={max}
       step={step}
       format={
-        decimals === undefined ? undefined : { maximumFractionDigits: decimals }
+        decimals === undefined && grouping
+          ? undefined
+          : {
+              ...(decimals === undefined
+                ? {}
+                : { maximumFractionDigits: decimals }),
+              useGrouping: grouping,
+            }
       }
       disabled={disabled}
       readOnly={readOnly}

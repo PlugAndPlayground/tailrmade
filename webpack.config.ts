@@ -78,6 +78,12 @@ const config: import('webpack').Configuration = {
         ],
       },
       {
+        // MapLibre resolves a variable path against its own file at runtime,
+        // which webpack cannot bundle. The Map node sets the worker URL itself.
+        test: /maplibre-gl[\\/]dist[\\/]maplibre-gl\.mjs$/,
+        parser: { url: false },
+      },
+      {
         test: /\.css$/i,
         use: [MiniCssExtractPlugin.loader, 'css-loader'],
       },

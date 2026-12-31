@@ -10,6 +10,7 @@ import {
   LeftDrawerView,
   RightDrawerView,
 } from './constants';
+import type { TemplateInstanceHandle } from '../components/dashboard/templateInstance';
 import type { UISurfaceNode } from '../nodes/layout/uiSurface';
 import type { ThemeDocument } from './theme/document';
 import type { ColorSetting } from './themeColors';
@@ -26,6 +27,8 @@ export type RegisteredNodeTypes = Record<
     tags: string[];
     hasExample: boolean;
     showInNodeSearch: boolean;
+    // a removed node kept only so saved graphs load, see DeprecatedNode
+    deprecated: boolean;
   }
 >;
 
@@ -65,6 +68,18 @@ export interface IDashboardState {
 
 export interface IOverlay extends IDrawerState, IDashboardState {}
 
+export type InputOverride = {
+  node: string;
+  socket: string;
+  data: unknown;
+};
+
+export type GraphLoadOptions = {
+  inputOverrides?: InputOverride[];
+  // Open in app view whatever dashboard mode the graph was saved with.
+  appView?: boolean;
+};
+
 export type SerializedGraph = {
   version: number;
   graphSettings: {
@@ -85,6 +100,10 @@ export type SerializedGraph = {
   links: SerializedLink[];
   // absent on graphs saved before groups existed
   groups?: SerializedGroup[];
+  // Never saved. Set on the copy an approval is tied to, for input values the
+  // load request carried. Keeping them separate makes the approval describe the
+  // effective load without rewriting the graph file it was based on.
+  inputOverrides?: InputOverride[];
 };
 
 // The group's rectangle is not stored, it is always derived from its members
@@ -187,6 +206,9 @@ export interface DashboardWidgetProps {
   // fall through to whatever is underneath instead, e.g. PIXI's canvas for
   // drag-and-drop link creation onto a UI page node).
   isSurfacePreview?: boolean;
+  // set when this widget is rendered inside a UI template placement; a value
+  // the viewer changes is written to that placement, not to the shared node
+  templateInstance?: TemplateInstanceHandle;
   // Add any additional props you need
 }
 
@@ -214,6 +236,8 @@ export interface WidgetContentProps {
   components?: React.ReactNode;
   // see DashboardWidgetProps.isSurfacePreview
   isSurfacePreview?: boolean;
+  // see DashboardWidgetProps.templateInstance
+  templateInstance?: TemplateInstanceHandle;
 }
 
 export interface Layoutable {
@@ -227,6 +251,9 @@ export interface Layoutable {
   // widget-specific controls for the dashboard inspector
   getDashboardSettings?(): React.ReactNode;
   isEditableInSurfaceEditMode?(): boolean;
+  // true for text widgets: they wrap rather than overflow when hugging in a
+  // row (see getBasicLayoutStyles) and get the text edit outline
+  isTextWidget?(): boolean;
   getRelatedNode(): PPNode;
   isContainer(): boolean;
   isModalDialog?(): boolean;
@@ -274,6 +301,20 @@ export type SerializedLink = {
   sourceSocketName: string;
   targetNodeId: string;
   targetSocketName: string;
+};
+
+// What a removed node turns into, see DeprecatedNode. The first node takes over
+// the removed node's id; links lists every link to or from the new nodes.
+// Nodes are in their type's format at their version (unset is 1).
+export type NodeReplacement = {
+  nodes: SerializedNode[];
+  links: SerializedLink[];
+};
+
+export type NodeReplacementContext = {
+  // every link in the graph
+  links: SerializedLink[];
+  getNode: (id: string) => SerializedNode | undefined;
 };
 
 // the link an input socket held before a connect displaced it, kept so undo

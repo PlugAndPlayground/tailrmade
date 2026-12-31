@@ -19,7 +19,7 @@ import { getLayoutableElement } from '../../utils/utils';
 import { FlexDirection } from '../../utils/interfaces';
 import { getNewDirection } from '../../utils/layoutableHelpers';
 import { useIsDashboardNarrow } from './hooks';
-import { UNSET_VALUE } from '../../utils/constants';
+import { neutralizeEmbeddedRootProps } from './embeddedRoot';
 import { AppThemeProvider } from './AppThemeProvider';
 import { appSurfaceSx } from '../../utils/theme';
 
@@ -42,32 +42,6 @@ export interface SurfaceRendererProps {
   // ids of UI page nodes already being rendered up the tree (cycle guard)
   visitedSurfaceIds?: string[];
 }
-
-// A surface rendered by SurfaceRenderer is never the top-level page (canvas
-// preview, embedded surface, modal preview - see UISurfaceWidget), yet its
-// stored ROOT carries page-level sizing: minHeight '50dvh' / height '100dvh'
-// are relative to the WINDOW even when embedded, and maxWidth 'lg' centers
-// against a page that isn't there. Translate those to wrapper-relative
-// sizing - the placement of an embedded surface belongs to its parent, the
-// same philosophy that suppresses the embedded root's Layout socket
-// (uiSurface.tsx). Inner layout is untouched.
-const isWindowRelativeSize = (value: unknown): boolean =>
-  typeof value === 'string' && /^\d+(\.\d+)?[dsl]?v(h|w)$/.test(value);
-
-export const neutralizeEmbeddedRootProps = (
-  props: Record<string, unknown>,
-): Record<string, unknown> => {
-  const result: Record<string, unknown> = { ...props, maxWidth: false };
-  if (isWindowRelativeSize(result.height)) {
-    result.height = '100%';
-  }
-  for (const key of ['minHeight', 'minWidth', 'maxHeight'] as const) {
-    if (isWindowRelativeSize(result[key])) {
-      result[key] = UNSET_VALUE;
-    }
-  }
-  return result;
-};
 
 const FallbackItem: React.FC<{ label: string }> = ({ label }) => (
   <Box

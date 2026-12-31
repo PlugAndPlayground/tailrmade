@@ -29,7 +29,11 @@ import { getAllNodeTypes } from '../../nodes/allNodes';
 import { PlaceholderWidget } from './PlaceholderWidget';
 import { NODE_SOURCE } from '../../utils/constants';
 import { useDashboardPanelWidth } from './hooks';
-import { setToolboxOpen, useToolboxOpen } from './viewState';
+import {
+  setToolboxFloating,
+  setToolboxOpen,
+  useToolboxOpen,
+} from './viewState';
 import { MAIN_COLOR } from '../../utils/constants';
 
 export const draggedWidgetType = 'widget-node';
@@ -87,6 +91,8 @@ type WidgetNodeButtonProps = {
   connectors: CraftHandle;
   addToDashboard: (itemToAdd: any) => Promise<void> | void;
   onAdded: () => void;
+  // closes the toolbox where it floats over the page
+  onUsed: () => void;
 };
 
 // Creates a node on the graph and adds it to the surface as a widget.
@@ -96,6 +102,7 @@ const WidgetNodeButton: React.FC<WidgetNodeButtonProps> = ({
   connectors,
   addToDashboard,
   onAdded,
+  onUsed,
 }) => {
   const handleNodeSelection = async () => {
     try {
@@ -111,6 +118,7 @@ const WidgetNodeButton: React.FC<WidgetNodeButtonProps> = ({
       await addToDashboard(addedNode);
       // After successful creation, generate a fresh ID for the next widget of this type
       onAdded();
+      onUsed();
     } catch (error) {
       console.error('Error adding widget node:', error);
     }
@@ -143,7 +151,7 @@ const WidgetNodeButton: React.FC<WidgetNodeButtonProps> = ({
               id={widgetId}
             />
           );
-          connectors.create(ref, placeholderElement);
+          connectors.create(ref, placeholderElement, { onCreate: onUsed });
         }}
         onClick={handleNodeSelection}
         draggable={true}
@@ -169,6 +177,7 @@ type LayoutableNodeButtonProps = {
   node: any;
   connectors: CraftHandle;
   addToDashboard: (itemToAdd: any) => Promise<void> | void;
+  onUsed: () => void;
 };
 
 // Adds a node that already exists on the graph as a widget.
@@ -177,8 +186,10 @@ const LayoutableNodeButton: React.FC<LayoutableNodeButtonProps> = ({
   node,
   connectors,
   addToDashboard,
+  onUsed,
 }) => {
   const handleClick = () => {
+    onUsed();
     void addToDashboard(node);
   };
 
@@ -216,7 +227,7 @@ const LayoutableNodeButton: React.FC<LayoutableNodeButtonProps> = ({
               id={`NODE_${id}`}
             />
           );
-          connectors.create(ref, placeholderElement);
+          connectors.create(ref, placeholderElement, { onCreate: onUsed });
         }}
         onClick={handleClick}
         onPointerEnter={handleNodeSelect}
@@ -257,6 +268,7 @@ type StaticToolButtonProps = {
   connectors: CraftHandle;
   query: CraftHandle;
   actions: CraftHandle;
+  onUsed: () => void;
 };
 
 // Adds a static widget, not linked to any node.
@@ -265,6 +277,7 @@ const StaticToolButton: React.FC<StaticToolButtonProps> = ({
   connectors,
   query,
   actions,
+  onUsed,
 }) => {
   const { icon: Icon, tooltip, element, dataCy, nest = true } = tool;
 
@@ -272,7 +285,7 @@ const StaticToolButton: React.FC<StaticToolButtonProps> = ({
     <Tooltip title={tooltip} placement="right">
       <Box
         ref={(ref) => {
-          connectors.create(ref, element);
+          connectors.create(ref, element, { onCreate: onUsed });
         }}
         onClick={() => {
           const dashboardItemId = uuid();
@@ -289,6 +302,7 @@ const StaticToolButton: React.FC<StaticToolButtonProps> = ({
             nodeToAdd,
             dashboardItemId,
           );
+          onUsed();
         }}
         data-cy={dataCy}
         sx={{ ...rowStyles, cursor: 'pointer' }}
@@ -377,12 +391,26 @@ export const Toolbox: React.FC<ToolboxProps> = ({ addToDashboard }) => {
 
   const staticTools = useMemo(() => getStaticTools(), []);
 
+  // Where the toolbox floats over the page it closes once a widget is added,
+  // by a click or a drag, so it does not stay over the page. As a sidebar it
+  // covers nothing and stays.
+  const closeIfFloating = useCallback(() => {
+    if (isCollapsed) {
+      setToolboxOpen(false);
+    }
+  }, [isCollapsed]);
+
   // Crossing the breakpoint resets the toolbox: a panel that just got too
   // narrow must not have it covering the surface, and one that just got wide
   // enough gets its sidebar back.
   useEffect(() => {
     setToolboxOpen(!isCollapsed);
   }, [isCollapsed]);
+
+  useEffect(() => {
+    setToolboxFloating(isCollapsed && isOpen);
+    return () => setToolboxFloating(false);
+  }, [isCollapsed, isOpen]);
 
   const regenerateWidgetId = useCallback((key: string) => {
     nodeIdMapRef.current.set(key, `NODE_${hri.random()}`);
@@ -525,12 +553,14 @@ export const Toolbox: React.FC<ToolboxProps> = ({ addToDashboard }) => {
                 left: 0,
                 height: '100%',
                 zIndex: TOOLBOX_Z_INDEX,
+                pointerEvents: 'none',
               }
             : {},
         },
         paper: {
           sx: {
             position: 'relative',
+            pointerEvents: 'auto',
             width: TOOLBOX_WIDTH,
             border: 'none',
             overflowX: 'hidden',
@@ -567,6 +597,7 @@ export const Toolbox: React.FC<ToolboxProps> = ({ addToDashboard }) => {
               connectors={connectors}
               query={query}
               actions={actions}
+              onUsed={closeIfFloating}
             />
           ))}
         </Box>
@@ -592,6 +623,7 @@ export const Toolbox: React.FC<ToolboxProps> = ({ addToDashboard }) => {
                   connectors={connectors}
                   addToDashboard={addToDashboard}
                   onAdded={() => regenerateWidgetId(node.key)}
+                  onUsed={closeIfFloating}
                 />
               ))}
             </Box>
@@ -617,6 +649,7 @@ export const Toolbox: React.FC<ToolboxProps> = ({ addToDashboard }) => {
                   node={node}
                   connectors={connectors}
                   addToDashboard={addToDashboard}
+                  onUsed={closeIfFloating}
                 />
               ))}
             </Box>

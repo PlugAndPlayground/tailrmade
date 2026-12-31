@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import HybridNode2 from '../../../classes/HybridNode2';
+import { WidgetStatusOverlay } from '../../../components/WidgetStatusOverlay';
 import Socket from '../../../classes/SocketClass';
 import { NodeExecutionError, PNPSuccess } from '../../../classes/ErrorClass';
 import { SOCKET_TYPE } from '../../../utils/constants';
@@ -191,23 +192,7 @@ function PlotlyChartView(props: WidgetContentProps) {
           pointerEvents: interactive ? 'auto' : 'none',
         }}
       />
-      {message && (
-        <div
-          role="status"
-          style={{
-            position: 'absolute',
-            inset: 0,
-            display: 'grid',
-            placeItems: 'center',
-            padding: 12,
-            background: 'white',
-            color: '#333',
-            overflow: 'auto',
-          }}
-        >
-          {message}
-        </div>
-      )}
+      <WidgetStatusOverlay message={message} />
     </div>
   );
 }

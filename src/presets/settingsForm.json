@@ -1,0 +1,742 @@
+{
+  "version": 1,
+  "id": "settingsform",
+  "name": "Settings form",
+  "description": "A form for any JSON: a field per value that suits its type, headings for nested groups, and the edited JSON out",
+  "tags": ["Preset", "Form", "Settings", "Properties"],
+  "input": {
+    "nodeId": "sf-list",
+    "socket": "Items"
+  },
+  "output": {
+    "nodeId": "sf-list",
+    "socket": "Output"
+  },
+  "sampleNodeIds": ["sf-sample"],
+  "pageNodeId": "sf-page",
+  "namedNodeIds": ["sf-template"],
+  "steps": [
+    {
+      "tool": "add_node",
+      "input": {
+        "node_type": "uitemplate",
+        "node_id": "sf-template"
+      }
+    },
+    {
+      "tool": "add_node",
+      "input": {
+        "node_type": "typeof",
+        "node_id": "sf-kind"
+      }
+    },
+    {
+      "tool": "add_node",
+      "input": {
+        "node_type": "constant",
+        "node_id": "sf-sample"
+      }
+    },
+    {
+      "tool": "add_node",
+      "input": {
+        "node_type": "text",
+        "node_id": "sf-heading"
+      }
+    },
+    {
+      "tool": "add_node",
+      "input": {
+        "node_type": "widgettextfield",
+        "node_id": "sf-text"
+      }
+    },
+    {
+      "tool": "add_node",
+      "input": {
+        "node_type": "widgetnumberfield",
+        "node_id": "sf-number"
+      }
+    },
+    {
+      "tool": "add_node",
+      "input": {
+        "node_type": "widgetswitch",
+        "node_id": "sf-switch"
+      }
+    },
+    {
+      "tool": "add_node",
+      "input": {
+        "node_type": "text",
+        "node_id": "sf-empty"
+      }
+    },
+    {
+      "tool": "add_node",
+      "input": {
+        "node_type": "selectbykey",
+        "node_id": "sf-pick"
+      }
+    },
+    {
+      "tool": "add_node",
+      "input": {
+        "node_type": "repeattemplate",
+        "node_id": "sf-list"
+      }
+    },
+    {
+      "tool": "add_node",
+      "input": {
+        "node_type": "widgetbutton",
+        "node_id": "sf-reset"
+      }
+    },
+    {
+      "tool": "add_node",
+      "input": {
+        "node_type": "uisurfacenode",
+        "node_id": "sf-body"
+      }
+    },
+    {
+      "tool": "add_node",
+      "input": {
+        "node_type": "uisurfacenode",
+        "node_id": "sf-page"
+      }
+    },
+    {
+      "tool": "set_node_name",
+      "input": {
+        "node_id": "sf-template",
+        "name": "Settings field"
+      }
+    },
+    {
+      "tool": "set_node_name",
+      "input": {
+        "node_id": "sf-kind",
+        "name": "What kind of value"
+      }
+    },
+    {
+      "tool": "set_node_name",
+      "input": {
+        "node_id": "sf-sample",
+        "name": "Settings JSON"
+      }
+    },
+    {
+      "tool": "set_socket_value",
+      "input": {
+        "node_id": "sf-sample",
+        "socket_name": "In",
+        "value": {
+          "name": "My app",
+          "port": 8080,
+          "debug": false,
+          "database": {
+            "host": "localhost",
+            "pool size": 4,
+            "use ssl": true
+          }
+        }
+      }
+    },
+    {
+      "tool": "set_node_name",
+      "input": {
+        "node_id": "sf-heading",
+        "name": "Group heading"
+      }
+    },
+    {
+      "tool": "set_socket_value",
+      "input": {
+        "node_id": "sf-heading",
+        "socket_name": "Variant",
+        "value": "h3"
+      }
+    },
+    {
+      "tool": "set_socket_value",
+      "input": {
+        "node_id": "sf-heading",
+        "socket_name": "Tone",
+        "value": "primary"
+      }
+    },
+    {
+      "tool": "set_node_name",
+      "input": {
+        "node_id": "sf-text",
+        "name": "Text value"
+      }
+    },
+    {
+      "tool": "set_socket_value",
+      "input": {
+        "node_id": "sf-text",
+        "socket_name": "Label position",
+        "value": "Left"
+      }
+    },
+    {
+      "tool": "set_node_name",
+      "input": {
+        "node_id": "sf-number",
+        "name": "Number value"
+      }
+    },
+    {
+      "tool": "set_socket_value",
+      "input": {
+        "node_id": "sf-number",
+        "socket_name": "Label position",
+        "value": "Left"
+      }
+    },
+    {
+      "tool": "set_socket_value",
+      "input": {
+        "node_id": "sf-number",
+        "socket_name": "Digit Grouping",
+        "value": false
+      }
+    },
+    {
+      "tool": "set_node_name",
+      "input": {
+        "node_id": "sf-switch",
+        "name": "On/off value"
+      }
+    },
+    {
+      "tool": "set_socket_value",
+      "input": {
+        "node_id": "sf-switch",
+        "socket_name": "Control",
+        "value": "Checkbox"
+      }
+    },
+    {
+      "tool": "set_socket_value",
+      "input": {
+        "node_id": "sf-switch",
+        "socket_name": "Label position",
+        "value": "Left"
+      }
+    },
+    {
+      "tool": "set_node_name",
+      "input": {
+        "node_id": "sf-empty",
+        "name": "Empty value"
+      }
+    },
+    {
+      "tool": "set_socket_value",
+      "input": {
+        "node_id": "sf-empty",
+        "socket_name": "Content",
+        "value": "{{name}}: *no value*"
+      }
+    },
+    {
+      "tool": "set_socket_value",
+      "input": {
+        "node_id": "sf-empty",
+        "socket_name": "Tone",
+        "value": "muted"
+      }
+    },
+    {
+      "tool": "set_node_name",
+      "input": {
+        "node_id": "sf-pick",
+        "name": "Pick the edited value"
+      }
+    },
+    {
+      "tool": "set_node_name",
+      "input": {
+        "node_id": "sf-list",
+        "name": "Settings form"
+      }
+    },
+    {
+      "tool": "set_socket_value",
+      "input": {
+        "node_id": "sf-list",
+        "socket_name": "Expand nested",
+        "value": true
+      }
+    },
+    {
+      "tool": "set_socket_value",
+      "input": {
+        "node_id": "sf-list",
+        "socket_name": "Indent",
+        "value": 20
+      }
+    },
+    {
+      "tool": "set_socket_value",
+      "input": {
+        "node_id": "sf-list",
+        "socket_name": "Max items",
+        "value": 200
+      }
+    },
+    {
+      "tool": "set_socket_value",
+      "input": {
+        "node_id": "sf-list",
+        "socket_name": "Empty text",
+        "value": "Connect JSON to Items to get its form."
+      }
+    },
+    {
+      "tool": "set_node_name",
+      "input": {
+        "node_id": "sf-reset",
+        "name": "Undo all edits"
+      }
+    },
+    {
+      "tool": "set_socket_value",
+      "input": {
+        "node_id": "sf-reset",
+        "socket_name": "Label",
+        "value": "Undo all edits"
+      }
+    },
+    {
+      "tool": "set_node_name",
+      "input": {
+        "node_id": "sf-body",
+        "name": "Settings field body"
+      }
+    },
+    {
+      "tool": "set_node_name",
+      "input": {
+        "node_id": "sf-page",
+        "name": "Settings page"
+      }
+    },
+    {
+      "tool": "connect_sockets",
+      "input": {
+        "from_node": "sf-heading",
+        "from_socket": "ReactUI",
+        "to_node": "sf-body",
+        "to_socket": "Dynamic text"
+      }
+    },
+    {
+      "tool": "connect_sockets",
+      "input": {
+        "from_node": "sf-text",
+        "from_socket": "ReactUI",
+        "to_node": "sf-body",
+        "to_socket": "Text Field"
+      }
+    },
+    {
+      "tool": "connect_sockets",
+      "input": {
+        "from_node": "sf-number",
+        "from_socket": "ReactUI",
+        "to_node": "sf-body",
+        "to_socket": "Number Field"
+      }
+    },
+    {
+      "tool": "connect_sockets",
+      "input": {
+        "from_node": "sf-switch",
+        "from_socket": "ReactUI",
+        "to_node": "sf-body",
+        "to_socket": "Switch"
+      }
+    },
+    {
+      "tool": "connect_sockets",
+      "input": {
+        "from_node": "sf-empty",
+        "from_socket": "ReactUI",
+        "to_node": "sf-body",
+        "to_socket": "Dynamic text 2"
+      }
+    },
+    {
+      "tool": "connect_sockets",
+      "input": {
+        "from_node": "sf-list",
+        "from_socket": "ReactUI",
+        "to_node": "sf-page",
+        "to_socket": "UI template list"
+      }
+    },
+    {
+      "tool": "connect_sockets",
+      "input": {
+        "from_node": "sf-reset",
+        "from_socket": "ReactUI",
+        "to_node": "sf-page",
+        "to_socket": "Button"
+      }
+    },
+    {
+      "tool": "connect_sockets",
+      "input": {
+        "from_node": "sf-body",
+        "from_socket": "ReactUI",
+        "to_node": "sf-template",
+        "to_socket": "UI"
+      }
+    },
+    {
+      "tool": "connect_sockets",
+      "input": {
+        "from_node": "sf-pick",
+        "from_socket": "Output",
+        "to_node": "sf-template",
+        "to_socket": "Output 1"
+      }
+    },
+    {
+      "tool": "connect_sockets",
+      "input": {
+        "from_node": "sf-kind",
+        "from_socket": "Type",
+        "to_node": "sf-pick",
+        "to_socket": "Key"
+      }
+    },
+    {
+      "tool": "connect_sockets",
+      "input": {
+        "from_node": "sf-text",
+        "from_socket": "Out",
+        "to_node": "sf-pick",
+        "to_socket": "String"
+      }
+    },
+    {
+      "tool": "connect_sockets",
+      "input": {
+        "from_node": "sf-number",
+        "from_socket": "Out",
+        "to_node": "sf-pick",
+        "to_socket": "Number"
+      }
+    },
+    {
+      "tool": "connect_sockets",
+      "input": {
+        "from_node": "sf-switch",
+        "from_socket": "Out",
+        "to_node": "sf-pick",
+        "to_socket": "Boolean"
+      }
+    },
+    {
+      "tool": "connect_sockets",
+      "input": {
+        "from_node": "sf-sample",
+        "from_socket": "Out",
+        "to_node": "sf-list",
+        "to_socket": "Items"
+      }
+    },
+    {
+      "tool": "connect_sockets",
+      "input": {
+        "from_node": "sf-reset",
+        "from_socket": "Out",
+        "to_node": "sf-list",
+        "to_socket": "Clear edits"
+      }
+    },
+    {
+      "tool": "connect_sockets",
+      "input": {
+        "from_node": "sf-template",
+        "from_socket": "Parameter 1",
+        "to_node": "sf-kind",
+        "to_socket": "Value"
+      }
+    },
+    {
+      "tool": "connect_sockets",
+      "input": {
+        "from_node": "sf-template",
+        "from_socket": "Parameter 1",
+        "to_node": "sf-text",
+        "to_socket": "Initial Value"
+      }
+    },
+    {
+      "tool": "connect_sockets",
+      "input": {
+        "from_node": "sf-template",
+        "from_socket": "Parameter 1",
+        "to_node": "sf-number",
+        "to_socket": "Initial Value"
+      }
+    },
+    {
+      "tool": "connect_sockets",
+      "input": {
+        "from_node": "sf-template",
+        "from_socket": "Parameter 1",
+        "to_node": "sf-switch",
+        "to_socket": "Initial Value"
+      }
+    },
+    {
+      "tool": "connect_sockets",
+      "input": {
+        "from_node": "sf-template",
+        "from_socket": "Parameter 1",
+        "to_node": "sf-pick",
+        "to_socket": "Default"
+      }
+    },
+    {
+      "tool": "connect_sockets",
+      "input": {
+        "from_node": "sf-template",
+        "from_socket": "Parameter 2",
+        "to_node": "sf-heading",
+        "to_socket": "Content"
+      }
+    },
+    {
+      "tool": "connect_sockets",
+      "input": {
+        "from_node": "sf-template",
+        "from_socket": "Parameter 2",
+        "to_node": "sf-text",
+        "to_socket": "Label"
+      }
+    },
+    {
+      "tool": "connect_sockets",
+      "input": {
+        "from_node": "sf-template",
+        "from_socket": "Parameter 2",
+        "to_node": "sf-number",
+        "to_socket": "Label"
+      }
+    },
+    {
+      "tool": "connect_sockets",
+      "input": {
+        "from_node": "sf-template",
+        "from_socket": "Parameter 2",
+        "to_node": "sf-switch",
+        "to_socket": "Label"
+      }
+    },
+    {
+      "tool": "connect_sockets",
+      "input": {
+        "from_node": "sf-template",
+        "from_socket": "Parameter 2",
+        "to_node": "sf-empty",
+        "to_socket": "name"
+      }
+    },
+    {
+      "tool": "connect_sockets",
+      "input": {
+        "from_node": "sf-template",
+        "from_socket": "Parameter 3",
+        "to_node": "sf-body",
+        "to_socket": "Dynamic text visible"
+      }
+    },
+    {
+      "tool": "connect_sockets",
+      "input": {
+        "from_node": "sf-kind",
+        "from_socket": "Is String",
+        "to_node": "sf-body",
+        "to_socket": "Text Field visible"
+      }
+    },
+    {
+      "tool": "connect_sockets",
+      "input": {
+        "from_node": "sf-kind",
+        "from_socket": "Is Number",
+        "to_node": "sf-body",
+        "to_socket": "Number Field visible"
+      }
+    },
+    {
+      "tool": "connect_sockets",
+      "input": {
+        "from_node": "sf-kind",
+        "from_socket": "Is Boolean",
+        "to_node": "sf-body",
+        "to_socket": "Switch visible"
+      }
+    },
+    {
+      "tool": "connect_sockets",
+      "input": {
+        "from_node": "sf-kind",
+        "from_socket": "Is empty",
+        "to_node": "sf-body",
+        "to_socket": "Dynamic text 2 visible"
+      }
+    },
+    {
+      "tool": "set_surface_layout",
+      "input": {
+        "node_id": "sf-body",
+        "layout": {
+          "direction": "column",
+          "children": [
+            {
+              "widget": "sf-heading",
+              "props": {
+                "minHeight": "24px"
+              }
+            },
+            {
+              "widget": "sf-text",
+              "props": {
+                "background": {
+                  "r": 9,
+                  "g": 13,
+                  "b": 26,
+                  "a": 0
+                },
+                "minHeight": "unset",
+                "heightMode": "hug"
+              }
+            },
+            {
+              "widget": "sf-number",
+              "props": {
+                "background": {
+                  "r": 9,
+                  "g": 13,
+                  "b": 26,
+                  "a": 0
+                },
+                "minHeight": "unset",
+                "heightMode": "hug"
+              }
+            },
+            {
+              "widget": "sf-switch",
+              "props": {
+                "background": {
+                  "r": 9,
+                  "g": 13,
+                  "b": 26,
+                  "a": 0
+                },
+                "minHeight": "unset",
+                "heightMode": "hug"
+              }
+            },
+            {
+              "widget": "sf-empty",
+              "props": {
+                "minHeight": "24px"
+              }
+            }
+          ],
+          "gap": 4
+        }
+      }
+    },
+    {
+      "tool": "set_surface_layout",
+      "input": {
+        "node_id": "sf-page",
+        "layout": {
+          "direction": "column",
+          "children": [
+            {
+              "direction": "column",
+              "children": [
+                {
+                  "text": "Settings",
+                  "variant": "h2"
+                },
+                {
+                  "widget": "sf-list",
+                  "props": {
+                    "background": {
+                      "r": 245,
+                      "g": 245,
+                      "b": 245,
+                      "a": 0
+                    },
+                    "disabled": false
+                  }
+                },
+                {
+                  "widget": "sf-reset",
+                  "props": {
+                    "background": {
+                      "r": 9,
+                      "g": 13,
+                      "b": 26,
+                      "a": 0
+                    },
+                    "minHeight": "unset",
+                    "heightMode": "hug"
+                  }
+                }
+              ],
+              "gap": 12,
+              "padding": [16, 16, 16, 16],
+              "labelWidth": 140,
+              "emphasis": "strong"
+            }
+          ],
+          "gap": 16,
+          "padding": [24, 24, 24, 24],
+          "props": {
+            "maxWidth": "md"
+          }
+        }
+      }
+    },
+    {
+      "tool": "set_socket_value",
+      "input": {
+        "node_id": "sf-list",
+        "socket_name": "Template",
+        "value": "Settings field"
+      }
+    },
+    {
+      "tool": "set_socket_value",
+      "input": {
+        "node_id": "sf-list",
+        "socket_name": "Parameter 2 from",
+        "value": "key"
+      }
+    },
+    {
+      "tool": "set_socket_value",
+      "input": {
+        "node_id": "sf-list",
+        "socket_name": "Parameter 3 from",
+        "value": "group"
+      }
+    }
+  ]
+}

@@ -45,6 +45,7 @@ function getDefaultModalSurfaceTree() {
     minWidth: '280px',
     minHeight: '80px',
     padding: [8, 8, 8, 8],
+    pageMargins: false,
     customStyles: {},
   };
   return wrapSurfaceTree(tree);

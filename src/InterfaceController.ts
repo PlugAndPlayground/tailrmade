@@ -6,7 +6,6 @@ import {
   combineSelectedDrawNodes,
   combineSelectedLayoutablesIntoSurface,
   combineToArray,
-  getCurrentCursorPosition,
   isEventComingFromWithinTextInput,
   isMac,
   getDashboardHorizontalBounds,
@@ -29,12 +28,7 @@ import {
   TVisibilityAction,
   surfaceElementVisibleSuffix,
 } from './utils/constants_shared';
-import {
-  ActionHandler,
-  ACTIONS,
-  AddNodeActionArgs,
-  PNPAction,
-} from './classes/Action';
+import { ActionHandler } from './classes/Action';
 import {
   ALIGNOPTIONS,
   DASHBOARD_DEFAULT,
@@ -44,6 +38,7 @@ import {
 import { findEmbeddingsOf } from './nodes/layout/surfaceSync';
 import {
   extractSelectionToMacro,
+  extractSelectionToUITemplate,
   groupSelection,
   ungroupSelection,
 } from './actions/graphActions';
@@ -60,7 +55,7 @@ export enum ListenEvent {
   GlobalPointerUp, // data = event: PIXI.FederatedPointerEvent
   GraphChanged, // data = IGraphSearch
   DashboardLoaded,
-  AddToDashboard, // data = Layoutable
+  AddToDashboard, // data = Layoutable, or several to add in order
   RemoveFromDashboard, // data = string (itemId)
   GraphConfigured, // data = {id,name}
   ToggleTooltipInspector, // data = {event: PIXI.FederatedPointerEvent | KeyboardEvent, open?: boolean} => void: called when tooltip inspector is toggled
@@ -514,6 +509,13 @@ export default class InterfaceController {
           case 'KeyU':
             void combineSelectedLayoutablesIntoSurface();
             break;
+          case 'KeyT': {
+            const selectedNodes = PPGraph.currentGraph.selection.selectedNodes;
+            if (selectedNodes.length > 0) {
+              void extractSelectionToUITemplate(selectedNodes);
+            }
+            break;
+          }
           case 'KeyM': {
             const selectedNodes = PPGraph.currentGraph.selection.selectedNodes;
             if (selectedNodes.length > 0) {
@@ -604,15 +606,6 @@ export default class InterfaceController {
           case 'KeyT':
             e.preventDefault();
             this.toggleAppView(VISIBILITY_ACTION.TOGGLE);
-            break;
-          case 'KeyL':
-            e.preventDefault();
-            const currPos = getCurrentCursorPosition();
-
-            await PNPAction(
-              ACTIONS.ADD_NODE,
-              new AddNodeActionArgs('Label', currPos),
-            );
             break;
         }
       }

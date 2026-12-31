@@ -1,6 +1,6 @@
 import * as PIXI from 'pixi.js';
 import { TRgba } from '../utils/color';
-import { debounce } from 'lodash';
+import debounce from 'lodash/debounce';
 import { TextStyle } from 'pixi.js';
 import React, { useEffect, useState } from 'react';
 import { Box } from '@mui/material';
@@ -42,7 +42,9 @@ import {
   DataTypeProps,
   isDirectlyCompatible,
 } from '../nodes/datatypes/abstractType';
+import { AnyType } from '../nodes/datatypes/anyType';
 import { dataToType, serializeType } from '../nodes/datatypes/typehelper';
+import { isSharedNode } from '../utils/sharedNodes';
 import {
   clearDocumentSelection,
   constructSocketId,
@@ -328,13 +330,27 @@ export default class Socket
 
   get data(): any {
     if (this.cachedParsedData == undefined) {
-      this.cachedParsedData = parseValueAndAttachWarnings(
-        this,
-        this.dataType,
-        this._data,
-      );
+      if (this.holdsPerRowData()) {
+        this.setStatus(new PNPSuccess());
+        this.cachedParsedData = this.dataType.parse(this._data).value;
+      } else {
+        this.cachedParsedData = parseValueAndAttachWarnings(
+          this,
+          this.dataType,
+          this._data,
+        );
+      }
     }
     return this.cachedParsedData;
+  }
+
+  // A linked input of a shared node, such as a widget in a UI template, gets a
+  // different row's value on every run, and the row decides whether the widget
+  // shows at all. A warning about one row's value would sit on the node for
+  // whichever row ran last, so it is left off; the value still parses as usual.
+  private holdsPerRowData(): boolean {
+    const node = this.getNode();
+    return this.isInput() && this.hasLink() && !!node && isSharedNode(node);
   }
 
   getStringifiedData(): string {
@@ -387,7 +403,11 @@ export default class Socket
       adaptationAcceptable &&
       (incompatibleData || socketWantsToAdapt || this.isOutput())
     ) {
-      const proposedType = dataToType(newData);
+      // a shared node runs for several contexts in turn, so its socket goes
+      // untyped instead of taking the type of whichever one ran last
+      const proposedType = isSharedNode(this.getNode())
+        ? new AnyType()
+        : dataToType(newData);
       if (this.dataType.getName() !== proposedType.getName()) {
         this.changeSocketDataType(proposedType);
       }
@@ -761,7 +781,11 @@ export default class Socket
 
   // if the socket we are connecting to changed type then so do we (assuming we care)
   connectedTargetSocketChangedType(socket: Socket) {
-    if (this.getNode().socketShouldAutomaticallyAdapt(this)) {
+    if (
+      // same as the guard in the data setter above
+      !isSharedNode(this.getNode()) &&
+      this.getNode().socketShouldAutomaticallyAdapt(this)
+    ) {
       this.changeSocketDataType(socket.dataType);
     }
     this.getNode().connectedTargetSocketChangedType(socket);

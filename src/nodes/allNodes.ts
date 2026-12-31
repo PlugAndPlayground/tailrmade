@@ -1,4 +1,5 @@
 import PPNode from '../classes/NodeClass';
+import { DeprecatedNode } from './deprecated/DeprecatedNode';
 import { RegisteredNodeTypes } from '../utils/interfaces';
 
 declare const require: (path: string) => any;
@@ -13,6 +14,7 @@ const getNodeCategories = () => ({
   array: require('./data/array'),
   base: require('./base'),
   booleanlogic: require('./logic/boolean'),
+  selectByKey: require('./logic/selectByKey'),
   browser: require('./utility/browser'),
   lineCharts: require('./draw/graph/lineGraph'),
   pieCharts: require('./draw/graph/pieGraph'),
@@ -24,17 +26,22 @@ const getNodeCategories = () => ({
   database: require('./utility/database'),
   dataFunctions: require('./data/dataFunctions'),
   statistics: require('./data/statistics'),
+  transformers: require('./transformers/transformersNodes'),
   plotlyChart: require('./draw/graph/plotlyChart'),
+  map: require('./map/map'),
   draw: require('./draw/draw'),
   drawCombine: require('./draw/drawCombine'),
   drawInteractivity: require('./draw/drawInteractivity'),
   get: require('./api/http'),
   websocket: require('./api/websocket'),
+  atproto: require('./api/atproto/atprotoNodes'),
   html: require('./draw/html'),
   slides: require('./draw/slides'),
   video: require('./draw/video'),
   image: require('./image/image'),
   screenshot: require('./image/screenshot'),
+  webcam: require('./media/webcam'),
+  microphone: require('./media/microphone'),
   json: require('./data/json'),
   logViewer: require('./logViewer'),
   macro: require('./macro/macro'),
@@ -73,36 +80,44 @@ const getNodeCategories = () => ({
   events: require('./events'),
   uiSurface: require('./layout/uiSurface'),
   uiModal: require('./layout/uiModal'),
+  uiTemplate: require('./layout/uiTemplate'),
+  repeatTemplate: require('./layout/repeatTemplate'),
+  deprecated: require('./deprecated/deprecatedNodes'),
 });
 
-const getAINodeCategories = () => {
-  const categories = getNodeCategories();
-  return {
-    codeEditor: categories.codeEditor,
-    dataFunctions: categories.dataFunctions,
-    get: categories.get,
-    websocket: categories.websocket,
-    html: categories.html,
-    json: categories.json,
-    table2: categories.table2,
-    text: categories.text,
-    shader: categories.shader,
-    widgetNodes: categories.widgetNodes,
-    uiSurface: categories.uiSurface,
-    uiModal: categories.uiModal,
-    layout: categories.layout,
-    string: categories.string,
-    math: categories.math,
-    booleanlogic: categories.booleanlogic,
-    array: categories.array,
-    constants: categories.constants,
-    storageAccumulators: categories.storageAccumulators,
-    storage: categories.storage,
-    statistics: categories.statistics,
-    plotlyChart: categories.plotlyChart,
-    browser: categories.browser,
-  };
-};
+// The AI sees every node but these, by the key add_node takes. A new node is
+// visible to it by default - a node it cannot see, it will not use.
+// Deprecated nodes are always hidden.
+const AI_EXCLUDED_NODES = new Set<string>([
+  // the native canvas charts and their graph inputs: PlotlyChart replaces them
+  'GRAPH_LINE',
+  'GRAPH_PIE',
+  'GRAPH_SCATTER',
+  'GRAPH_BAR',
+  'TrendLine',
+  'JSONArrayToGraphInputX',
+  'JSONArrayToGraphInputXY',
+  'JSONArrayToGraphInputXYZ',
+  // test fixtures
+  'TestDataTypes',
+  'TEST_PotentiallyFail',
+  'TEXT_PotentiallySucceed',
+  // vendor integrations that need hardware or files the AI cannot assume
+  'PixotopeGatewayGet',
+  'PixotopeGatewaySet',
+  'PixotopeGatewayCall',
+  'UAssetParser',
+  // jumps the editor's viewport, which means nothing in an app
+  'JumpToNode',
+  // stands in for a node type that failed to load
+  'Placeholder',
+  // presets of AINode, which the AI picks the provider on directly
+  'ClaudeNode',
+  'GeminiNode',
+]);
+
+const isAIVisible = (node: PPNode, key: string): boolean =>
+  !AI_EXCLUDED_NODES.has(key) && !(node instanceof DeprecatedNode);
 
 export const getAllNodeTypes = (): RegisteredNodeTypes => {
   if (allNodesCached === undefined) {
@@ -116,6 +131,11 @@ export const getAllNodeTypes = (): RegisteredNodeTypes => {
           const node: PPNode = new nodeConstructor(key);
           const hasInputs = node.hasInputSockets();
           const normalizedKey = key.toLowerCase();
+          // The key is the node's saved type: a second class with the same
+          // name would replace the first in every saved graph.
+          if (toReturn[normalizedKey]) {
+            console.error(`Duplicate node type "${key}"`);
+          }
 
           toReturn[normalizedKey] = {
             constructor: nodeConstructor,
@@ -125,6 +145,7 @@ export const getAllNodeTypes = (): RegisteredNodeTypes => {
             tags: node.getTags(),
             hasExample: node.hasExample(),
             showInNodeSearch: node.showInNodeSearch(),
+            deprecated: node instanceof DeprecatedNode,
           };
         }
       }
@@ -192,12 +213,16 @@ const getDetailsForNode = (node: PPNode, key: string): any => {
   };
 };
 
-const getDetailsForCategory = (category: any): any[] => {
+const getDetailsForCategory = (
+  category: any,
+  include: (node: PPNode, key: string) => boolean = () => true,
+): any[] => {
   const toReturn: any[] = [];
   for (const key of Object.keys(category)) {
     const nodeConstructor = category[key];
     if (nodeConstructor.prototype instanceof PPNode) {
       const node: PPNode = new nodeConstructor(key);
+      if (!include(node, key)) continue;
       toReturn.push(getDetailsForNode(node, key));
     }
   }
@@ -220,10 +245,10 @@ export const getAllNodesInDetail = (): Promise<any[]> => {
 
 export const getAINodesInDetail = (): Promise<any[]> => {
   if (aiNodesInDetail === undefined) {
-    const categories = getAINodeCategories();
+    const categories = getNodeCategories();
     const toReturn: any[] = [];
-    for (const [categoryKey, categoryValue] of Object.entries(categories)) {
-      toReturn.push(...getDetailsForCategory(categoryValue));
+    for (const categoryValue of Object.values(categories)) {
+      toReturn.push(...getDetailsForCategory(categoryValue, isAIVisible));
     }
     aiNodesInDetail = Promise.resolve(
       toReturn.sort((a, b) => a.name.localeCompare(b.name)),

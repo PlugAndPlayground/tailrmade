@@ -42,10 +42,6 @@ export class Subtitle extends PPNode {
 **Background color** sets the box behind the text; the text is the app theme's light or dark contrast color for it. **Corner radius** is in pixels. **Position** places the caption, and **Margin** is its distance from the screen edge in % of the screen height.`;
   }
 
-  public getTags(): string[] {
-    return ['Misc'].concat(super.getTags());
-  }
-
   getColor(): TRgba {
     return TRgba.fromString(NODE_TYPE_COLOR.SYSTEM);
   }

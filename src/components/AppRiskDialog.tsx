@@ -28,8 +28,11 @@ import KeyIcon from '@mui/icons-material/Key';
 import PublicIcon from '@mui/icons-material/Public';
 import OpenInNewIcon from '@mui/icons-material/OpenInNew';
 import ComputerIcon from '@mui/icons-material/Computer';
+import VideocamOutlinedIcon from '@mui/icons-material/VideocamOutlined';
+import MicNoneOutlinedIcon from '@mui/icons-material/MicNoneOutlined';
 import StorageIcon from '@mui/icons-material/Storage';
 import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
+import CloudOutlinedIcon from '@mui/icons-material/CloudOutlined';
 import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
 import ImageOutlinedIcon from '@mui/icons-material/ImageOutlined';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
@@ -85,6 +88,7 @@ const actionIcons: Record<string, typeof InfoOutlinedIcon> = {
   'storage-read': StorageIcon,
   'storage-write': EditNoteIcon,
   'ai-usage': AutoAwesomeIcon,
+  'atproto-read': CloudOutlinedIcon,
 };
 
 type AccessStyle = {
@@ -627,6 +631,7 @@ const DESTINATION_KINDS = new Set([
   'storage-read',
   'storage-write',
   'ai-usage',
+  'atproto-read',
 ]);
 
 const claimBreadth = (risk: NodeRisk): number =>

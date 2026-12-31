@@ -1,0 +1,513 @@
+{
+  "version": 1,
+  "id": "statcard",
+  "name": "Stat card",
+  "description": "A row of dashboard cards with a large number, a label, a caption and an optional progress bar, one per item",
+  "tags": ["Preset", "Dashboard"],
+  "input": {
+    "nodeId": "st-list",
+    "socket": "Items"
+  },
+  "sampleNodeIds": ["st-sample"],
+  "pageNodeId": "st-page",
+  "namedNodeIds": ["st-template"],
+  "steps": [
+    {
+      "tool": "add_node",
+      "input": {
+        "node_type": "uitemplate",
+        "node_id": "st-template"
+      }
+    },
+    {
+      "tool": "add_node",
+      "input": {
+        "node_type": "typeof",
+        "node_id": "st-kind"
+      }
+    },
+    {
+      "tool": "add_node",
+      "input": {
+        "node_type": "constant",
+        "node_id": "st-sample"
+      }
+    },
+    {
+      "tool": "add_node",
+      "input": {
+        "node_type": "text",
+        "node_id": "st-label"
+      }
+    },
+    {
+      "tool": "add_node",
+      "input": {
+        "node_type": "text",
+        "node_id": "st-value"
+      }
+    },
+    {
+      "tool": "add_node",
+      "input": {
+        "node_type": "text",
+        "node_id": "st-caption"
+      }
+    },
+    {
+      "tool": "add_node",
+      "input": {
+        "node_type": "widgetprogressbar",
+        "node_id": "st-progress"
+      }
+    },
+    {
+      "tool": "add_node",
+      "input": {
+        "node_type": "repeattemplate",
+        "node_id": "st-list"
+      }
+    },
+    {
+      "tool": "add_node",
+      "input": {
+        "node_type": "uisurfacenode",
+        "node_id": "st-body"
+      }
+    },
+    {
+      "tool": "add_node",
+      "input": {
+        "node_type": "uisurfacenode",
+        "node_id": "st-page"
+      }
+    },
+    {
+      "tool": "set_node_name",
+      "input": {
+        "node_id": "st-template",
+        "name": "Stat card"
+      }
+    },
+    {
+      "tool": "set_node_name",
+      "input": {
+        "node_id": "st-kind",
+        "name": "Has progress"
+      }
+    },
+    {
+      "tool": "set_node_name",
+      "input": {
+        "node_id": "st-sample",
+        "name": "Stats"
+      }
+    },
+    {
+      "tool": "set_socket_value",
+      "input": {
+        "node_id": "st-sample",
+        "socket_name": "In",
+        "value": [
+          {
+            "label": "Active users",
+            "value": "1,284",
+            "caption": "+12% this week"
+          },
+          {
+            "label": "Revenue",
+            "value": "€8.4k",
+            "caption": "64% of the monthly goal",
+            "progress": 64
+          },
+          {
+            "label": "Uptime",
+            "value": "99.98%",
+            "caption": "Last 30 days"
+          },
+          {
+            "label": "Storage",
+            "value": "38 GB",
+            "caption": "of 50 GB",
+            "progress": 76
+          }
+        ]
+      }
+    },
+    {
+      "tool": "set_node_name",
+      "input": {
+        "node_id": "st-label",
+        "name": "Stat label"
+      }
+    },
+    {
+      "tool": "set_socket_value",
+      "input": {
+        "node_id": "st-label",
+        "socket_name": "Variant",
+        "value": "label"
+      }
+    },
+    {
+      "tool": "set_socket_value",
+      "input": {
+        "node_id": "st-label",
+        "socket_name": "Tone",
+        "value": "muted"
+      }
+    },
+    {
+      "tool": "set_node_name",
+      "input": {
+        "node_id": "st-value",
+        "name": "Stat value"
+      }
+    },
+    {
+      "tool": "set_socket_value",
+      "input": {
+        "node_id": "st-value",
+        "socket_name": "Variant",
+        "value": "stat"
+      }
+    },
+    {
+      "tool": "set_node_name",
+      "input": {
+        "node_id": "st-caption",
+        "name": "Stat caption"
+      }
+    },
+    {
+      "tool": "set_socket_value",
+      "input": {
+        "node_id": "st-caption",
+        "socket_name": "Variant",
+        "value": "caption"
+      }
+    },
+    {
+      "tool": "set_socket_value",
+      "input": {
+        "node_id": "st-caption",
+        "socket_name": "Tone",
+        "value": "muted"
+      }
+    },
+    {
+      "tool": "set_node_name",
+      "input": {
+        "node_id": "st-progress",
+        "name": "Stat progress"
+      }
+    },
+    {
+      "tool": "set_socket_value",
+      "input": {
+        "node_id": "st-progress",
+        "socket_name": "Label",
+        "value": ""
+      }
+    },
+    {
+      "tool": "set_node_name",
+      "input": {
+        "node_id": "st-list",
+        "name": "Stat cards"
+      }
+    },
+    {
+      "tool": "set_socket_value",
+      "input": {
+        "node_id": "st-list",
+        "socket_name": "Columns",
+        "value": 4
+      }
+    },
+    {
+      "tool": "set_socket_value",
+      "input": {
+        "node_id": "st-list",
+        "socket_name": "Gap",
+        "value": 16
+      }
+    },
+    {
+      "tool": "set_socket_value",
+      "input": {
+        "node_id": "st-list",
+        "socket_name": "Min column width",
+        "value": 200
+      }
+    },
+    {
+      "tool": "set_socket_value",
+      "input": {
+        "node_id": "st-list",
+        "socket_name": "Key field",
+        "value": "label"
+      }
+    },
+    {
+      "tool": "set_socket_value",
+      "input": {
+        "node_id": "st-list",
+        "socket_name": "Empty text",
+        "value": "Connect a list of stats to Items to get a card per stat."
+      }
+    },
+    {
+      "tool": "set_node_name",
+      "input": {
+        "node_id": "st-body",
+        "name": "Stat card body"
+      }
+    },
+    {
+      "tool": "set_node_name",
+      "input": {
+        "node_id": "st-page",
+        "name": "Dashboard"
+      }
+    },
+    {
+      "tool": "connect_sockets",
+      "input": {
+        "from_node": "st-label",
+        "from_socket": "ReactUI",
+        "to_node": "st-body",
+        "to_socket": "Dynamic text"
+      }
+    },
+    {
+      "tool": "connect_sockets",
+      "input": {
+        "from_node": "st-value",
+        "from_socket": "ReactUI",
+        "to_node": "st-body",
+        "to_socket": "Dynamic text 2"
+      }
+    },
+    {
+      "tool": "connect_sockets",
+      "input": {
+        "from_node": "st-caption",
+        "from_socket": "ReactUI",
+        "to_node": "st-body",
+        "to_socket": "Dynamic text 3"
+      }
+    },
+    {
+      "tool": "connect_sockets",
+      "input": {
+        "from_node": "st-progress",
+        "from_socket": "ReactUI",
+        "to_node": "st-body",
+        "to_socket": "Progress bar"
+      }
+    },
+    {
+      "tool": "connect_sockets",
+      "input": {
+        "from_node": "st-list",
+        "from_socket": "ReactUI",
+        "to_node": "st-page",
+        "to_socket": "UI template list"
+      }
+    },
+    {
+      "tool": "connect_sockets",
+      "input": {
+        "from_node": "st-body",
+        "from_socket": "ReactUI",
+        "to_node": "st-template",
+        "to_socket": "UI"
+      }
+    },
+    {
+      "tool": "connect_sockets",
+      "input": {
+        "from_node": "st-sample",
+        "from_socket": "Out",
+        "to_node": "st-list",
+        "to_socket": "Items"
+      }
+    },
+    {
+      "tool": "connect_sockets",
+      "input": {
+        "from_node": "st-template",
+        "from_socket": "Parameter 1",
+        "to_node": "st-label",
+        "to_socket": "Content"
+      }
+    },
+    {
+      "tool": "connect_sockets",
+      "input": {
+        "from_node": "st-template",
+        "from_socket": "Parameter 2",
+        "to_node": "st-value",
+        "to_socket": "Content"
+      }
+    },
+    {
+      "tool": "connect_sockets",
+      "input": {
+        "from_node": "st-template",
+        "from_socket": "Parameter 3",
+        "to_node": "st-caption",
+        "to_socket": "Content"
+      }
+    },
+    {
+      "tool": "connect_sockets",
+      "input": {
+        "from_node": "st-template",
+        "from_socket": "Parameter 4",
+        "to_node": "st-kind",
+        "to_socket": "Value"
+      }
+    },
+    {
+      "tool": "connect_sockets",
+      "input": {
+        "from_node": "st-template",
+        "from_socket": "Parameter 4",
+        "to_node": "st-progress",
+        "to_socket": "Value"
+      }
+    },
+    {
+      "tool": "connect_sockets",
+      "input": {
+        "from_node": "st-kind",
+        "from_socket": "Is Number",
+        "to_node": "st-body",
+        "to_socket": "Progress bar visible"
+      }
+    },
+    {
+      "tool": "set_surface_layout",
+      "input": {
+        "node_id": "st-body",
+        "layout": {
+          "direction": "column",
+          "children": [
+            {
+              "direction": "column",
+              "children": [
+                {
+                  "widget": "st-label",
+                  "props": {
+                    "minHeight": "24px"
+                  }
+                },
+                {
+                  "widget": "st-value",
+                  "props": {
+                    "minHeight": "24px"
+                  }
+                },
+                {
+                  "widget": "st-caption",
+                  "props": {
+                    "minHeight": "24px"
+                  }
+                },
+                {
+                  "widget": "st-progress",
+                  "props": {
+                    "background": {
+                      "r": 9,
+                      "g": 13,
+                      "b": 26,
+                      "a": 0
+                    },
+                    "minHeight": "unset",
+                    "heightMode": "hug"
+                  }
+                }
+              ],
+              "gap": 4,
+              "padding": [20, 20, 20, 20],
+              "height": "100%",
+              "emphasis": "subtle"
+            }
+          ],
+          "height": "100%"
+        }
+      }
+    },
+    {
+      "tool": "set_surface_layout",
+      "input": {
+        "node_id": "st-page",
+        "layout": {
+          "direction": "column",
+          "children": [
+            {
+              "text": "Dashboard",
+              "variant": "h1"
+            },
+            {
+              "widget": "st-list",
+              "props": {
+                "background": {
+                  "r": 245,
+                  "g": 245,
+                  "b": 245,
+                  "a": 0
+                },
+                "disabled": false
+              }
+            }
+          ],
+          "gap": 16,
+          "padding": [24, 24, 24, 24]
+        }
+      }
+    },
+    {
+      "tool": "set_socket_value",
+      "input": {
+        "node_id": "st-list",
+        "socket_name": "Template",
+        "value": "Stat card"
+      }
+    },
+    {
+      "tool": "set_socket_value",
+      "input": {
+        "node_id": "st-list",
+        "socket_name": "Parameter 1 from",
+        "value": "label"
+      }
+    },
+    {
+      "tool": "set_socket_value",
+      "input": {
+        "node_id": "st-list",
+        "socket_name": "Parameter 2 from",
+        "value": "value"
+      }
+    },
+    {
+      "tool": "set_socket_value",
+      "input": {
+        "node_id": "st-list",
+        "socket_name": "Parameter 3 from",
+        "value": "caption"
+      }
+    },
+    {
+      "tool": "set_socket_value",
+      "input": {
+        "node_id": "st-list",
+        "socket_name": "Parameter 4 from",
+        "value": "progress"
+      }
+    }
+  ]
+}

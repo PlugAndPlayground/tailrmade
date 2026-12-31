@@ -8,6 +8,7 @@ import {
   LayoutSection,
   PaddingSection,
   GapSection,
+  LabelWidthSection,
   AlignmentControl,
   AlignmentSection,
   DimensionsSection,
@@ -42,6 +43,8 @@ import {
   DEFAULT_CONTAINER_EMPHASIS,
   DEFAULT_CONTAINER_TONE,
 } from '../../utils/theme/emphasis';
+import { FORM_LABEL_WIDTH_VAR } from '../../utils/theme/cssVariables';
+import { withPageMargins } from '../../utils/pageMargins';
 
 const ROOT_PRESET_MAX_WIDTH: Record<string, false | string> = {
   fullscreen: false,
@@ -66,6 +69,13 @@ type ContainerWidgetProps = {
   mobileBehavior: MobileBehavior;
   emphasis: ContainerEmphasis;
   tone: ContainerTone;
+  // px width of the label column of every Left-labelled widget inside;
+  // unset keeps the widgets' own default
+  labelWidth?: number;
+  // root only: side margins on tablets and phones when this is the page the
+  // screen shows. Left out of the craft defaults on purpose - every container
+  // would store it then. Unset is off; new pages set it (rootProps).
+  pageMargins?: boolean;
   customStyles: Record<string, any>;
 };
 
@@ -109,6 +119,15 @@ export interface ContainerViewProps extends ContainerProps {
   innerRef?: (ref: HTMLDivElement | null) => void;
 }
 
+// Hands the label width down as a CSS variable, which every widget inside
+// inherits, including nested containers and the rows of a template list.
+const getLabelWidthSx = (labelWidth: unknown): Record<string, string> =>
+  typeof labelWidth === 'number' &&
+  Number.isFinite(labelWidth) &&
+  labelWidth > 0
+    ? { [FORM_LABEL_WIDTH_VAR]: `${labelWidth}px` }
+    : {};
+
 // Pure presentational container, usable outside of a craftjs Editor
 // (e.g. by the SurfaceRenderer). The craft `Container` below wraps it.
 export const ContainerView = (viewProps: ContainerViewProps) => {
@@ -135,6 +154,8 @@ export const ContainerView = (viewProps: ContainerViewProps) => {
     mobileBehavior,
     emphasis,
     tone,
+    labelWidth,
+    pageMargins = false,
     customStyles = {},
   } = viewProps;
 
@@ -144,8 +165,14 @@ export const ContainerView = (viewProps: ContainerViewProps) => {
   // in device preview, `@media` width conditions in customStyles must
   // evaluate against the constrained preview width, not the window
   const devicePreviewWidth = useDevicePreviewWidth();
+  // Apply minimum padding values when in edit mode
+  const paddingValues = isEditMode
+    ? padding.map((p) => Math.max(editPadding, p))
+    : padding;
   const resolvedCustomStyles = resolveCustomStylesForPreviewWidth(
-    customStyles,
+    isRoot && pageMargins
+      ? withPageMargins(customStyles, paddingValues)
+      : customStyles,
     devicePreviewWidth,
   );
   const newDirection = getNewDirection(flexDirection, isMobile, mobileBehavior);
@@ -175,10 +202,8 @@ export const ContainerView = (viewProps: ContainerViewProps) => {
     !isTransparentColor(background),
   );
 
-  // Apply minimum padding values when in edit mode
-  const paddingValues = isEditMode
-    ? padding.map((p) => Math.max(editPadding, p))
-    : padding;
+  const labelWidthSx = getLabelWidthSx(labelWidth);
+
   // flex-grow/shrink act along the parent's main axis, so which dimension
   // decides them depends on the parent's direction
   const shouldFillMainAxis =
@@ -195,6 +220,10 @@ export const ContainerView = (viewProps: ContainerViewProps) => {
       sx={{
         display: 'flex',
         flexDirection: 'column', // Root container uses column direction
+        // column: alignItems places children horizontally, justifyContent
+        // vertically (only visible when the root has spare height)
+        alignItems,
+        justifyContent,
         width: width,
         height: height,
         gap: `${gapValue}px`,
@@ -205,6 +234,7 @@ export const ContainerView = (viewProps: ContainerViewProps) => {
         overflow: 'auto',
         minWidth: minWidth,
         minHeight: minHeight,
+        ...labelWidthSx,
         ...resolvedCustomStyles,
       }}
     >
@@ -238,6 +268,7 @@ export const ContainerView = (viewProps: ContainerViewProps) => {
         flexGrow: shouldFillMainAxis ? 1 : 0,
         flexShrink: shouldFillMainAxis ? 1 : 0,
         ...style,
+        ...labelWidthSx,
         ...resolvedCustomStyles,
         ...editModeStyles,
       }}
@@ -284,6 +315,74 @@ export const Container = (props: ContainerProps) => {
   );
 };
 
+// Page-level settings that only the root has: it is the page column, so it
+// gets the UI preset and a max width in the slot where a child container
+// shows its direction/mobile Layout section.
+const RootPageSection: React.FC<{
+  setProp: (callback: (props: any) => void) => void;
+  height: string;
+  maxWidth: ContainerWidgetProps['maxWidth'];
+  pageMargins: boolean | undefined;
+}> = ({ setProp, height, maxWidth, pageMargins }) => (
+  <>
+    <UIPresetSection
+      setProp={setProp}
+      height={height}
+      onApplyPreset={(presetKey) => {
+        const presetMaxWidth = ROOT_PRESET_MAX_WIDTH[presetKey];
+        if (presetMaxWidth !== undefined) {
+          setProp((p: any) => {
+            p.maxWidth = presetMaxWidth;
+          });
+        }
+      }}
+    />
+    <AlignmentControl
+      value={getRootMaxWidth(maxWidth)}
+      onChange={(value) => setProp((p: any) => (p.maxWidth = value))}
+      label="Max Width"
+      options={[
+        <ToggleButton size="small" value="xs" key="xs">
+          XS
+        </ToggleButton>,
+        <ToggleButton size="small" value="sm" key="sm">
+          SM
+        </ToggleButton>,
+        <ToggleButton size="small" value="md" key="md">
+          MD
+        </ToggleButton>,
+        <ToggleButton size="small" value="lg" key="lg">
+          LG
+        </ToggleButton>,
+        <ToggleButton size="small" value="xl" key="xl">
+          XL
+        </ToggleButton>,
+        <ToggleButton size="small" value={false} key="false">
+          None
+        </ToggleButton>,
+      ]}
+    />
+    <AlignmentControl
+      value={pageMargins ? 'on' : 'off'}
+      onChange={(value) =>
+        setProp((p: any) => (p.pageMargins = value === 'on'))
+      }
+      label="Margins on tablet and phone"
+      options={[
+        <ToggleButton size="small" value="on" key="on">
+          On
+        </ToggleButton>,
+        <ToggleButton size="small" value="off" key="off">
+          Off
+        </ToggleButton>,
+      ]}
+    />
+  </>
+);
+
+// Root and child containers share one panel in one order, so both read the
+// same in the inspector. The root only differs where it really is different:
+// page settings instead of Layout (it is always a column) and no emphasis.
 const ContainerSettings = () => {
   const {
     actions: { setProp },
@@ -299,146 +398,29 @@ const ContainerSettings = () => {
     return null;
   }
 
-  return isRoot ? (
-    <RootContainerSettings
-      setProp={setProp}
-      width={props.width}
-      height={props.height}
-      minWidth={props.minWidth}
-      minHeight={props.minHeight}
-      maxWidth={props.maxWidth}
-      maxHeight={props.maxHeight}
-      padding={props.padding}
-      gap={props.gap}
-      background={props.background}
-      customStyles={props.customStyles}
-    />
-  ) : (
-    <ChildContainerSettings
-      setProp={setProp}
-      flexDirection={props.flexDirection}
-      width={props.width}
-      height={props.height}
-      justifyContent={props.justifyContent}
-      alignItems={props.alignItems}
-      padding={props.padding}
-      gap={props.gap}
-      background={props.background}
-      mobileBehavior={props.mobileBehavior}
-      emphasis={props.emphasis}
-      tone={props.tone}
-      minWidth={props.minWidth}
-      minHeight={props.minHeight}
-      maxWidth={props.maxWidth}
-      maxHeight={props.maxHeight}
-      customStyles={props.customStyles}
-    />
-  );
-};
-
-interface RootContainerSettingsProps {
-  setProp: (callback: (props: any) => void) => void;
-  width: string;
-  height: string;
-  minWidth: string;
-  minHeight: string;
-  maxWidth: ContainerWidgetProps['maxWidth'];
-  maxHeight: string;
-  padding: number[];
-  gap: number;
-  background: Record<'r' | 'g' | 'b' | 'a', number>;
-  customStyles: Record<string, any>;
-}
-
-const RootContainerSettings: React.FC<RootContainerSettingsProps> = ({
-  setProp,
-  ...props
-}) => {
   return (
     <Stack spacing={0.5} sx={{ bgcolor: 'background.paper' }}>
-      <UIPresetSection
-        setProp={setProp}
-        height={props.height}
-        onApplyPreset={(presetKey) => {
-          const maxWidth = ROOT_PRESET_MAX_WIDTH[presetKey];
-          if (maxWidth !== undefined) {
-            setProp((p: any) => {
-              p.maxWidth = maxWidth;
-            });
-          }
-        }}
-      />
-      <AlignmentControl
-        value={getRootMaxWidth(props.maxWidth)}
-        onChange={(value) => setProp((props: any) => (props.maxWidth = value))}
-        label="Max Width"
-        options={[
-          <ToggleButton size="small" value="xs" key="xs">
-            XS
-          </ToggleButton>,
-          <ToggleButton size="small" value="sm" key="sm">
-            SM
-          </ToggleButton>,
-          <ToggleButton size="small" value="md" key="md">
-            MD
-          </ToggleButton>,
-          <ToggleButton size="small" value="lg" key="lg">
-            LG
-          </ToggleButton>,
-          <ToggleButton size="small" value="xl" key="xl">
-            XL
-          </ToggleButton>,
-          <ToggleButton size="small" value={false} key="false">
-            None
-          </ToggleButton>,
-        ]}
-      />
-      <DimensionsSection setProp={setProp} props={props} />
+      {isRoot ? (
+        <RootPageSection
+          setProp={setProp}
+          height={props.height}
+          maxWidth={props.maxWidth}
+          pageMargins={props.pageMargins}
+        />
+      ) : (
+        <LayoutSection setProp={setProp} props={props} />
+      )}
       <PaddingSection setProp={setProp} props={props} />
       <GapSection setProp={setProp} props={props} />
-      <ColorSection setProp={setProp} props={props} />
-      <CustomCSSSection setProp={setProp} props={props} />
-    </Stack>
-  );
-};
-
-interface ChildContainerSettingsProps {
-  setProp: (callback: (props: any) => void) => void;
-  flexDirection: FlexDirection;
-  width: string;
-  height: string;
-  justifyContent: string;
-  alignItems: string;
-  padding: number[];
-  gap: number;
-  background: Record<'r' | 'g' | 'b' | 'a', number>;
-  mobileBehavior: MobileBehavior;
-  emphasis: ContainerEmphasis;
-  tone: ContainerTone;
-  minWidth: string;
-  minHeight: string;
-  maxWidth: string;
-  maxHeight: string;
-  customStyles: Record<string, any>;
-}
-
-const ChildContainerSettings: React.FC<ChildContainerSettingsProps> = ({
-  setProp,
-  ...props
-}) => {
-  return (
-    <Stack spacing={0.5} sx={{ bgcolor: 'background.paper' }}>
-      <LayoutSection setProp={setProp} props={props} />
-      <PaddingSection setProp={setProp} props={props} />
-      <GapSection setProp={setProp} props={props} />
+      <LabelWidthSection setProp={setProp} props={props} />
       <AlignmentSection
         setProp={setProp}
         props={props}
-        flexDirection={props.flexDirection}
+        flexDirection={isRoot ? 'column' : props.flexDirection}
       />
       <DimensionsSection setProp={setProp} props={props} />
       <ColorSection setProp={setProp} props={props} />
-      <EmphasisSection setProp={setProp} props={props} />
+      {!isRoot && <EmphasisSection setProp={setProp} props={props} />}
       <CustomCSSSection setProp={setProp} props={props} />
     </Stack>
   );

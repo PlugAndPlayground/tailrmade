@@ -20,6 +20,9 @@ export default defineConfig({
         'inventoryOut',
         'libraryRef',
         'TEST_EMAIL',
+        'transformersManualOut',
+        'transformersManualDevice',
+        'transformersManualModel',
       ]) {
         if (config.env[key] !== undefined) {
           config.expose[key] = config.env[key];
@@ -34,6 +37,14 @@ export default defineConfig({
         ) {
           launchOptions.args.push('--use-gl=angle', '--use-angle=swiftshader');
           launchOptions.args.push('--enable-webgl', '--ignore-gpu-blocklist');
+        }
+        if (browser.family === 'chromium' && browser.name !== 'electron') {
+          // a synthetic camera and a beeping microphone, granted without a
+          // prompt, for the Webcam and Microphone nodes
+          launchOptions.args.push(
+            '--use-fake-device-for-media-stream',
+            '--use-fake-ui-for-media-stream',
+          );
         }
         return launchOptions;
       });

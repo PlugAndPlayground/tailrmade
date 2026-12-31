@@ -1,4 +1,5 @@
-export type AIProvider = 'claude' | 'deepseek' | 'gemini' | 'openai' | 'kimi';
+export type AIProvider =
+  'claude' | 'deepseek' | 'gemini' | 'openai' | 'kimi' | 'custom';
 
 export interface AIModelDefinition {
   value: string;
@@ -31,6 +32,16 @@ function joinTextParts(parts: unknown): string {
 
 function extractContentResponseText(data: unknown): string {
   return isRecord(data) ? joinTextParts(data.content) : '';
+}
+
+function extractCustomResponseText(data: unknown): string {
+  if (!isRecord(data) || !Array.isArray(data.choices)) {
+    return extractContentResponseText(data);
+  }
+  const choice = data.choices[0];
+  if (!isRecord(choice) || !isRecord(choice.message)) return '';
+  const content = choice.message.content;
+  return typeof content === 'string' ? content : joinTextParts(content);
 }
 
 function extractGeminiResponseText(data: unknown): string {
@@ -153,6 +164,14 @@ export const AI_PROVIDERS: AIProviderDefinition[] = [
       { value: 'kimi-k2.7-code-highspeed', label: 'Kimi K2.7 Code High-Speed' },
     ],
   },
+  {
+    value: 'custom',
+    label: 'Custom',
+    defaultModel: '',
+    supportsAgent: false,
+    extractResponseText: extractCustomResponseText,
+    models: [],
+  },
 ];
 
 export const AI_AGENT_PROVIDERS = AI_PROVIDERS.filter(
@@ -216,6 +235,8 @@ export function getAIProviderForModel(model: string): AIProvider {
 }
 
 export function normalizeAIModel(provider: AIProvider, model?: string): string {
+  if (provider === 'custom')
+    return typeof model === 'string' ? model.trim() : '';
   const definition = getAIProvider(provider);
   const resolvedModel = resolveAIModel(model || '');
   return definition.models.some(

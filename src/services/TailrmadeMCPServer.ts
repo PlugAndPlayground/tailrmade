@@ -17,6 +17,11 @@ import PPGraph from '../classes/GraphClass';
 import PPNode from '../classes/NodeClass';
 import PPSelection from '../classes/selection/SelectionClass';
 import {
+  Bounds,
+  findFreeStart,
+  pushDownUntilFree,
+} from '../classes/selection/blockPlacement';
+import {
   addNodesToGroup,
   createGroupData,
   groupNodes,
@@ -289,9 +294,43 @@ SerializableActionHandler.getInstance().registerAction(
   ),
 );
 
+// each widget's node-preferred props (the same ones a sync-layer insert
+// applies), which compileSurfaceSpec fills in and decompileSurfaceTree diffs
+// against
+const getWidgetPropsByNodeId = (
+  nodeIds: Iterable<string>,
+): Map<string, Record<string, unknown>> => {
+  const result = new Map<string, Record<string, unknown>>();
+  for (const nodeId of nodeIds) {
+    const widgetNode = PPGraph.currentGraph.nodes[nodeId];
+    if (widgetNode && isLayoutableNode(widgetNode)) {
+      result.set(
+        nodeId,
+        widgetNode.getWidgetProps() as unknown as Record<string, unknown>,
+      );
+    }
+  }
+  return result;
+};
+
+const moveNodesBy = (nodes: PPNode[], dx: number, dy: number): void => {
+  if (dx === 0 && dy === 0) {
+    return;
+  }
+  nodes.forEach((node) => node.setPosition(node.x + dx, node.y + dy));
+};
+
 // Space between two sections laid out by finish_section, wider than the gap
 // between layers inside one so the sections read as separate blocks.
 const SECTION_GAP = 240;
+
+// Minimum free space between a block the AI builds and the nodes already on
+// the canvas. Leaves room for a group frame's header and padding.
+const PLACEMENT_CLEARANCE = 80;
+
+// Area that must be free at the viewport centre for a turn's first node to
+// spawn there; otherwise the turn starts below the existing graph.
+const NEW_BLOCK_FOOTPRINT = 600;
 
 interface DescribeNodeInput {
   node_type: string;
@@ -383,7 +422,16 @@ export class TailrmadeMCPServer {
       // is given and re-anchors the result to their original top-left, so with
       // one node it's a geometric no-op (deOverlap at add time already placed
       // it). Skip the pointless move animation.
+      const obstacles = this.getObstacleBounds(nodes);
+      const start = findFreeStart(
+        PPSelection.getNodesMinMax(nodes),
+        obstacles,
+        PLACEMENT_CLEARANCE,
+        SECTION_GAP,
+      );
+      moveNodesBy(nodes, start.dx, start.dy);
       await PPGraph.currentGraph.selection.autoAlignNodes(nodes);
+      this.keepClearOf(nodes, obstacles);
     }
     this.lastSectionBounds = null;
     const allNodes = sectionNodes.concat(nodes);
@@ -396,6 +444,52 @@ export class TailrmadeMCPServer {
     return Array.from(nodeIds)
       .map((id) => PPGraph.currentGraph.nodes[id])
       .filter((node): node is PPNode => node !== undefined);
+  }
+
+  // Bounds of every node a block must stay clear of: all nodes except the
+  // block itself and this turn's not-yet-placed nodes, which move later.
+  private getObstacleBounds(block: PPNode[]): Bounds[] {
+    const excluded = new Set([
+      ...block.map((node) => node.id),
+      ...this.turnCreatedNodeIds,
+    ]);
+    return Object.values(PPGraph.currentGraph.nodes)
+      .filter((node) => !excluded.has(node.id))
+      .map((node) => PPSelection.getNodesMinMax([node]))
+      .filter((bounds) => bounds.minX <= bounds.maxX);
+  }
+
+  // Last-resort check after a block is aligned: if it still touches another
+  // node, push it down until it is clear.
+  private keepClearOf(block: PPNode[], obstacles: Bounds[]): void {
+    if (block.length === 0) {
+      return;
+    }
+    const { dy } = pushDownUntilFree(
+      PPSelection.getNodesMinMax(block),
+      obstacles,
+      PLACEMENT_CLEARANCE,
+    );
+    moveNodesBy(block, 0, dy);
+  }
+
+  // The turn's first node spawns at the viewport centre when there is room
+  // for a block there, otherwise below the existing graph, so new nodes never
+  // fan out between the user's.
+  private getFreeNodeAnchor(): PIXI.Point {
+    const anchor = PPGraph.currentGraph.getDefaultNewNodeLocation();
+    const { dx, dy } = findFreeStart(
+      {
+        minX: anchor.x,
+        minY: anchor.y,
+        maxX: anchor.x + NEW_BLOCK_FOOTPRINT,
+        maxY: anchor.y + NEW_BLOCK_FOOTPRINT,
+      },
+      this.getObstacleBounds([]),
+      PLACEMENT_CLEARANCE,
+      SECTION_GAP,
+    );
+    return new PIXI.Point(anchor.x + dx, anchor.y + dy);
   }
 
   // Moves the block next to the previous section, auto-aligns it there and
@@ -420,6 +514,7 @@ export class TailrmadeMCPServer {
     const previousPositions = movedNodes.map(
       (node) => new PIXI.Point(node.x, node.y),
     );
+    const obstacles = this.getObstacleBounds(movedNodes);
     let previous = this.lastSectionBounds;
     if (!previous && restructure) {
       const graph = PPSelection.getNodesMinMax(
@@ -439,13 +534,24 @@ export class TailrmadeMCPServer {
         placement === 'below'
           ? this.sectionRowBottom + SECTION_GAP
           : previous.minY;
-      movedNodes.forEach((node) => {
-        node.setPosition(node.x + targetX - minX, node.y + targetY - minY);
-      });
+      moveNodesBy(movedNodes, targetX - minX, targetY - minY);
+    } else if (placementNodes.length > 0) {
+      // The turn's first section stays where its nodes spawned unless that
+      // spot is taken, then it starts below the existing graph.
+      const start = findFreeStart(
+        PPSelection.getNodesMinMax(placementNodes),
+        obstacles,
+        PLACEMENT_CLEARANCE,
+        SECTION_GAP,
+      );
+      moveNodesBy(movedNodes, start.dx, start.dy);
     }
     if (nodes.length >= 2) {
       await PPGraph.currentGraph.selection.autoAlignNodes(nodes);
     }
+    // aligning can grow the block into a neighbour, e.g. a section placed to
+    // the right of the previous one running into the user's nodes
+    this.keepClearOf(movedNodes, obstacles);
     const nodeIds = movedNodes.map((node) => node.id);
     await PNPAction(
       FINISH_SECTION_ACTION,
@@ -891,7 +997,8 @@ export class TailrmadeMCPServer {
           properties: {
             title: {
               type: 'string',
-              description: 'Short name of the section, shown to the user.',
+              description:
+                'Short name of the section, shown to the user, as plain text (write & rather than &amp;).',
             },
             node_ids: {
               type: 'array',
@@ -930,7 +1037,8 @@ export class TailrmadeMCPServer {
             node_ids: { type: 'array', items: { type: 'string' } },
             name: {
               type: 'string',
-              description: 'Short title shown in the group header.',
+              description:
+                'Short title shown in the group header, as plain text (write & rather than &amp;).',
             },
             color: {
               type: 'string',
@@ -1558,10 +1666,13 @@ export class TailrmadeMCPServer {
   // Resolve a caller-supplied node type to its canonical registry key. Accepts
   // either the key itself (e.g. "httpnode") or the display name (e.g. "HTTP"),
   // both case-insensitive - list_available_nodes exposes both and the AI often
-  // reaches for the name. Returns undefined if neither matches.
+  // reaches for the name. Returns undefined if neither matches; removed nodes
+  // never match.
   private resolveNodeTypeKey(nodeType: string): string | undefined {
     const requested = nodeType.toLowerCase();
-    const allTypes = getAllNodeTypes();
+    const allTypes = Object.fromEntries(
+      Object.entries(getAllNodeTypes()).filter(([, type]) => !type.deprecated),
+    );
     if (allTypes[requested] !== undefined) {
       return requested;
     }
@@ -1751,7 +1862,7 @@ export class TailrmadeMCPServer {
     if (placedExactly) {
       position = new PIXI.Point(input.x, input.y);
     } else {
-      this.turnNodeAnchor ??= PPGraph.currentGraph.getDefaultNewNodeLocation();
+      this.turnNodeAnchor ??= this.getFreeNodeAnchor();
       position = this.turnNodeAnchor.clone();
     }
     const args = new AddNodeActionArgs(nodeTypeKey, position, nodeId);
@@ -2518,6 +2629,7 @@ export class TailrmadeMCPServer {
 
     const { root, unknownItems } = decompileSurfaceTree(
       surface.getSurfaceTree(),
+      getWidgetPropsByNodeId(getLinkedSourceNodeIds(surface)),
     );
 
     const otherSurfaces = Object.values(PPGraph.currentGraph.nodes)
@@ -2787,19 +2899,9 @@ export class TailrmadeMCPServer {
     const previousTreeJSON = JSON.stringify(surface.getSurfaceTree());
     const currentConnectedIds = getLinkedSourceNodeIds(surface);
 
-    // each widget's node-preferred props (the same ones a sync-layer insert
-    // applies), recomputed fresh on every call - see compileSurfaceSpec for
-    // the declarative contract
-    const widgetPropsByNodeId = new Map<string, Record<string, unknown>>();
-    currentConnectedIds.forEach((nodeId) => {
-      const widgetNode = PPGraph.currentGraph.nodes[nodeId];
-      if (widgetNode && isLayoutableNode(widgetNode)) {
-        widgetPropsByNodeId.set(
-          nodeId,
-          widgetNode.getWidgetProps() as unknown as Record<string, unknown>,
-        );
-      }
-    });
+    // recomputed fresh on every call - see compileSurfaceSpec for the
+    // declarative contract
+    const widgetPropsByNodeId = getWidgetPropsByNodeId(currentConnectedIds);
 
     let compiled: { tree: unknown; warnings: string[] };
     try {
@@ -2830,7 +2932,10 @@ export class TailrmadeMCPServer {
     this.spawnEditEffect(node);
     await this.reveal([node]);
 
-    const { root } = decompileSurfaceTree(surface.getSurfaceTree());
+    const { root } = decompileSurfaceTree(
+      surface.getSurfaceTree(),
+      getWidgetPropsByNodeId(getLinkedSourceNodeIds(surface)),
+    );
 
     return {
       content: JSON.stringify({

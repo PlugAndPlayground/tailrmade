@@ -290,12 +290,15 @@ export function addNodeWithPlacement(
   actions,
   nodeToAdd,
   dashboardItemId: any,
+  placement?: ReturnType<typeof getWidgetPlacement>,
 ) {
   const selectedNodeId = query.getEvent('selected').last();
-  const { parentId, insertIndex } = getWidgetPlacement({
-    query,
-    nest,
-  });
+  const { parentId, insertIndex } =
+    placement ??
+    getWidgetPlacement({
+      query,
+      nest,
+    });
   InterfaceController.toggleDashboardInEditMode(VISIBILITY_ACTION.OPEN);
   // Add the new element
   actions.addNodeTree(nodeToAdd, parentId, insertIndex);
@@ -700,9 +703,9 @@ export const DashboardEditor: React.FC<DashboardEditorProps> = ({
   }, [PPGraph.currentGraph.graphConfiguredAndReady]);
 
   const addToDashboard = useCallback(
-    async (itemToAdd: Layoutable) => {
-      const itemId = itemToAdd.getDashboardId();
-
+    async (items: Layoutable | Layoutable[]) => {
+      const itemsToAdd = Array.isArray(items) ? items : [items];
+      if (itemsToAdd.length === 0) return;
       // nothing to add it to yet - create a surface first so the widget
       // (or, for a non-NODE_ item below, the craft-tree edit itself) lands
       // somewhere that actually gets persisted, instead of an orphaned tree
@@ -711,100 +714,114 @@ export const DashboardEditor: React.FC<DashboardEditorProps> = ({
         displayedSurface = await createDefaultSurface();
       }
 
-      // in surface mode, node widgets are added by connecting their ReactUI
-      // output to the surface — the link is the source of truth, the sync
-      // engine inserts the widget into the surface's tree
-      if (itemId.startsWith('NODE_')) {
-        if (displayedSurface.isLayoutLocked()) {
-          InterfaceController.showSnackBar(
-            'This UI is controlled by the graph (Layout JSON is wired) and cannot be edited',
-          );
-          return;
-        }
-        const relatedNode = itemToAdd.getRelatedNode();
-        if (relatedNode.id === displayedSurface.id) {
-          InterfaceController.showSnackBar("Can't add a UI page to itself");
-          return;
-        }
-        // already wired into this surface - the widget-sync layer dedupes by
-        // source node id (only one widget is ever shown per source), so
-        // connecting again would just add an inert extra socket/link; show
-        // the existing widget instead (use a nested surface for a second
-        // visible instance of the same node)
-        if (getLinkedSourceNodeIds(displayedSurface).has(relatedNode.id)) {
-          InterfaceController.showSnackBar('Already on this UI — selecting it');
-          InterfaceController.openDashboardInEditMode();
-          InterfaceController.selectDashboardItemByElementId(itemId);
-          return;
-        }
-        try {
-          // preserve the insertion position via a placement stash
-          const { parentId, insertIndex } = getWidgetPlacement({
+      // Keep a batch together, independent of selection changes while adding.
+      let nextPlacement: ReturnType<typeof getWidgetPlacement> | undefined;
+      for (const itemToAdd of itemsToAdd) {
+        const itemId = itemToAdd.getDashboardId();
+        const placement =
+          nextPlacement ??
+          getWidgetPlacement({
             query,
             nest: !itemToAdd.isContainer(),
           });
-          displayedSurface.removedWidgetCache.set(relatedNode.id, {
-            parentId,
-            index: insertIndex,
-          });
-          flushEditorTreeToSurface(displayedSurface);
-          InterfaceController.toggleDashboardInEditMode(VISIBILITY_ACTION.OPEN);
-          void perform_action_connectNodeToSocket(
-            relatedNode.getOutputSocketByName(SOCKET_NAME_DASHBOARD_CONTENT),
-            displayedSurface,
-          ).then(() => {
-            setTimeout(() => {
-              InterfaceController.selectDashboardItemByElementId(itemId);
-            }, 100);
-          });
-        } catch (e) {
-          console.error(e);
-          InterfaceController.showSnackBar(
-            'Failed to add widget to user interface',
-          );
-          return;
-        }
-        InterfaceController.toggleShowDashboard(VISIBILITY_ACTION.OPEN);
-        InterfaceController.notifyListeners(ListenEvent.DashboardItemAdded, {
-          dashboardId: itemId,
-        });
-        return;
-      }
 
-      const dashboardItemId = uuid();
-      const nodeToAdd = buildWidgetNodeTree(
-        query,
-        itemToAdd,
-        itemId,
-        dashboardItemId,
-      );
-      try {
-        addNodeWithPlacement(
-          query,
-          !itemToAdd.isContainer(),
-          actions,
-          nodeToAdd,
-          dashboardItemId,
-        );
-      } catch (e) {
-        console.error(e);
-        InterfaceController.showSnackBar(
-          'Failed to add widget to user interface',
-        );
-        return;
+        // in surface mode, node widgets are added by connecting their ReactUI
+        // output to the surface — the link is the source of truth, the sync
+        // engine inserts the widget into the surface's tree
+        if (itemId.startsWith('NODE_')) {
+          if (displayedSurface.isLayoutLocked()) {
+            InterfaceController.showSnackBar(
+              'This UI is controlled by the graph (Layout JSON is wired) and cannot be edited',
+            );
+            return;
+          }
+          const relatedNode = itemToAdd.getRelatedNode();
+          if (relatedNode.id === displayedSurface.id) {
+            InterfaceController.showSnackBar("Can't add a UI page to itself");
+            continue;
+          }
+          // already wired into this surface - the widget-sync layer dedupes by
+          // source node id (only one widget is ever shown per source), so
+          // connecting again would just add an inert extra socket/link; show
+          // the existing widget instead (use a nested surface for a second
+          // visible instance of the same node)
+          if (getLinkedSourceNodeIds(displayedSurface).has(relatedNode.id)) {
+            InterfaceController.showSnackBar(
+              'Already on this UI — selecting it',
+            );
+            InterfaceController.openDashboardInEditMode();
+            InterfaceController.selectDashboardItemByElementId(itemId);
+            continue;
+          }
+          try {
+            // preserve the insertion position via a placement stash
+            const { parentId, insertIndex } = placement;
+            displayedSurface.removedWidgetCache.set(relatedNode.id, {
+              parentId,
+              index: insertIndex,
+            });
+            flushEditorTreeToSurface(displayedSurface);
+            InterfaceController.toggleDashboardInEditMode(
+              VISIBILITY_ACTION.OPEN,
+            );
+            await perform_action_connectNodeToSocket(
+              relatedNode.getOutputSocketByName(SOCKET_NAME_DASHBOARD_CONTENT),
+              displayedSurface,
+            );
+            InterfaceController.selectDashboardItemByElementId(itemId);
+          } catch (e) {
+            console.error(e);
+            InterfaceController.showSnackBar(
+              'Failed to add widget to user interface',
+            );
+            continue;
+          }
+          InterfaceController.toggleShowDashboard(VISIBILITY_ACTION.OPEN);
+          InterfaceController.notifyListeners(ListenEvent.DashboardItemAdded, {
+            dashboardId: itemId,
+          });
+        } else {
+          const dashboardItemId = uuid();
+          const nodeToAdd = buildWidgetNodeTree(
+            query,
+            itemToAdd,
+            itemId,
+            dashboardItemId,
+          );
+          try {
+            addNodeWithPlacement(
+              query,
+              !itemToAdd.isContainer(),
+              actions,
+              nodeToAdd,
+              dashboardItemId,
+              placement,
+            );
+          } catch (e) {
+            console.error(e);
+            InterfaceController.showSnackBar(
+              'Failed to add widget to user interface',
+            );
+            continue;
+          }
+          flushEditorTreeToSurface(displayedSurface);
+          InterfaceController.showSnackBar(
+            'Added dynamic widget to user interface',
+          );
+          InterfaceController.toggleShowDashboard(VISIBILITY_ACTION.OPEN);
+          InterfaceController.notifyListeners(ListenEvent.DashboardItemAdded, {
+            dashboardItemId,
+          });
+        }
+        nextPlacement = {
+          parentId: placement.parentId,
+          insertIndex: placement.insertIndex + 1,
+        };
       }
-      flushEditorTreeToSurface(displayedSurface);
-      InterfaceController.showSnackBar(
-        'Added dynamic widget to user interface',
-      );
-      InterfaceController.toggleShowDashboard(VISIBILITY_ACTION.OPEN);
-      InterfaceController.notifyListeners(ListenEvent.DashboardItemAdded, {
-        dashboardItemId,
-      });
     },
     [
-      overlayState.dashboard,
-      updateOverlayState,
+      query,
+      actions,
       getDisplayedSurface,
       createDefaultSurface,
       flushEditorTreeToSurface,
@@ -869,6 +886,7 @@ export const DashboardEditor: React.FC<DashboardEditorProps> = ({
 
   // Register add and remove functions
   useEffect(() => {
+    // one item, or several (a multi-selection), added in order one by one
     const addListenerId = InterfaceController.addListener(
       ListenEvent.AddToDashboard,
       addToDashboard,

@@ -18,7 +18,6 @@ import {
   sendEmailVerification,
 } from 'firebase/auth';
 import { getPerformance, trace } from 'firebase/performance';
-import MailChecker from 'mailchecker';
 import InterfaceController, { ListenEvent } from '../InterfaceController';
 import { StoredGraph } from '../utils/indexedDB';
 import PPStorage from '../PPStorage';
@@ -187,6 +186,8 @@ export class FirebaseAppHandler {
 
   // Authentication methods
   async signUpWithEmail(email: string, password: string): Promise<User> {
+    // The disposable-domain list is about 1 MB, so it loads only at sign-up
+    const { default: MailChecker } = await import('mailchecker');
     if (!MailChecker.isValid(email)) {
       throw new Error(
         'Temporary or disposable email addresses are not allowed. Please use a permanent email address.',

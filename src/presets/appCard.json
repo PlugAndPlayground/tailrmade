@@ -1,0 +1,400 @@
+{
+  "version": 1,
+  "id": "appcard",
+  "name": "App card",
+  "description": "A grid of cards with a picture, a title and a description, one per item, for showcasing apps or anything else",
+  "tags": ["Preset", "Gallery"],
+  "input": {
+    "nodeId": "ac-list",
+    "socket": "Items"
+  },
+  "sampleNodeIds": ["ac-sample"],
+  "pageNodeId": "ac-page",
+  "namedNodeIds": ["ac-template"],
+  "steps": [
+    {
+      "tool": "add_node",
+      "input": {
+        "node_type": "uitemplate",
+        "node_id": "ac-template"
+      }
+    },
+    {
+      "tool": "add_node",
+      "input": {
+        "node_type": "uisurfacenode",
+        "node_id": "ac-body"
+      }
+    },
+    {
+      "tool": "add_node",
+      "input": {
+        "node_type": "image",
+        "node_id": "ac-image"
+      }
+    },
+    {
+      "tool": "add_node",
+      "input": {
+        "node_type": "text",
+        "node_id": "ac-title"
+      }
+    },
+    {
+      "tool": "add_node",
+      "input": {
+        "node_type": "text",
+        "node_id": "ac-description"
+      }
+    },
+    {
+      "tool": "add_node",
+      "input": {
+        "node_type": "constant",
+        "node_id": "ac-sample"
+      }
+    },
+    {
+      "tool": "add_node",
+      "input": {
+        "node_type": "repeattemplate",
+        "node_id": "ac-list"
+      }
+    },
+    {
+      "tool": "add_node",
+      "input": {
+        "node_type": "uisurfacenode",
+        "node_id": "ac-page"
+      }
+    },
+    {
+      "tool": "set_node_name",
+      "input": {
+        "node_id": "ac-template",
+        "name": "App card"
+      }
+    },
+    {
+      "tool": "set_node_name",
+      "input": {
+        "node_id": "ac-sample",
+        "name": "Apps"
+      }
+    },
+    {
+      "tool": "set_socket_value",
+      "input": {
+        "node_id": "ac-sample",
+        "socket_name": "In",
+        "value": [
+          {
+            "title": "Mood journal",
+            "description": "Log how you feel each day and see the patterns over time.",
+            "image": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NDAiIGhlaWdodD0iMzYwIj48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9ImciIHgxPSIwIiB5MT0iMCIgeDI9IjEiIHkyPSIxIj48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiM2ZDVkZmMiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMyNWMyYTAiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48cmVjdCB3aWR0aD0iNjQwIiBoZWlnaHQ9IjM2MCIgZmlsbD0idXJsKCNnKSIvPjwvc3ZnPg=="
+          },
+          {
+            "title": "Simple weather",
+            "description": "The forecast for any city, one glance per day.",
+            "image": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NDAiIGhlaWdodD0iMzYwIj48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9ImciIHgxPSIwIiB5MT0iMCIgeDI9IjEiIHkyPSIxIj48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiMyZjgwZWQiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiM1NmNjZjIiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48cmVjdCB3aWR0aD0iNjQwIiBoZWlnaHQ9IjM2MCIgZmlsbD0idXJsKCNnKSIvPjwvc3ZnPg=="
+          },
+          {
+            "title": "Secret Santa",
+            "description": "Draw names for a gift exchange and tell everyone theirs.",
+            "image": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NDAiIGhlaWdodD0iMzYwIj48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9ImciIHgxPSIwIiB5MT0iMCIgeDI9IjEiIHkyPSIxIj48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiNlYjU3NTciLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiNmMmM5NGMiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48cmVjdCB3aWR0aD0iNjQwIiBoZWlnaHQ9IjM2MCIgZmlsbD0idXJsKCNnKSIvPjwvc3ZnPg=="
+          }
+        ]
+      }
+    },
+    {
+      "tool": "set_node_name",
+      "input": {
+        "node_id": "ac-title",
+        "name": "Title"
+      }
+    },
+    {
+      "tool": "set_socket_value",
+      "input": {
+        "node_id": "ac-title",
+        "socket_name": "Variant",
+        "value": "h3"
+      }
+    },
+    {
+      "tool": "set_node_name",
+      "input": {
+        "node_id": "ac-description",
+        "name": "Description"
+      }
+    },
+    {
+      "tool": "set_socket_value",
+      "input": {
+        "node_id": "ac-description",
+        "socket_name": "Tone",
+        "value": "muted"
+      }
+    },
+    {
+      "tool": "set_node_name",
+      "input": {
+        "node_id": "ac-list",
+        "name": "App cards"
+      }
+    },
+    {
+      "tool": "set_socket_value",
+      "input": {
+        "node_id": "ac-list",
+        "socket_name": "Columns",
+        "value": 3
+      }
+    },
+    {
+      "tool": "set_socket_value",
+      "input": {
+        "node_id": "ac-list",
+        "socket_name": "Gap",
+        "value": 24
+      }
+    },
+    {
+      "tool": "set_socket_value",
+      "input": {
+        "node_id": "ac-list",
+        "socket_name": "Min column width",
+        "value": 260
+      }
+    },
+    {
+      "tool": "set_socket_value",
+      "input": {
+        "node_id": "ac-list",
+        "socket_name": "Key field",
+        "value": "title"
+      }
+    },
+    {
+      "tool": "set_socket_value",
+      "input": {
+        "node_id": "ac-list",
+        "socket_name": "Empty text",
+        "value": "Connect a list of apps to Items to get a card per app."
+      }
+    },
+    {
+      "tool": "set_node_name",
+      "input": {
+        "node_id": "ac-body",
+        "name": "App card body"
+      }
+    },
+    {
+      "tool": "set_node_name",
+      "input": {
+        "node_id": "ac-page",
+        "name": "App gallery"
+      }
+    },
+    {
+      "tool": "set_node_name",
+      "input": {
+        "node_id": "ac-image",
+        "name": "Picture"
+      }
+    },
+    {
+      "tool": "connect_sockets",
+      "input": {
+        "from_node": "ac-image",
+        "from_socket": "ReactUI",
+        "to_node": "ac-body",
+        "to_socket": "Image"
+      }
+    },
+    {
+      "tool": "connect_sockets",
+      "input": {
+        "from_node": "ac-title",
+        "from_socket": "ReactUI",
+        "to_node": "ac-body",
+        "to_socket": "Dynamic text"
+      }
+    },
+    {
+      "tool": "connect_sockets",
+      "input": {
+        "from_node": "ac-description",
+        "from_socket": "ReactUI",
+        "to_node": "ac-body",
+        "to_socket": "Dynamic text 2"
+      }
+    },
+    {
+      "tool": "connect_sockets",
+      "input": {
+        "from_node": "ac-list",
+        "from_socket": "ReactUI",
+        "to_node": "ac-page",
+        "to_socket": "UI template list"
+      }
+    },
+    {
+      "tool": "connect_sockets",
+      "input": {
+        "from_node": "ac-body",
+        "from_socket": "ReactUI",
+        "to_node": "ac-template",
+        "to_socket": "UI"
+      }
+    },
+    {
+      "tool": "connect_sockets",
+      "input": {
+        "from_node": "ac-sample",
+        "from_socket": "Out",
+        "to_node": "ac-list",
+        "to_socket": "Items"
+      }
+    },
+    {
+      "tool": "connect_sockets",
+      "input": {
+        "from_node": "ac-template",
+        "from_socket": "Parameter 1",
+        "to_node": "ac-image",
+        "to_socket": "Image"
+      }
+    },
+    {
+      "tool": "connect_sockets",
+      "input": {
+        "from_node": "ac-template",
+        "from_socket": "Parameter 2",
+        "to_node": "ac-title",
+        "to_socket": "Content"
+      }
+    },
+    {
+      "tool": "connect_sockets",
+      "input": {
+        "from_node": "ac-template",
+        "from_socket": "Parameter 3",
+        "to_node": "ac-description",
+        "to_socket": "Content"
+      }
+    },
+    {
+      "tool": "set_surface_layout",
+      "input": {
+        "node_id": "ac-body",
+        "layout": {
+          "direction": "column",
+          "children": [
+            {
+              "direction": "column",
+              "children": [
+                {
+                  "widget": "ac-image",
+                  "height": "180px",
+                  "props": {
+                    "background": {
+                      "r": 225,
+                      "g": 84,
+                      "b": 125,
+                      "a": 0
+                    }
+                  }
+                },
+                {
+                  "direction": "column",
+                  "children": [
+                    {
+                      "widget": "ac-title",
+                      "props": {
+                        "minHeight": "24px"
+                      }
+                    },
+                    {
+                      "widget": "ac-description",
+                      "props": {
+                        "minHeight": "24px"
+                      }
+                    }
+                  ],
+                  "gap": 4,
+                  "padding": [16, 16, 16, 16]
+                }
+              ],
+              "height": "100%",
+              "emphasis": "subtle"
+            }
+          ],
+          "height": "100%"
+        }
+      }
+    },
+    {
+      "tool": "set_surface_layout",
+      "input": {
+        "node_id": "ac-page",
+        "layout": {
+          "direction": "column",
+          "children": [
+            {
+              "text": "Apps",
+              "variant": "h1"
+            },
+            {
+              "widget": "ac-list",
+              "props": {
+                "background": {
+                  "r": 245,
+                  "g": 245,
+                  "b": 245,
+                  "a": 0
+                },
+                "disabled": false
+              }
+            }
+          ],
+          "gap": 16,
+          "padding": [24, 24, 24, 24]
+        }
+      }
+    },
+    {
+      "tool": "set_socket_value",
+      "input": {
+        "node_id": "ac-list",
+        "socket_name": "Template",
+        "value": "App card"
+      }
+    },
+    {
+      "tool": "set_socket_value",
+      "input": {
+        "node_id": "ac-list",
+        "socket_name": "Parameter 1 from",
+        "value": "image"
+      }
+    },
+    {
+      "tool": "set_socket_value",
+      "input": {
+        "node_id": "ac-list",
+        "socket_name": "Parameter 2 from",
+        "value": "title"
+      }
+    },
+    {
+      "tool": "set_socket_value",
+      "input": {
+        "node_id": "ac-list",
+        "socket_name": "Parameter 3 from",
+        "value": "description"
+      }
+    }
+  ]
+}

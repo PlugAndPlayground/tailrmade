@@ -99,6 +99,16 @@ const sidebars: SidebarsConfig = {
         },
         {
           type: 'doc',
+          id: 'ui-templates',
+          label: 'Create reusable UI templates',
+        },
+        {
+          type: 'doc',
+          id: 'build-form',
+          label: 'Build a form',
+        },
+        {
+          type: 'doc',
           id: 'style-app',
           label: 'Style your app',
         },

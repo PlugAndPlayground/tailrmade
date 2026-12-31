@@ -1,6 +1,11 @@
+import * as PIXI from 'pixi.js';
 import { Compatibility, CompatibilityType } from './abstractType';
 import { TRgba } from '../../utils/color';
 import { JSONType } from './jsonType';
+import type { TParseType } from '../../utils/interfaces';
+
+const isInlineImage = (data: unknown): data is string =>
+  typeof data === 'string' && data.startsWith('data:image/');
 
 export class ImageResourceMapType extends JSONType {
   getName(): string {
@@ -32,6 +37,12 @@ export class ImageResourceMapType extends JSONType {
   getComment(data: any): string {
     return Object.keys(data).join(',');
   }
+  parse(data: any): TParseType {
+    return isInlineImage(data)
+      ? { value: { Image: data }, warnings: [] }
+      : super.parse(data);
+  }
+
   protected dataIsCompatible(data: any): Compatibility {
     if (typeof data == 'object') {
       const values = Object.values(data);
@@ -39,16 +50,16 @@ export class ImageResourceMapType extends JSONType {
         values.length &&
         values.find(
           (value) =>
+            // RenderTexture from Shader, a live video texture from Webcam
+            value instanceof PIXI.Texture ||
             value?.constructor?.name == 'RenderTexture' ||
-            (typeof value == 'string' && value.startsWith('data:image')),
+            isInlineImage(value),
         )
       ) {
         return new Compatibility(CompatibilityType.Exact);
       }
-    } else if (typeof data == 'string') {
-      if (data.startsWith('data:image')) {
-        return new Compatibility(CompatibilityType.Preferred, 'Make');
-      }
+    } else if (isInlineImage(data)) {
+      return new Compatibility(CompatibilityType.Preferred);
     }
     return new Compatibility(CompatibilityType.Incompatible);
   }

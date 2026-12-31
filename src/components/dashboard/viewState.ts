@@ -1,3 +1,4 @@
+import { sanitizeCustomStyles } from '../../utils/cssValue';
 import { createStore } from '../createStore';
 
 // Per-session view state of the dashboard. None of it belongs in the overlay
@@ -65,6 +66,8 @@ export const resolveCustomStylesForPreviewWidth = (
   customStyles: Record<string, any>,
   previewWidth: number | null,
 ): Record<string, any> => {
+  // Every container style passes through here on its way to the page.
+  customStyles = sanitizeCustomStyles(customStyles);
   if (previewWidth === null) {
     return customStyles;
   }
@@ -125,6 +128,14 @@ export const setToolboxOpen = toolboxOpenStore.set;
 export const useToolboxOpen = toolboxOpenStore.useStore;
 
 export const toggleToolbox = (): void => toolboxOpenStore.set((open) => !open);
+
+// True while the toolbox is open as an overlay drawer over a narrow panel.
+// The selection chips are portaled above the whole page, so they hide then
+// rather than sit on top of the toolbox.
+const toolboxFloatingStore = createStore(false);
+
+export const setToolboxFloating = toolboxFloatingStore.set;
+export const useToolboxFloating = toolboxFloatingStore.useStore;
 
 // --- surface stack --------------------------------------------------------
 // The dive path of nested UI pages (first entry = the top-level selected

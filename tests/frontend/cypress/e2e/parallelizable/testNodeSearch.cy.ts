@@ -84,6 +84,22 @@ describe('Node Search Functionality', () => {
     assertNodesCount(2, smokeTimeout);
   });
 
+  it('adds a preset as the nodes it is made of', () => {
+    openNodeSearch();
+    searchAndClick('settings form', 'Settings form');
+    // the template, its body and widgets, the list, its button, a sample and
+    // the page showing them
+    assertNodesCount(13, smokeTimeout);
+    // the nodes are there before their values, wires and layout; wait for the
+    // whole preset so the next test's clearGraph does not cut it short
+    cy.window()
+      .its('testController', { timeout: smokeTimeout })
+      .should((testController) => {
+        const { entries } = testController.getActionHistory();
+        expect(entries.at(-1)?.name).to.eq('Add Settings form');
+      });
+  });
+
   it('search node and add with click', () => {
     openNodeSearch();
     searchAndClick('test data types', 'Test data types');
@@ -122,6 +138,37 @@ describe('Node Search Functionality', () => {
     openNodeSearch();
     cy.contains('.MuiChip-colorPrimary', 'App').should('exist');
     cy.contains('.MuiChip-root', 'App').last().click();
+  });
+
+  it('tag filter row is collapsed by default and can be toggled', () => {
+    cy.window().then((win) =>
+      win.localStorage.removeItem('tailrmade-node-search-tags-expanded'),
+    );
+    openNodeSearch();
+    cy.get('[data-cy="node-search-tags"]').should('not.exist');
+
+    cy.get('[data-cy="node-search-tags-toggle"]').click();
+    cy.get('[data-cy="node-search-tags"]')
+      .should('be.visible')
+      .invoke('outerHeight')
+      .then((commonTagsHeight) => {
+        cy.get('[data-cy="node-search-tags-more"]')
+          .should('be.visible')
+          .and('contain.text', 'more')
+          .click();
+        // showing all tags keeps the row's height and scrolls instead
+        cy.get('[data-cy="node-search-tags"]')
+          .invoke('outerHeight')
+          .should('eq', commonTagsHeight);
+      });
+    cy.contains('[data-cy="node-search-tags"] .MuiChip-root', 'Fewer tags')
+      .scrollIntoView()
+      .should('be.visible');
+    getSearchInput().should('be.visible');
+
+    cy.get('[data-cy="node-search-tags-toggle"]').click();
+    cy.get('[data-cy="node-search-tags"]').should('not.exist');
+    cy.get('body').type('{esc}');
   });
 
   it('creates custom node with entered text', () => {

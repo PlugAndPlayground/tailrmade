@@ -40,10 +40,6 @@ export class Tailrmade extends PPNode {
     return 'Exposes some Tailrmade functions';
   }
 
-  public getTags(): string[] {
-    return ['Misc'].concat(super.getTags());
-  }
-
   getColor(): TRgba {
     return TRgba.fromString(NODE_TYPE_COLOR.SYSTEM);
   }

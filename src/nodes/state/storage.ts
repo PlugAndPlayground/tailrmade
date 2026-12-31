@@ -60,12 +60,6 @@ const STORAGE_BACKEND_OPTIONS = [
   { text: STORAGE_BACKEND_INDEXED_DB },
   { text: SESSION },
 ];
-export interface URLSetSocketData {
-  node: string;
-  socket: string;
-  data: any;
-}
-
 interface StorageSocketOptions {
   includeStorageBackend?: boolean;
   defaultLocation?: string;
@@ -683,6 +677,24 @@ abstract class StorageNode extends AbstractStorageNode {
       undefined,
       true,
     );
+  }
+
+  public getVersion(): number {
+    return 2;
+  }
+
+  // Version 1 offered 'Local storage', kept per session or for good by a
+  // Persistence input.
+  public async migrate(previousVersion: number): Promise<void> {
+    if (previousVersion >= 2) return;
+    const persistence = this.getInputSocketByName('Persistence');
+    const backend = this.getInputSocketByName(STORAGE_BACKEND_NAME);
+    if (backend?.data === 'Local storage') {
+      backend.data =
+        persistence?.data === SESSION ? SESSION : STORAGE_BACKEND_INDEXED_DB;
+      backend.defaultData = backend.data;
+    }
+    if (persistence) this.removeSocket(persistence);
   }
 
   protected storageOptions(): StorageSocketOptions {

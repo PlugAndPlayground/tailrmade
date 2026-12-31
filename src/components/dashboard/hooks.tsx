@@ -6,6 +6,7 @@ import {
   useSyncExternalStore,
 } from 'react';
 import { alpha } from '@mui/system';
+import type { Theme } from '@mui/material';
 import PPGraph from '../../classes/GraphClass';
 import InterfaceController, { ListenEvent } from '../../InterfaceController';
 import {
@@ -111,6 +112,19 @@ export function useIsDashboardNarrow(): boolean {
 
   return (devicePreviewWidth ?? dashboardWidth) < NARROW_DASHBOARD_THRESHOLD;
 }
+
+// Edit-mode outline of a text item, quieter than a container's border so a
+// page full of text stays calm. An outline takes no space, so the text sits
+// exactly where it will in the app and Hug vs Fill is visible.
+export const textEditOutlineSx = {
+  outline: '1px dotted',
+  outlineColor: (theme: Theme) => alpha(theme.palette.primary.main, 0.35),
+  outlineOffset: '-1px',
+  '&:hover': {
+    outlineStyle: 'solid',
+    outlineColor: 'primary.main',
+  },
+} as const;
 
 export const useEditModeStyles = (
   isEditMode: boolean,

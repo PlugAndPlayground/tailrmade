@@ -42,10 +42,6 @@ export class Placeholder extends PPNode {
     return 'Adds a placeholder node';
   }
 
-  public getTags(): string[] {
-    return ['Misc'].concat(super.getTags());
-  }
-
   getColor(): TRgba {
     return TRgba.fromString(NODE_TYPE_COLOR.MISSING);
   }

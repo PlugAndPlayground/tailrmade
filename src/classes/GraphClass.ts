@@ -4,7 +4,6 @@ import { hri } from 'human-readable-ids';
 import { v4 as uuid } from 'uuid';
 
 import { NODE_SOURCE, NODE_WIDTH, SOCKET_TYPE } from '../utils/constants';
-import { migrateLegacyStorageNodes } from '../nodes/state/migrations';
 import { GRAPH_DATA_VERSION } from '../utils/graphMigrations';
 import { serializeSocketData } from '../utils/serializeSocketData';
 import { resetAppSessionStorage } from '../utils/appSessionStorage';
@@ -19,8 +18,10 @@ import {
   DrawerSide,
   TNodeSource,
   AccessType,
+  GraphLoadOptions,
   isSurfaceNode,
   DisplacedLink,
+  InputOverride,
 } from '../utils/interfaces';
 import {
   calculateDistance,
@@ -101,6 +102,8 @@ import {
   registerLocalSelection,
   resetNodePasteTrust,
 } from '../services/nodePasteTrust';
+import { getPreset } from '../presets/presets';
+import { insertPreset } from '../presets/insertPreset';
 import {
   getAppFingerprint,
   getAppReviewContent,
@@ -1193,6 +1196,27 @@ export default class PPGraph {
   addOrReplaceNode = async (event, selected: INodeSearch) => {
     if (!selected) return;
 
+    // a preset adds a group of nodes, so it never replaces the selected node
+    const preset = getPreset(selected.key);
+    if (preset) {
+      await insertPreset(
+        this,
+        preset,
+        this.overrideNodeCursorPosition ??
+          this.viewport.toWorld(
+            new PIXI.Point(window.innerWidth / 2, window.innerHeight / 2),
+          ),
+        PPGraph.currentGraph.selectedSocket,
+      );
+      InterfaceController.setNodeSearchActiveItem((oldArray: INodeSearch[]) =>
+        [{ ...selected, group: 'Latest' }, ...oldArray].slice(
+          0,
+          MAX_LATEST_NODES_IN_SEARCH,
+        ),
+      );
+      return;
+    }
+
     const referenceID = hri.random();
     const addLink = PPGraph.currentGraph.selectedSocket;
     const setActiveItemArray = () =>
@@ -1433,7 +1457,6 @@ export default class PPGraph {
       if (!(await reviewNodePaste(data.nodes.length))) return [];
       if (session !== getNodePasteSession()) return [];
     }
-    data = migrateLegacyStorageNodes(data);
     const newNodes: PPNode[] = [];
     const mappingOfOldAndNewNodes: { [key: string]: PPNode } = {};
 
@@ -1651,13 +1674,10 @@ export default class PPGraph {
     storedGraph: StoredGraph,
     approvalGraphData: SerializedGraph = storedGraph.graphData,
     source = getGraphSource(storedGraph),
+    options: GraphLoadOptions = {},
   ): Promise<boolean> {
     if (this.isConfiguring) return false;
     resetAppSessionStorage();
-    storedGraph = {
-      ...storedGraph,
-      graphData: migrateLegacyStorageNodes(storedGraph.graphData),
-    };
     FlowLogic.clearPausedExecutions();
     PNPWorker.resetSession();
     resetNodePasteTrust();
@@ -1673,6 +1693,7 @@ export default class PPGraph {
         storedGraph,
         approvalGraphData,
         source,
+        options,
       );
       return configured;
     } finally {
@@ -1696,6 +1717,7 @@ export default class PPGraph {
     storedGraph: StoredGraph,
     approvalGraphData: SerializedGraph,
     source: GraphSource | undefined,
+    options: GraphLoadOptions,
   ): Promise<boolean> {
     // Loading nodes can add defaults or generated values to their serialized data.
     const loadedGraphData = structuredClone(approvalGraphData);
@@ -1703,7 +1725,7 @@ export default class PPGraph {
     InterfaceController.showSpinner(CONFIGURE_GRAPH_SPINNER_MESSAGE);
 
     console.time('graph_configure');
-    PPStorage.getInstance().updateLocalURL(storedGraph);
+    PPStorage.getInstance().updateLocalURL(storedGraph, options.appView);
     this.setBaselineMetadata(storedGraph);
     this.selection.deselectAllNodesAndResetSelection();
 
@@ -1730,6 +1752,7 @@ export default class PPGraph {
         ...DASHBOARD_DEFAULT,
         ...storedDashboard,
         maximized: storedDashboard?.maximized ?? false,
+        ...(options.appView && { fullscreen: true }),
       },
       [DrawerSide.LEFT]: currentOverlayState.leftSide,
       [DrawerSide.RIGHT]: currentOverlayState.rightSide,
@@ -1738,7 +1761,8 @@ export default class PPGraph {
     InterfaceController.updateOverlayState(overlayWithCurrentDrawerState);
     if (
       isStackLayout() &&
-      (storedDashboard?.visible || storedDashboard?.fullscreen)
+      (storedDashboard?.visible ||
+        overlayWithCurrentDrawerState[DrawerSide.DASHBOARD].fullscreen)
     ) {
       setStackView('ui');
     }
@@ -1802,8 +1826,19 @@ export default class PPGraph {
       }
     }
 
+    const appliedInputOverrides = this.applyInputOverrides(
+      options.inputOverrides ?? [],
+    );
+    loadedGraphData.inputOverrides = appliedInputOverrides.values.length
+      ? appliedInputOverrides.values
+      : undefined;
     appExecutionAllowed.set(true);
-    await this.executeAllSeedNodes(Object.values(this.nodes));
+    await this.executeAllSeedNodes(
+      Object.values(this.nodes),
+      appliedInputOverrides.targets.filter(
+        (node) => node.updateBehaviour.update,
+      ),
+    );
 
     InterfaceController.hideSpinner();
     document.body.style.cursor = 'default';
@@ -1903,8 +1938,49 @@ export default class PPGraph {
     return true;
   }
 
-  async executeAllSeedNodes(nodes: PPNode[]): Promise<void> {
-    const firstIteration = getLoadSeedNodes(nodes);
+  // Input overrides are external values, not replacements for graph wiring. Apply
+  // only the final value for each unconnected input and return exactly what
+  // took effect so the approval can be tied to the same values.
+  private applyInputOverrides(inputOverrides: InputOverride[]): {
+    targets: PPNode[];
+    values: InputOverride[];
+  } {
+    const targets = new Set<PPNode>();
+    const values = new Map<string, InputOverride>();
+    for (const value of inputOverrides) {
+      values.set(JSON.stringify([value.node, value.socket]), value);
+    }
+    const applied: InputOverride[] = [];
+    for (const { node: nodeId, socket: socketName, data } of values.values()) {
+      const node = this.nodes[nodeId];
+      const socket = node?.inputSocketArray.find(
+        (input) => input.name === socketName,
+      );
+      if (!node || !socket) continue;
+      if (socket.hasLink()) {
+        console.warn(
+          `Ignoring override for connected input: ${nodeId}/${socketName}`,
+        );
+        continue;
+      }
+      socket.data = data;
+      targets.add(node);
+      applied.push({
+        node: nodeId,
+        socket: socketName,
+        data: socket.serialize().data,
+      });
+    }
+    return { targets: [...targets], values: applied };
+  }
+
+  async executeAllSeedNodes(
+    nodes: PPNode[],
+    additionalSeeds: PPNode[] = [],
+  ): Promise<void> {
+    const firstIteration = [
+      ...new Set([...getLoadSeedNodes(nodes), ...additionalSeeds]),
+    ];
     await FlowLogic.executeOptimizedChainBatch(firstIteration);
   }
 

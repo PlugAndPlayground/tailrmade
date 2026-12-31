@@ -23,7 +23,7 @@ import {
 import { SOCKET_NAME_DASHBOARD_CONTENT } from '../utils/layoutableHelpers';
 import type { SerializedCraftTree } from '../utils/surfaceTree';
 import { bakeMarkdownTokens } from './lexical/markdown';
-import { normalizeTextProps } from './model';
+import { normalizeTextProps, staticTextWidth } from './model';
 import { getTokenInputs } from './nodeInputs';
 import {
   TEXT_NODE_TYPE,
@@ -169,7 +169,14 @@ async function applyStaticToDynamic(args: StaticToDynamicActionArgs) {
   detach(tree, insertedId);
   tree[args.itemId] = {
     ...widget,
-    props: { ...widget.props, ...placementProps, id: widget.props.id },
+    props: {
+      ...widget.props,
+      ...placementProps,
+      // width is the static item's own setting, not a placement prop; a
+      // missing one means fill and must not turn into the node's hug default
+      width: staticTextWidth(item.props),
+      id: widget.props.id,
+    },
     custom: item.custom,
     parent: item.parent,
     hidden: item.hidden,

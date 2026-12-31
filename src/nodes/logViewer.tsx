@@ -1,5 +1,4 @@
-import React, { useEffect, useState } from 'react';
-import { LazyLog, ScrollFollow } from 'react-lazylog';
+import React, { Suspense, useEffect, useState } from 'react';
 import PPSocket from '../classes/SocketClass';
 import { TRgba } from '../utils/color';
 import { WidgetContentProps } from '../utils/interfaces';
@@ -7,6 +6,8 @@ import { AnyType } from './datatypes/anyType';
 import { NumberType } from './datatypes/numberType';
 import { NODE_TYPE_COLOR, SOCKET_TYPE } from '../utils/constants';
 import HybridNode2 from '../classes/HybridNode2';
+
+const LogViewerContent = React.lazy(() => import('./logViewerContent'));
 
 export class LogViewer extends HybridNode2 {
   public getName(): string {
@@ -66,19 +67,9 @@ export class LogViewer extends HybridNode2 {
     }, [props.data]);
 
     return (
-      <ScrollFollow
-        startFollowing={true}
-        render={({ follow, onScroll }) => (
-          <LazyLog
-            text={logString.join('\r\n')}
-            follow={follow}
-            onScroll={onScroll}
-            enableSearch
-            caseInsensitive
-            extraLines={1}
-          />
-        )}
-      />
+      <Suspense fallback={null}>
+        <LogViewerContent text={logString.join('\r\n')} />
+      </Suspense>
     );
   }
 }

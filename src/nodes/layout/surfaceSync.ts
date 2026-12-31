@@ -28,10 +28,11 @@ import {
 import {
   dynamicWidgetDefaultProps,
   emptyLayout,
-  rootProps,
+  savedRootProps,
   SerializedCraftItem,
   SerializedCraftTree,
 } from '../../utils/surfaceTree';
+import { isTemplatePlacement } from '../../utils/templateOwner';
 
 export const SURFACE_TREE_VERSION = 1;
 const NODE_ELEMENT_PREFIX = 'NODE_';
@@ -118,22 +119,34 @@ export function findEmbeddingsOf(
   return matches;
 }
 
-// ids of all surfaces (transitively) embedded inside the given surface
+// Ids of all surfaces (transitively) reachable inside the given surface -
+// embedded directly, or through a UI template placed on it, whose body surface
+// is just as much a part of what this surface renders.
+// a UI template instance or list embeds its template's body surface
+const getPlacedBodySurface = (node: PPNode): PPNode | undefined =>
+  isTemplatePlacement(node) ? node.getTemplateBodySurface() : undefined;
+
 export function getDescendantSurfaceIds(surface: PPNode): Set<string> {
   const descendants = new Set<string>();
   const queue: PPNode[] = [surface];
+  const visit = (child: PPNode | undefined) => {
+    if (child && !descendants.has(child.id)) {
+      descendants.add(child.id);
+      queue.push(child);
+    }
+  };
   while (queue.length > 0) {
     const current = queue.shift()!;
     if (!current.isSurface()) {
       continue;
     }
-    getEmbeddedSurfaceNodes(current as unknown as SurfaceLikeNode).forEach(
-      (child) => {
-        if (!descendants.has(child.id)) {
-          descendants.add(child.id);
-          queue.push(child);
-        }
-      },
+    const like = current as unknown as SurfaceLikeNode;
+    getEmbeddedSurfaceNodes(like).forEach(visit);
+    // a UI template instance or list on this surface pulls in its template's body
+    getElementSockets(like).forEach((socket) =>
+      socket.links.forEach((link) =>
+        visit(getPlacedBodySurface(link.getSource().getNode())),
+      ),
     );
   }
   return descendants;
@@ -146,13 +159,15 @@ export function wouldCreateSurfaceEmbeddingLoop(
   sourceNode: PPNode,
   targetNode: PPNode,
 ): boolean {
-  if (!sourceNode.isSurface() || !targetNode.isSurface()) {
+  // a template placement embeds its template's body surface
+  const sourceSurface = getPlacedBodySurface(sourceNode) ?? sourceNode;
+  if (!sourceSurface.isSurface() || !targetNode.isSurface()) {
     return false;
   }
-  if (sourceNode.id === targetNode.id) {
+  if (sourceSurface.id === targetNode.id) {
     return true;
   }
-  return getDescendantSurfaceIds(sourceNode).has(targetNode.id);
+  return getDescendantSurfaceIds(sourceSurface).has(targetNode.id);
 }
 
 // strict parser for the Layout JSON socket value; always returns a clone
@@ -186,7 +201,7 @@ export function coerceSurfaceTree(value: any): SerializedCraftTree {
       // self-heal surfaces saved before rootProps included every key in
       // Container.craft.props - any key missing here gets silently filled
       // in by craft's component defaults on deserialize (same divergence).
-      tree[RootName].props = { ...rootProps, ...tree[RootName].props };
+      tree[RootName].props = { ...savedRootProps, ...tree[RootName].props };
       return tree;
     }
   }

@@ -33,6 +33,7 @@ import {
   customTheme,
   COLOR_WHITE_TEXT,
 } from '../../utils/constants';
+import { FORM_LABEL_WIDTH } from '../../utils/theme/cssVariables';
 
 const WIDTH_PRESETS = [
   {
@@ -687,6 +688,20 @@ export const GapSection: React.FC<SettingsSectionProps> = ({
   />
 );
 
+export const LabelWidthSection: React.FC<SettingsSectionProps> = ({
+  setProp,
+  props,
+}) => (
+  <SliderControl
+    value={props.labelWidth ?? FORM_LABEL_WIDTH}
+    onChange={(value) => setProp((p: any) => (p.labelWidth = value))}
+    label="Label width (widgets with Left labels)"
+    min={40}
+    max={400}
+    step={8}
+  />
+);
+
 interface AlignmentSectionProps extends SettingsSectionProps {
   flexDirection: string;
 }
@@ -910,6 +925,7 @@ export const UI_PRESETS: Record<
     width: string;
     height: string;
     padding: number[];
+    pageMargins: boolean;
     customStyles: Record<string, any>;
     background: PresetColor;
     color: PresetColor;
@@ -919,6 +935,7 @@ export const UI_PRESETS: Record<
     width: '100%',
     height: '100dvh',
     padding: [0, 0, 0, 0],
+    pageMargins: false,
     customStyles: {},
     background: PRESET_DARK_BACKGROUND,
     color: PRESET_LIGHT_TEXT,
@@ -927,14 +944,8 @@ export const UI_PRESETS: Record<
     width: '100%',
     height: 'auto',
     padding: [0, 0, 0, 0],
-    customStyles: {
-      '@media (min-width: 601px) and (max-width: 900px)': {
-        padding: '0px 16px',
-      },
-      '@media (max-width: 600px)': {
-        padding: '0px 8px',
-      },
-    },
+    pageMargins: true,
+    customStyles: {},
     background: PRESET_DARK_BACKGROUND,
     color: PRESET_LIGHT_TEXT,
   },
@@ -967,6 +978,7 @@ export const UIPresetSection: React.FC<PresetSectionProps> = ({
       p.width = preset.width;
       p.height = preset.height;
       p.padding = [...preset.padding];
+      p.pageMargins = preset.pageMargins;
       p.customStyles = { ...preset.customStyles };
       p.background = { ...preset.background };
       p.color = { ...preset.color };

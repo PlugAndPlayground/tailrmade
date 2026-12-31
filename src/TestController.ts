@@ -34,14 +34,51 @@ import { AIBackend } from './services/AIBackend';
 import { createTokenInput } from './text/nodeInputs';
 import PPGroup from './classes/groups/GroupClass';
 import { pendingAppRun } from './services/appExecution';
+import { TransformersWorkerClient } from './nodes/transformers/TransformersWorkerClient';
 import {
   GetReplaySettings,
   ReplayProgress,
   ReplayService,
   ReplayStep,
 } from './services/ReplayService';
+import { isSharedNode } from './utils/sharedNodes';
+import { getPreset } from './presets/presets';
+import { insertPreset } from './presets/insertPreset';
+import {
+  readWidgetValue,
+  WidgetView,
+  writeWidgetInputs,
+} from './nodes/widgets/widgetEdits';
 
 export default class TestController {
+  // a widget edit as the viewer makes it, in `view` when given
+  applyWidgetEdit(
+    node: PPNode,
+    socketName: string,
+    value: unknown,
+    view?: WidgetView,
+  ) {
+    return writeWidgetInputs(node, { [socketName]: value }, view);
+  }
+
+  readWidgetValue(node: PPNode, socketName: string, view?: WidgetView) {
+    return readWidgetValue(node, socketName, view);
+  }
+
+  isSharedNode(node: PPNode): boolean {
+    return isSharedNode(node);
+  }
+
+  // Makes the Transformers.js worker report no WebGPU adapter, as headless
+  // Chrome does on CI, also on machines that have a GPU.
+  simulateMissingWebGPU(reason = 'simulated: no graphics adapter') {
+    return TransformersWorkerClient.get().simulateWebGPU({
+      available: false,
+      adapter: '',
+      reason,
+    });
+  }
+
   isLoadedAppRunning(): boolean {
     return !pendingAppRun.get() && PPGraph.currentGraph.graphConfiguredAndReady;
   }
@@ -362,6 +399,17 @@ export default class TestController {
 
   getGraph(): PPGraph {
     return PPGraph.currentGraph;
+  }
+
+  // adds the preset with this key as node search does, at position
+  async insertPreset(
+    key: string,
+    position: PIXI.PointData = { x: 0, y: 0 },
+    fromSocket?: Socket,
+  ): Promise<PPNode[]> {
+    const preset = getPreset(key);
+    if (!preset) throw new Error(`No preset ${key}`);
+    return insertPreset(this.getGraph(), preset, position, fromSocket);
   }
 
   async deleteAllGraphs(): Promise<void> {

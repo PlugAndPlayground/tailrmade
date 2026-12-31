@@ -11,6 +11,7 @@ export const CONSEQUENCE = {
   changesYourData: 'Can change your data',
   reachesYourComputer: 'Can reach your computer',
   revealsYouVisited: 'Can reveal your visit',
+  recordsYou: 'Can see or hear you',
 } as const;
 
 export type Consequence = (typeof CONSEQUENCE)[keyof typeof CONSEQUENCE];
@@ -245,6 +246,16 @@ export function getImageSourceRisks(
   return [];
 }
 
+export function isRemoteImageSource(source: unknown): boolean {
+  return getImageSourceRisks(source, false).length > 0;
+}
+
+// For nodes that normally receive image data from another node. A remote
+// address is only loaded when the review could list it: one that arrives
+// while the app runs could carry app data to any site.
+export const UNLISTED_IMAGE_ADDRESS =
+  'An image address from another site only loads when it is set on this node directly. Load it with an Image node and connect that instead.';
+
 export class NavigationRisk extends NodeRisk {
   readonly kind = 'navigation';
   readonly severity: RiskSeverity;
@@ -263,6 +274,68 @@ export class NavigationRisk extends NodeRisk {
     this.description = this.resolved
       ? 'Can open a new tab to the site below.'
       : 'Can open a new tab. Anything in the address reaches that site.';
+    this.consequences = this.resolved
+      ? [CONSEQUENCE.revealsYouVisited]
+      : [CONSEQUENCE.sendsDataOut];
+  }
+}
+
+// Models are fetched from Hugging Face by id. The id is all that is sent, so a
+// known one only reveals the visit; one chosen while running could carry app
+// data in its name.
+export const HUGGING_FACE_HOST = 'huggingface.co';
+
+export class ModelDownloadRisk extends NodeRisk {
+  readonly kind = 'model-download';
+  readonly title = 'Download AI models';
+  readonly severity: RiskSeverity;
+  readonly description: string;
+  readonly consequences: readonly Consequence[];
+  readonly resolved: boolean;
+
+  // `size` is a label such as "3.1 GB", known once the model was inspected.
+  constructor(modelId?: string, size?: string) {
+    const model = modelId?.trim();
+    super(
+      model
+        ? `${HUGGING_FACE_HOST}/${model}${size ? ` · ${size}` : ''}`
+        : undefined,
+    );
+    this.resolved = !!model;
+    this.severity = this.resolved ? 'info' : 'warning';
+    this.description = this.resolved
+      ? 'Downloads the model below once and keeps it on this computer. Hugging Face sees your IP address.'
+      : 'Downloads a model chosen while running. Anything in its name reaches Hugging Face.';
+    this.consequences = this.resolved
+      ? [CONSEQUENCE.revealsYouVisited]
+      : [CONSEQUENCE.sendsDataOut];
+  }
+}
+
+// Every atproto node shares this card. Accounts are looked up and read from
+// the servers that host them: the AppView, the DID directory and the account's
+// own PDS. Search and the live stream are Bluesky services. Only public data is
+// read and nothing else is sent, so a known account or service only reveals
+// the visit. An account or search chosen while running reaches the servers
+// that answer it.
+export class AtprotoReadRisk extends NodeRisk {
+  readonly kind = 'atproto-read';
+  readonly title = 'Read public atproto data';
+  readonly severity: RiskSeverity;
+  readonly description: string;
+  readonly consequences: readonly Consequence[];
+  readonly resolved: boolean;
+
+  // an account (handle or DID), or else the Bluesky service that is read
+  constructor(account?: unknown, service?: string) {
+    const text = typeof account === 'string' ? account.trim() : '';
+    const name = text.startsWith('did:') ? text : text.replace(/^@/, '');
+    super(name ? (name.startsWith('did:') ? name : `@${name}`) : service);
+    this.resolved = !!(name || service);
+    this.severity = this.resolved ? 'info' : 'warning';
+    this.description = this.resolved
+      ? 'Reads public data from Bluesky and the servers that host the accounts below. They see your IP address and what is read.'
+      : 'Reads public atproto data for an account or search chosen while running. Bluesky and the server that holds the account, which can be any site, see what is asked for.';
     this.consequences = this.resolved
       ? [CONSEQUENCE.revealsYouVisited]
       : [CONSEQUENCE.sendsDataOut];
@@ -342,6 +415,25 @@ export class AIUsageRisk extends NodeRisk {
         ? `Can send prompts and images to ${destination}. May incur charges on your provider account.`
         : `Can send prompts and images to ${destination}. Uses your AI allowance.`;
   }
+}
+
+// Browsers grant the camera and microphone to Tailrmade as a whole, not per
+// app, so once allowed for one app every other app gets them without asking.
+// The review is the only place a shared app's use of them shows up.
+export class CameraRisk extends NodeRisk {
+  readonly kind = 'camera';
+  readonly title = 'Use your camera';
+  readonly description =
+    'Can see and take pictures through your camera once you switch it on. If your browser already allows Tailrmade to use it, it will not ask again.';
+  readonly consequences = [CONSEQUENCE.recordsYou] as const;
+}
+
+export class MicrophoneRisk extends NodeRisk {
+  readonly kind = 'microphone';
+  readonly title = 'Use your microphone';
+  readonly description =
+    'Can listen through your microphone once you switch it on. If your browser already allows Tailrmade to use it, it will not ask again.';
+  readonly consequences = [CONSEQUENCE.recordsYou] as const;
 }
 
 export interface RiskSource {

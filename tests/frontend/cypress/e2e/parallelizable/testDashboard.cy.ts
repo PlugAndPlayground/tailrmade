@@ -521,7 +521,10 @@ describe('Test dashboard', () => {
       }
     });
 
-    cy.get('[data-cy="vertical-toolbox"]').should('be.visible');
+    // not the whole toolbox: its scrolling list is taller than a narrow
+    // panel, so its center - where Cypress tests visibility - is clipped
+    // and lands on the dashboard behind it. The first tool is always shown.
+    cy.get('[data-cy="tool-vertical-container"]').should('be.visible');
 
     cy.get('[data-cy="tool-vertical-container"]').click({ force: true });
     cy.get('[data-cy="tool-text"]').click({ force: true });
@@ -542,11 +545,21 @@ describe('Test dashboard', () => {
     cy.get(`[data-cy="widget of NODE_${existingNodeId}"]`).should('be.visible');
 
     // the surface scrolls down to the widget that was just added, which can
-    // leave the text widget clipped above the panel's visible area
+    // leave the text widget clipped above the panel's visible area. Not
+    // 'be.visible': the new widget is selected, and its chip sits on top of
+    // the text widget right above it, which Cypress counts as hidden
     getDashboardText('Hello world')
       .closest('[data-cy="static-text"]')
       .scrollIntoView()
-      .should('be.visible');
+      .should(($text) => {
+        const text = $text[0].getBoundingClientRect();
+        const panel = $text
+          .closest('[data-cy="dashboard"]')[0]
+          .getBoundingClientRect();
+        expect(text.height).to.be.greaterThan(0);
+        expect(text.top).to.be.at.least(panel.top);
+        expect(text.bottom).to.be.at.most(panel.bottom);
+      });
   });
 
   // it('Moves widgets up and down using keyboard shortcuts', () => {

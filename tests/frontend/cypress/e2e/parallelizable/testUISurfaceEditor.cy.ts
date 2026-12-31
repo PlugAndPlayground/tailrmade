@@ -21,7 +21,7 @@ describe('UI page editing in the dashboard', () => {
     openNewGraph();
     doWithTestController(async (testController) => {
       await testController.addNode('UISurfaceNode', 'ui-surface-1', 600, 0);
-      await testController.addNode('Label', 'test-label-1', -200, 0);
+      await testController.addNode('Text', 'test-label-1', -200, 0);
       await testController.waitForPendingExecution();
       testController.setShowUnsavedChangesWarning(false);
     });
@@ -157,7 +157,7 @@ describe('UI page editing in the dashboard', () => {
     // its own: an empty surface renders with no area, so "can a pointer reach
     // the content" would have nothing to reach and would hold either way
     doWithTestController(async (testController) => {
-      await testController.addNode('Label', 'test-label-2', -200, 900);
+      await testController.addNode('Text', 'test-label-2', -200, 900);
       await testController.waitForPendingExecution();
       await testController.connectNodesByID(
         'test-label-2',
@@ -267,5 +267,50 @@ describe('UI page editing in the dashboard', () => {
       await testController.waitForPendingExecution();
     });
     cy.get('[data-cy="surface-locked-banner"]').should('not.exist');
+  });
+
+  it('double-clicking a UI template placement dives into the template page; breadcrumb navigates back', () => {
+    doWithTestController(async (testController) => {
+      await testController.addNode('UITemplate', 'tmpl', -1500, 1400);
+      await testController.addNode('UISurfaceNode', 'tmpl-sf', 400, 1400);
+      await testController.connectNodesByID('tmpl-sf', 'tmpl', 'ReactUI', 'UI');
+      await testController.addNode('Text', 'tmpl-label', -200, 1400);
+      await testController.connectNodesByID('tmpl-label', 'tmpl-sf', 'ReactUI');
+      await testController.addNode('PlaceTemplate', 'tmpl-place', 800, 1400);
+      const place = testController.getNodeByID('tmpl-place');
+      place.setInputData(
+        'Template',
+        testController.getNodeByID('tmpl').nodeName,
+      );
+      place.updateTemplateSockets();
+      await place.executeOptimizedChain();
+      await testController.connectNodesByID(
+        'tmpl-place',
+        'ui-surface-1',
+        'ReactUI',
+      );
+      await testController.waitForPendingExecution();
+    });
+
+    cy.get('[data-cy="dashboard"] [data-cy="widget of NODE_tmpl-place"]')
+      .filter(':visible')
+      .first()
+      .dblclick({ force: true });
+
+    // the editor now shows the template's body page
+    cy.get('[data-cy="surface-crumb-ui-surface-1"]').should('exist');
+    cy.get('[data-cy="surface-crumb-tmpl-sf"]').should('exist');
+    cy.get('[data-cy="dashboard"] [data-cy="widget of NODE_tmpl-label"]')
+      .filter(':visible')
+      .should('exist');
+    cy.get(
+      '[data-cy="dashboard"] [data-cy="widget of NODE_tmpl-place"]',
+    ).should('not.exist');
+
+    cy.get('[data-cy="surface-crumb-ui-surface-1"]').click({ force: true });
+    cy.get('[data-cy="surface-crumb-tmpl-sf"]').should('not.exist');
+    cy.get('[data-cy="dashboard"] [data-cy="widget of NODE_tmpl-place"]')
+      .filter(':visible')
+      .should('exist');
   });
 });

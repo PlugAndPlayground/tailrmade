@@ -50,7 +50,7 @@ export class SpreadsheetToTable extends TypeConversionNode {
     const sheetName = input.Sheet || workbook?.SheetNames?.[0];
     const sheet = workbook?.Sheets?.[sheetName];
     output['JSON Array'] = sheet
-      ? rawSheetToTable(sheet, input['Header Row'])
+      ? await rawSheetToTable(sheet, input['Header Row'])
       : [];
   }
 }

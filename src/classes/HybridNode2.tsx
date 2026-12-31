@@ -40,7 +40,8 @@ import {
 } from '../utils/nodeInteractivity';
 import { TouchPanHandoff } from '../utils/touchGestures';
 import { DeferredReactTypeInterface } from '../nodes/datatypes/deferredHtmlType';
-import { uniqueId } from 'lodash';
+import uniqueId from 'lodash/uniqueId';
+import { WidgetWidthContext } from '../utils/widgetWidthContext';
 const backgroundColor = TRgba.fromString(COLOR_WHITE);
 
 export const defaultHybridProps: WidgetProps = {
@@ -829,26 +830,31 @@ const DynamicWidgetContainerHybridNodeInner: React.FunctionComponent<
         setShowDashboard(newState.dashboard.visible);
       },
     );
-    const myRenderID = uniqueId();
-    props.property.dashboardRenderFunctions[myRenderID] = () => {
-      setDummyExecutionVar(Math.random());
-    };
     return () => {
       InterfaceController.removeListener(listenerId);
-      delete props.property.dashboardRenderFunctions[myRenderID];
     };
   }, []);
 
+  // A widget in a template placement renders from a snapshot its owner hands
+  // it, so the shared node running has nothing to tell it - and that node runs
+  // once per row, which would re-render every mounted row for every row.
+  const followsSharedNode = props.templateInstance === undefined;
   useEffect(() => {
-    const executionListener = () => {
+    if (!followsSharedNode) {
+      return;
+    }
+    const rerender = () => {
       setDummyExecutionVar(Math.random());
     };
-    props.property.addExecutionListener(executionListener);
+    const myRenderID = uniqueId();
+    props.property.dashboardRenderFunctions[myRenderID] = rerender;
+    props.property.addExecutionListener(rerender);
 
     return () => {
-      props.property.removeExecutionListener(executionListener);
+      delete props.property.dashboardRenderFunctions[myRenderID];
+      props.property.removeExecutionListener(rerender);
     };
-  }, [props.property]);
+  }, [props.property, followsSharedNode]);
 
   return (
     <Box
@@ -871,25 +877,31 @@ const DynamicWidgetContainerHybridNodeInner: React.FunctionComponent<
       >
         <HybridNodeErrorBoundary node={props.property}>
           {allowed ? (
-            <props.property.getWidgetContent
-              {...widgetInputProps}
-              index={props.index}
-              id={props.property.id}
-              selected={props.property.selected}
-              isOnlySelected={PPGraph.currentGraph.selection.isOnlySelectedNode(
-                props.property,
-              )}
-              node={props.property}
-              isInteractionEnabled={props.property.isInteractionEnabled()}
-              inDashboard={true}
-              isEditMode={props.isEditMode}
-              isSurfacePreview={props.isSurfacePreview}
-              dataCyId={`${props.property.id}-dashboard${props.isSurfacePreview ? '-preview' : ''}`}
-              disabled={props.disabled}
-              showDashboard={showDashboard}
-              width={props.width}
-              height={props.height}
-            />
+            // the frame of an Above or Left label reads this to tell a widget
+            // that hugs its content from one with a set width
+            <WidgetWidthContext.Provider value={props.width}>
+              <props.property.getWidgetContent
+                {...widgetInputProps}
+                index={props.index}
+                id={props.property.id}
+                selected={props.property.selected}
+                isOnlySelected={PPGraph.currentGraph.selection.isOnlySelectedNode(
+                  props.property,
+                )}
+                node={props.property}
+                isInteractionEnabled={props.property.isInteractionEnabled()}
+                inDashboard={true}
+                isEditMode={props.isEditMode}
+                isSurfacePreview={props.isSurfacePreview}
+                templateInstance={props.templateInstance}
+                reactUIProps={props.reactUIProps}
+                dataCyId={`${props.property.id}-dashboard${props.isSurfacePreview ? '-preview' : ''}`}
+                disabled={props.disabled}
+                showDashboard={showDashboard}
+                width={props.width}
+                height={props.height}
+              />
+            </WidgetWidthContext.Provider>
           ) : (
             <PausedWidget name={props.property.getName()} />
           )}

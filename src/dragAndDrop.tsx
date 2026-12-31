@@ -154,7 +154,7 @@ export const handleFileDrop = async (
             ? await Table2.convertArrayBufferToTableInput(
                 await response.arrayBuffer(),
               )
-            : readRawWorkbook(await response.arrayBuffer());
+            : await readRawWorkbook(await response.arrayBuffer());
           break;
 
         case 'parquet':
