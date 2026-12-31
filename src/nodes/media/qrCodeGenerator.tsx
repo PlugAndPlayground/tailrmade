@@ -98,14 +98,11 @@ It uses the [qrcode](https://github.com/soldair/node-qrcode) library.`;
     return [IMPORT_NAME];
   }
 
-  // Image is only ever made here, so an Image node wired to it loads nothing
-  // from the web
+  // Lets the app review look at the image itself: a code made here is a data:
+  // URL, so an Image node wired to it loads nothing from the web
   public getStaticOutputData(name: string): StaticValue {
-    if (name !== qrImageName) return UNKNOWN_STATIC_VALUE;
-    const value = this.getOutputData(qrImageName);
-    return typeof value === 'string' &&
-      (value === '' || value.startsWith('data:image/'))
-      ? { known: true, value }
+    return name === qrImageName
+      ? { known: true, value: this.getOutputData(name) }
       : UNKNOWN_STATIC_VALUE;
   }
 

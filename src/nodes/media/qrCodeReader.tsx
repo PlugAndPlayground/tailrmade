@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useSyncExternalStore } from 'react';
+import React, { useSyncExternalStore } from 'react';
 import { Box, Typography } from '@mui/material';
 import { ErrorBoundary } from 'react-error-boundary';
 import ErrorFallback from '../../components/ErrorFallback';
@@ -36,6 +36,7 @@ import {
 } from './codeReading';
 import { LivePush } from './livePush';
 import { mediaDetails } from './mediaHelpers';
+import { useStreamVideo } from './useStreamVideo';
 import { ViewStore } from './viewStore';
 
 const IMPORT_NAME = 'zxing-wasm@3.1.9/reader';
@@ -524,14 +525,7 @@ const QRCodeReaderView: React.FC<HybridWidgetContentProps<QRCodeReader>> = ({
 }) => {
   const view = useSyncExternalStore(node.view.subscribe, node.view.getState);
   const { stream, image, width, height, corners, text, status } = view;
-  const videoRef = useRef<HTMLVideoElement>(null);
-
-  useEffect(() => {
-    const video = videoRef.current;
-    if (!video) return;
-    if (video.srcObject !== (stream ?? null)) video.srcObject = stream ?? null;
-    if (stream) video.play().catch(() => {});
-  }, [stream]);
+  const videoRef = useStreamVideo(stream);
 
   const shown = statusText(view);
   const fill = {
