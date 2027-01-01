@@ -244,12 +244,19 @@ describe('QR code and barcode reader', () => {
       await tc.addNode('Webcam', 'cam', 0, 0);
       await tc.addNode('QRCodeReader', 'reader', 400, 0);
       await tc.connectNodesByID('cam', 'reader', 'Stream', 'Stream');
+      // on an app page the inputs are handed on, which a stream has to survive
+      await tc.addNode('UISurfaceNode', 'page', 800, 0);
+      await tc.callAITool('set_surface_layout', {
+        node_id: 'page',
+        layout: { direction: 'column', children: [{ widget: 'reader' }] },
+      });
       tc.setNodeInputValue('cam', 'Active', true);
       await tc.executeNodeByID('cam');
     });
     shouldWithTestController((tc) => {
       expect(details(tc, 'reader').status).to.equal('scanning');
       expect(details(tc, 'reader').width).to.be.greaterThan(0);
+      expect(tc.doesNodeHaveError('reader')).to.equal(false);
     }, DOWNLOAD_TIMEOUT);
     doWithTestController((tc) => tc.removeNode('reader'));
     cy.get('[data-cy="code-reader-hidden-video"]').should('not.exist');
