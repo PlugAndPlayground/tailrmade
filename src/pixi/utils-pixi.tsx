@@ -21,6 +21,7 @@ import {
   roundNumber,
 } from '../utils/utils';
 import { InputParser } from '../utils/inputParser';
+import { initWireNavigation } from '../utils/wireNavigation';
 import { isStackLayout } from '../utils/stackLayout';
 import { SerializedNode } from '../utils/interfaces';
 import { VISIBILITY_ACTION } from '../utils/constants_shared';
@@ -284,6 +285,53 @@ export const areNodesOnScreen = (nodes: PPNode[]): boolean => {
     bounds.right <= bottomRight.x &&
     bounds.bottom <= bottomRight.y
   );
+};
+
+const REVEAL_MARGIN_PX = 80;
+
+// How far to shift a span on screen to bring it into the view. A span larger
+// than the view only has to fill it
+const getRevealShift = (
+  start: number,
+  size: number,
+  viewStart: number,
+  viewEnd: number,
+): number => {
+  const clampStart = (margin: number) => {
+    const first = viewStart + margin;
+    const last = viewEnd - margin - size;
+    return Math.min(
+      Math.max(start, Math.min(first, last)),
+      Math.max(first, last),
+    );
+  };
+  return clampStart(0) === start ? 0 : clampStart(REVEAL_MARGIN_PX) - start;
+};
+
+// Pans just far enough to show the node, at the current zoom. The view stays
+// put when the node is already in it
+export const panToReveal = (node: PPNode): void => {
+  const viewport = PPGraph.currentGraph.viewport;
+  const scale = PPGraph.currentGraph.viewportScaleX;
+  const { left, right } = getVisibleCanvasBounds();
+  const bounds = getNodesBounds([node]);
+  const topLeft = viewport.toScreen(bounds.x, bounds.y);
+  const shiftX = getRevealShift(topLeft.x, bounds.width * scale, left, right);
+  const shiftY = getRevealShift(
+    topLeft.y,
+    bounds.height * scale,
+    0,
+    viewport.screenHeight,
+  );
+  if (shiftX !== 0 || shiftY !== 0) {
+    smoothMoveViewport(
+      new PIXI.Point(
+        viewport.center.x - shiftX / scale,
+        viewport.center.y - shiftY / scale,
+      ),
+      undefined,
+    );
+  }
 };
 
 export const ensureVisible = async (
@@ -589,6 +637,8 @@ export const createPixiApp = (
 
       void loadGraph(getURLParameters());
     });
+
+    initWireNavigation(viewport.current);
 
     // register key events
     window.addEventListener('keydown', InterfaceController.keysDown);
