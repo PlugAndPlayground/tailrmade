@@ -29,6 +29,7 @@ import { pushOutputs } from './livePush';
 import { MediaRecording } from './mediaRecording';
 import { isProblem, mediaDetails } from './mediaHelpers';
 import { mediaBodyGrabThroughSx } from './mediaStatusOverlay';
+import { isAudioOnlyStream } from './mediaWiring';
 import { ViewStore } from './viewStore';
 import {
   RECORDING_FORMATS,
@@ -109,9 +110,9 @@ export class Recorder extends HybridNode2 {
   }
 
   public getDocs(): string {
-    return `Wire **Stream** from Webcam into **Video stream**, **Stream** from Microphone into **Audio stream**, or both for a video with sound. Then trigger **Start** and **Stop**, or use the button on the node.
+    return `**Use it to** turn a live camera or microphone into a file. Wire **Stream** from Webcam into **Video stream**, **Stream** from Microphone into **Audio stream**, or both for a video with sound. Then trigger **Start** and **Stop**, or use the button on the node.
 
-- **Resource ID** is the finished recording, the same kind of value a dropped file has. Wire it into Video player, Audio player or Audio samples.
+- **Resource ID** is the finished recording, the same kind of value a dropped file has. Wire it into Video player, Video frames, Audio player or Audio samples. Connecting a live Stream to one of those that only take files adds a Record node by itself.
 - **Download**, the arrow beside the button, saves the last recording to your computer.
 - **Done** counts up after each recording is saved and the nodes wired to it have run, so it can trigger the next step.
 - **Details** has the status and a message to show, and the finished recording's name, duration in seconds and format, such as video/mp4 or audio/webm. Its status is one of idle, recording, saving, unsupported or error.
@@ -147,6 +148,15 @@ Recordings stay in the browser of whoever made them. A shared app doesn't carry 
 
   public getDefaultNodeHeight(): number {
     return Math.max(this.getMinNodeHeight(), 120);
+  }
+
+  // a sound belongs in Audio stream, also when it's wired in by itself
+  public getSocketForNewConnection(socket: PPSocket): PPSocket | undefined {
+    return socket.isOutput() && socket.dataType instanceof MediaStreamType
+      ? this.getInputSocketByName(
+          isAudioOnlyStream(socket) ? recordAudioName : recordVideoName,
+        )
+      : super.getSocketForNewConnection(socket);
   }
 
   protected getDefaultIO(): PPSocket[] {

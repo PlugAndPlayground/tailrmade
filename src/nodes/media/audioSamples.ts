@@ -76,7 +76,7 @@ export class AudioSamples extends PPNode {
   }
 
   public getDocs(): string {
-    return `Reads the sound of a file stored in this browser: a recording from **Record**, or an audio or video file you dropped in.
+    return `**Use it to** take a sound apart into numbers, for speech-to-text or for drawing it. It reads the sound of a file stored in this browser: a recording from **Record**, or an audio or video file you dropped in. Wiring a live **Stream** in puts a **Record** node in between, as it reads files only.
 
 - **Samples** is a Float32Array of values from -1 to 1. With **Mono** off it's an array with one Float32Array per channel.
 - **Waveform** is ${WAVEFORM_BARS} values from 0 to 1, the loudest point of each part from start to end, for drawing the sound. Use it instead of Samples in a custom function, which can't read a Float32Array unless Main Thread is on.

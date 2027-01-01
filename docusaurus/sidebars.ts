@@ -79,6 +79,11 @@ const sidebars: SidebarsConfig = {
         },
         {
           type: 'doc',
+          id: 'media',
+          label: 'Work with video and sound',
+        },
+        {
+          type: 'doc',
           id: 'access-apis',
           label: 'Access APIs',
         },

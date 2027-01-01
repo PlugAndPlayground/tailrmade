@@ -171,6 +171,22 @@ export const VIDEO_WITH_SOUND_EXTENSIONS = [
   'webm',
 ];
 
+/** What Video player and Video frames offer in their file list. */
+export const VIDEO_FILE_EXTENSIONS = [
+  '3gp',
+  'avi',
+  'flv',
+  'mov',
+  'mkv',
+  'm4v',
+  'mp4',
+  'ogg',
+  'qt',
+  'swf',
+  'webm',
+  'wmv',
+];
+
 export type AudioSource =
   | { kind: 'none' }
   // playable as it is: a data or object url, a file on Tailrmade's own site

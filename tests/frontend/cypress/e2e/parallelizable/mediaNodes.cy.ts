@@ -167,8 +167,8 @@ describe('Webcam node', () => {
             (socket) => socket.visible && socket.name !== 'ReactUI',
           )
           .map((socket) => socket.name);
-      expect(visible('cam')).to.deep.equal(['Texture', 'Image']);
-      expect(visible('mic')).to.deep.equal(['Level']);
+      expect(visible('cam')).to.deep.equal(['Stream', 'Image']);
+      expect(visible('mic')).to.deep.equal(['Stream', 'Level']);
     });
   });
 
@@ -192,7 +192,9 @@ describe('Webcam node', () => {
     doWithTestController(async (tc) => {
       const graphApp = tc.getGraph().app;
       const Container = graphApp.stage.constructor;
-      const cameraTexture = (tc.getNodeByID('cam') as any).graphicsTexture;
+      const cameraTexture = (tc.getNodeByID('cam') as any).picture
+        .graphicsTexture;
+      expect(cameraTexture).to.exist;
       const pictureAt = async () => {
         const container = new Container();
         await tc

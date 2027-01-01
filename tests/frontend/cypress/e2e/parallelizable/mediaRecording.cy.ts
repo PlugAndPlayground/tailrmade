@@ -201,17 +201,11 @@ describe('Record node', () => {
     turnOn('Microphone', 'mic', 400);
     doWithTestController(async (tc) => {
       await tc.addNode('Recorder', 'rec', 800, 0);
-      // on screen: Video player reads the file only while it's drawn
       await tc.addNode('Video', 'video', 400, 0);
       await tc.addNode('AudioSamples', 'decode', 800, 400);
       await tc.connectNodesByID('cam', 'rec', 'Stream', 'Video stream');
       await tc.connectNodesByID('mic', 'rec', 'Stream', 'Audio stream');
-      await tc.connectNodesByID(
-        'rec',
-        'video',
-        'Resource ID',
-        'Local resource ID',
-      );
+      await tc.connectNodesByID('rec', 'video', 'Resource ID', 'Source');
       await tc.connectNodesByID('rec', 'decode', 'Resource ID', 'Resource ID');
     });
     doWithTestController((tc) => tc.setNodeInputValue('rec', 'Format', 'WebM'));
@@ -223,7 +217,7 @@ describe('Record node', () => {
     shouldWithTestController((tc) => {
       const details = tc.getNodeOutputValue('video', 'Details');
       expect(details.duration).to.be.within(1.5, 6);
-      expect(details.videoWidth).to.be.greaterThan(0);
+      expect(details.width).to.be.greaterThan(0);
       expect(
         tc
           .getNodeOutputValue('decode', 'Samples')
@@ -541,11 +535,13 @@ describe('Media node sockets', () => {
   it('show only the result, with status in a hidden Details', () => {
     doWithTestController(async (tc) => {
       const shown = {
-        Webcam: ['Texture', 'Image'],
-        Microphone: ['Level'],
+        Webcam: ['Stream', 'Image'],
+        Microphone: ['Stream', 'Level'],
         Recorder: ['Resource ID'],
         AudioSamples: ['Samples'],
         AudioPlayer: [],
+        Video: ['Image'],
+        VideoFrames: ['Images'],
       };
       for (const [type, expected] of Object.entries(shown)) {
         const node = await tc.addNode(type, type, 0, 0);

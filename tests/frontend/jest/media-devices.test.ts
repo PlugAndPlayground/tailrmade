@@ -20,12 +20,16 @@ import {
 } from '../../../src/nodes/media/mediaHelpers';
 import { LivePush } from '../../../src/nodes/media/livePush';
 import { AbstractType } from '../../../src/nodes/datatypes/abstractType';
+import { MediaSourceType } from '../../../src/nodes/datatypes/mediaSourceType';
 import { MediaStreamType } from '../../../src/nodes/datatypes/mediaStreamType';
 import {
   CONSEQUENCE,
   CameraRisk,
   MicrophoneRisk,
 } from '../../../src/classes/NodeRisk';
+
+// a file input's widget loads the whole app
+jest.mock('../../../src/widgets', () => ({ FileBrowserWidget: () => null }));
 
 // --- fakes -------------------------------------------------------------------
 
@@ -449,6 +453,15 @@ describe('MediaStreamType', () => {
   it('shows Live or Off instead of a value', () => {
     expect(type.getComment(new FakeMediaStream())).toBe('Live');
     expect(type.getComment(undefined)).toBe('Off');
+  });
+});
+
+describe('MediaSourceType', () => {
+  it('shares a stream in a snapshot, and keeps a file ID', () => {
+    const type = new MediaSourceType();
+    const stream = new FakeMediaStream();
+    expect(type.snapshot(stream)).toBe(stream);
+    expect(type.snapshot('clip.mp4-12')).toBe('clip.mp4-12');
   });
 });
 

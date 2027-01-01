@@ -29,9 +29,16 @@ import { FileType } from '../datatypes/fileType';
 import { JSONType } from '../datatypes/jsonType';
 import { NumberType } from '../datatypes/numberType';
 import { TriggerType } from '../datatypes/triggerType';
+import { DetailsOutput } from './detailsOutput';
 import { LivePush, pushOutputs } from './livePush';
-import { mediaDetails } from './mediaHelpers';
+import {
+  mediaDetails,
+  playerMessage,
+  PlayerState,
+  playerStatus,
+} from './mediaHelpers';
 import { mediaBodyGrabThroughSx } from './mediaStatusOverlay';
+import { wantsMediaFile } from './mediaWiring';
 import { ViewStore } from './viewStore';
 import {
   AUDIO_FILE_EXTENSIONS,
@@ -41,6 +48,7 @@ import {
   VIDEO_WITH_SOUND_EXTENSIONS,
 } from './recordingHelpers';
 import { StoredResourceWait } from './storedResource';
+import { TapToPlay } from './tapToPlay';
 
 export const audioSourceName = 'Source';
 const autoplayName = 'Autoplay';
@@ -49,6 +57,7 @@ const volumeName = 'Volume';
 const playName = 'Play';
 const stopName = 'Stop';
 const positionOutputName = 'Position (s)';
+const resourceOutputName = 'Resource ID';
 const doneOutputName = 'Done';
 const detailsOutputName = 'Details';
 
@@ -59,37 +68,15 @@ const POSITION_OUTPUT_MS = 1000 / 30;
 export const UNLISTED_AUDIO_ADDRESS =
   'An audio address from another site only plays when it is set on this node directly, so the app review can list it.';
 
-interface AudioPlayerView {
-  playing: boolean;
-  position: number;
-  duration: number;
-  loading: boolean;
-  // autoplay rules hold sound back until the page is clicked once
-  blocked: boolean;
-  error?: string;
+interface AudioPlayerView extends PlayerState {
   title?: string;
 }
 
-type AudioPlayerStatus =
-  'idle' | 'loading' | 'playing' | 'paused' | 'blocked' | 'error';
-
-const statusOf = (view: AudioPlayerView): AudioPlayerStatus => {
-  if (view.error) return 'error';
-  if (view.blocked) return 'blocked';
-  if (view.loading) return 'loading';
-  if (view.playing) return 'playing';
-  return view.position > 0 && view.position < view.duration ? 'paused' : 'idle';
-};
-
 const describePlayer = (view: AudioPlayerView) =>
-  mediaDetails(
-    statusOf(view),
-    view.error ?? (view.blocked ? 'Click anywhere to allow sound.' : undefined),
-    {
-      name: view.title ?? null,
-      duration: Math.round(view.duration * 1000) / 1000,
-    },
-  );
+  mediaDetails(playerStatus(view), playerMessage(view), {
+    name: view.title ?? null,
+    duration: Math.round(view.duration * 1000) / 1000,
+  });
 
 const SILENT: AudioPlayerView = {
   playing: false,
@@ -109,10 +96,11 @@ export class AudioPlayer extends HybridNode2 {
   private loadGeneration = 0;
   private stored = new StoredResourceWait();
   private positionPush = new LivePush(this, [positionOutputName]);
-  private retryOnTap?: () => void;
+  private tap = new TapToPlay();
   private positionTimer?: number;
-  private stateTimer?: number;
-  private publishedState = JSON.stringify(describePlayer(SILENT));
+  private details = new DetailsOutput(this, detailsOutputName, () =>
+    describePlayer(this.view.state),
+  );
   private doneCount = 0;
 
   public getName(): string {
@@ -124,10 +112,11 @@ export class AudioPlayer extends HybridNode2 {
   }
 
   public getDocs(): string {
-    return `Plays what is wired or typed into **Source**: the **Resource ID** of a recording from Record, a file stored in this browser (drop one onto the canvas), or the address of an audio file.
+    return `**Use it to** listen to a sound. It plays what is wired or typed into **Source**: the **Resource ID** of a recording from Record, a file stored in this browser (drop one onto the canvas), or the address of an audio file. Wiring a live **Stream** in puts a **Record** node in between, as it plays files only.
 
 - **Play** and **Stop** are triggers. With **Autoplay** on, each new sound starts by itself.
 - **Position (s)** follows the playback about 30 times a second, for a playhead or a line drawn along with the sound.
+- **Resource ID** is the file it plays, for Audio samples or another player. It's empty for an address.
 - **Done** counts up each time the sound finishes, so it can trigger the next step.
 - **Details** has the status and a message to show, and the sound's name and duration in seconds. Its status is one of idle, loading, playing, paused, blocked or error.
 
@@ -165,6 +154,13 @@ An address on another site has to be typed into this node, so the app review can
 
   getPreferredInputSocketName(): string {
     return audioSourceName;
+  }
+
+  // a wire from Audio samples or another player, dropped on the node
+  public getSocketForNewConnection(socket: PPSocket): PPSocket | undefined {
+    return wantsMediaFile(socket)
+      ? this.getOutputSocketByName(resourceOutputName)
+      : super.getSocketForNewConnection(socket);
   }
 
   protected getDefaultIO(): PPSocket[] {
@@ -212,6 +208,14 @@ An address on another site has to be typed into this node, so the app review can
         0,
         false,
       ),
+      // passes on the file it plays, for the nodes that take a file apart
+      new PPSocket(
+        SOCKET_TYPE.OUT,
+        resourceOutputName,
+        new FileType(),
+        '',
+        false,
+      ),
       // counts up each time playback finishes, so a trigger input fires
       new PPSocket(
         SOCKET_TYPE.OUT,
@@ -250,23 +254,7 @@ An address on another site has to be typed into this node, so the app review can
 
   private updateView(change: Partial<AudioPlayerView>): void {
     this.view.update(change);
-    this.publishState();
-  }
-
-  // Status and Details follow the view. Loading a sound passes through a few
-  // states at once, so only the one it settles on goes out.
-  private publishState(): void {
-    if (this.stateTimer !== undefined || this.destroyed) return;
-    this.stateTimer = window.setTimeout(() => {
-      this.stateTimer = undefined;
-      if (this.destroyed) return;
-      const details = describePlayer(this.view.state);
-      const state = JSON.stringify(details);
-      if (state === this.publishedState) return;
-      this.publishedState = state;
-      this.setOutputData(detailsOutputName, details);
-      pushOutputs(this, [detailsOutputName]);
-    });
+    this.details.publish();
   }
 
   // the element lives on the node, not in the widget: the widget can be
@@ -360,6 +348,8 @@ An address on another site has to be typed into this node, so the app review can
     output: Record<string, unknown>,
   ): Promise<void> {
     await super.onExecute(input, output);
+    const source = classifyAudioSource(input[audioSourceName], isSameOrigin);
+    output[resourceOutputName] = source.kind === 'resource' ? source.id : '';
     const audio = this.audio;
     audio.loop = Boolean(input[loopName]);
     audio.volume = Math.min(1, Math.max(0, Number(input[volumeName] ?? 1)));
@@ -471,23 +461,14 @@ An address on another site has to be typed into this node, so the app review can
       if ((error as Error).name === 'NotAllowedError') {
         // retried from the click on the node, or any click on the page
         this.updateView({ blocked: true });
-        this.cancelRetry();
-        this.retryOnTap = () => {
-          this.cancelRetry();
+        this.tap.wait(() => {
           if (this.view.state.blocked) void this.play();
-        };
-        document.addEventListener('click', this.retryOnTap, true);
+        });
       } else if ((error as Error).name !== 'AbortError') {
         console.error(error);
       }
     }
   };
-
-  private cancelRetry(): void {
-    if (!this.retryOnTap) return;
-    document.removeEventListener('click', this.retryOnTap, true);
-    this.retryOnTap = undefined;
-  }
 
   pause = (): void => {
     this.audioElement?.pause();
@@ -497,7 +478,7 @@ An address on another site has to be typed into this node, so the app review can
     if (!this.audioElement) return;
     this.audioElement.pause();
     this.audioElement.currentTime = 0;
-    this.cancelRetry();
+    this.tap.cancel();
     this.updateView({ blocked: false });
     this.outputPosition();
     pushOutputs(this, [positionOutputName]);
@@ -514,9 +495,9 @@ An address on another site has to be typed into this node, so the app review can
     super.onRemoved();
     this.loadGeneration += 1;
     window.clearInterval(this.positionTimer);
-    window.clearTimeout(this.stateTimer);
+    this.details.dispose();
     this.stored.cancel();
-    this.cancelRetry();
+    this.tap.cancel();
     this.resolveReady?.();
     if (this.audioElement) {
       this.audioElement.pause();

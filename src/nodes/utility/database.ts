@@ -19,9 +19,9 @@ import { ArrayType } from '../datatypes/arrayType';
 import { FileType } from '../datatypes/fileType';
 import { StringType } from '../datatypes/stringType';
 import { TriggerType } from '../datatypes/triggerType';
-import { inputResourceIdSocketName } from '../../nodes/draw/video';
 import { DynamicImport } from '../../utils/dynamicImport';
 
+export const inputResourceIdSocketName = 'Local resource ID';
 const inputResourceURLSocketName = 'Resource URL';
 export const sqlQuerySocketName = 'SQL query';
 const reloadResourceSocketName = 'Reload resource';

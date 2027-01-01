@@ -18,8 +18,10 @@ import {
   getFileExtension,
   getDashboardHorizontalBounds,
 } from './utils/utils';
-import { inputResourceIdSocketName } from './nodes/draw/video';
-import { sqlQuerySocketName } from './nodes/utility/database';
+import {
+  inputResourceIdSocketName as databaseInputResourceIdSocketName,
+  sqlQuerySocketName,
+} from './nodes/utility/database';
 import { Table2, tableDataInputName } from './nodes/table/table2';
 import { readRawWorkbook } from './utils/rawSpreadsheet';
 import InterfaceController, { ListenEvent } from './InterfaceController';
@@ -34,7 +36,11 @@ import { TRgba } from './utils/color';
 import { inputResourceIdSocketName as pdfInputResourceIdSocketName } from './nodes/pdf/PDF';
 import { imageOutputName } from './nodes/image/image';
 import { audioSourceName } from './nodes/media/audioPlayer';
-import { AUDIO_FILE_EXTENSIONS } from './nodes/media/recordingHelpers';
+import {
+  AUDIO_FILE_EXTENSIONS,
+  VIDEO_FILE_EXTENSIONS,
+} from './nodes/media/recordingHelpers';
+import { videoSourceName } from './nodes/media/videoPlayer';
 
 export const SUPPORTED_FILE_EXTENSIONS = {
   graph: ['tmapp', 'ppgraph'],
@@ -44,20 +50,7 @@ export const SUPPORTED_FILE_EXTENSIONS = {
   code: ['htm', 'html', 'json', 'js', 'jsx', 'ts', 'tsx', 'xml'],
   image: ['jpg', 'jpeg', 'png'],
   svg: ['svg'],
-  video: [
-    '3gp',
-    'avi',
-    'flv',
-    'mov',
-    'mkv',
-    'm4v',
-    'mp4',
-    'ogg',
-    'qt',
-    'swf',
-    'webm',
-    'wmv',
-  ],
+  video: VIDEO_FILE_EXTENSIONS,
   // ogg and webm stay videos above: either may hold a picture
   audio: AUDIO_FILE_EXTENSIONS,
   database: ['db', 'db3', 's3db', 'sl3', 'sqlite', 'sqlite3', 'pxshow'],
@@ -305,9 +298,7 @@ export const handleFileDrop = async (
               newNode = await PPGraph.currentGraph.addNewNode('Video', {
                 nodePosX,
                 nodePosY,
-                defaultArguments: {
-                  [inputResourceIdSocketName]: data,
-                },
+                defaultArguments: { [videoSourceName]: data },
               });
             }
             break;
@@ -334,7 +325,7 @@ export const handleFileDrop = async (
                 nodePosX,
                 nodePosY,
                 defaultArguments: {
-                  [inputResourceIdSocketName]: data,
+                  [databaseInputResourceIdSocketName]: data,
                   [sqlQuerySocketName]: sqlQuery,
                 },
               });
