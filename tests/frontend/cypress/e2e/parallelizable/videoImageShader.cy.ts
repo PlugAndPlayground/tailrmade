@@ -42,14 +42,14 @@ describe('Video frames in Draw image shader', () => {
       expect(Array.from(pixel.data)).to.deep.equal([25, 200, 70, 255]);
     });
 
-  it('renders when added from Video Frame and after undo and redo', () => {
+  it('renders when added from Video player and after undo and redo', () => {
     doWithTestController(async (tc) => {
       const video = await tc.addNode('video', 'video');
-      video.setOutputData('Frame', frame);
+      video.setOutputData('Image', frame);
       await tc
         .getGraph()
         .perform_action_addConnectedNode(
-          video.getOutputSocketByName('Frame'),
+          video.getOutputSocketByName('Image'),
           'imageshader',
           'shader',
         );
@@ -68,7 +68,7 @@ describe('Video frames in Draw image shader', () => {
   it('binds a custom sampler on a backwards drag after a render with no image', () => {
     doWithTestController(async (tc) => {
       const video = await tc.addNode('video', 'video');
-      video.setOutputData('Frame', frame);
+      video.setOutputData('Image', frame);
       await tc.addNode('imageshader', 'shader');
       const fragment = tc.getNodeInputValue('shader', 'WebGL Fragment');
       tc.setNodeInputValue(
@@ -89,7 +89,7 @@ describe('Video frames in Draw image shader', () => {
       await tc
         .getGraph()
         .socketMouseUp(
-          tc.getOutputSocketByIDandName('video', 'Frame'),
+          tc.getOutputSocketByIDandName('video', 'Image'),
           {} as FederatedPointerEvent,
         );
     });
@@ -101,11 +101,28 @@ describe('Video frames in Draw image shader', () => {
       await tc.addNode('video', 'video');
       await tc.addNode('make', 'make');
       await tc.addNode('imageshader', 'shader');
-      await tc.connectNodesByID('video', 'make', 'Frame');
+      await tc.connectNodesByID('video', 'make', 'Image');
       await tc.connectNodesByID('make', 'shader', 'JSON', 'Images');
-      await tc.loadStringifiedGraph(JSON.stringify(tc.getGraph().serialize()));
+      // as saved before Video player's Frame output was called Image
+      const saved = JSON.parse(JSON.stringify(tc.getGraph().serialize()));
+      const rename = (name: string) => name.replace(/^Image\b/, 'Frame');
+      for (const node of saved.nodes) {
+        if (node.id === 'shader') continue;
+        if (node.id === 'video') delete node.version;
+        for (const socket of node.socketArray) {
+          socket.name = rename(socket.name);
+        }
+      }
+      for (const link of saved.links) {
+        link.sourceSocketName = rename(link.sourceSocketName);
+        if (link.targetNodeId === 'make') {
+          link.targetSocketName = rename(link.targetSocketName);
+        }
+      }
+      await tc.loadStringifiedGraph(JSON.stringify(saved));
       const video = tc.getNodeByID('video');
-      video.setOutputData('Frame', frame);
+      expect(video.getOutputSocketByName('Frame')).to.equal(undefined);
+      video.setOutputData('Image', frame);
       await video.executeChildren();
       expect(tc.getNodeInputValue('make', 'Frame - Override Name')).to.equal(
         '',

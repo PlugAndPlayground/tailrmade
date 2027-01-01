@@ -55,6 +55,7 @@ Sockets have specific data types that define what kind of data they can handle:
 | `html`          | HTML content                               | `<div>Hello World</div>`       |
 | `image`         | Image data                                 | PNG/JPG data                   |
 | `json`          | JSON data                                  | `{"name": "value"}`            |
+| `mediaStream`   | Live camera or microphone, never saved     | A Webcam that is on            |
 | `number`        | Numeric value                              | `42` or `3.14`                 |
 | `string`        | Text value                                 | `"Hello World"`                |
 | `trigger`       | Activation signal                          | Used to trigger node execution |
@@ -69,6 +70,8 @@ _tailrmade_ attempts to automatically convert between compatible data types when
 - `number` to `string`: `42` → `"42"`
 - `string` to `number`: `"42"` → `42` (if string contains a valid number)
 - `boolean` to `number`: `true` → `1`, `false` → `0`
+
+Some connections need a step in between. _tailrmade_ then adds the node for that step when you connect the two sockets, for example **Record** between a live camera and a node that needs a video file.
 
 When a conversion isn't possible, you may need to use specific converter nodes.
 

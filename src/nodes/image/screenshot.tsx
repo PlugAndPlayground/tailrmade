@@ -108,7 +108,13 @@ export class Screenshot extends PPNode {
         false,
       ),
       new Socket(SOCKET_TYPE.OUT, imageOutputName, new ImageType()),
-      new Socket(SOCKET_TYPE.OUT, detailsOutputName, new JSONType()),
+      new Socket(
+        SOCKET_TYPE.OUT,
+        detailsOutputName,
+        new JSONType(),
+        undefined,
+        false,
+      ),
     ];
   }
 

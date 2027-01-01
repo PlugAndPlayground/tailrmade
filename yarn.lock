@@ -5964,6 +5964,29 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@types/dom-mediacapture-transform@npm:^0.1.11":
+  version: 0.1.12
+  resolution: "@types/dom-mediacapture-transform@npm:0.1.12"
+  dependencies:
+    "@types/dom-webcodecs": "npm:*"
+  checksum: 10/30bd6e71d2094e8ef4aca4ed2c25ce6b751ed0a0b954881cd59a9c34b3159b572a4a0cc21b554d4b2e003092cbb8783a5bb3f7d69a2aa2ad3b17a755f051fd04
+  languageName: node
+  linkType: hard
+
+"@types/dom-webcodecs@npm:*":
+  version: 0.1.19
+  resolution: "@types/dom-webcodecs@npm:0.1.19"
+  checksum: 10/196724993dbde852e20e7d22699c6818ddb646b8b689d1d71c5d9f52e3493b08828c2f83c20b77601db0a1f1c91d181acd5834b609b0755e3e0fdfd928a1f053
+  languageName: node
+  linkType: hard
+
+"@types/dom-webcodecs@npm:0.1.13":
+  version: 0.1.13
+  resolution: "@types/dom-webcodecs@npm:0.1.13"
+  checksum: 10/99cb227416725efd4b22175ef18988ae3fc728480fe6ed2192777d7dba52d18af540b4df49fcfa3cf73753d1dcf9d5399b089702bde215d78679284848b078f7
+  languageName: node
+  linkType: hard
+
 "@types/earcut@npm:^3.0.0":
   version: 3.0.0
   resolution: "@types/earcut@npm:3.0.0"
@@ -13321,6 +13344,16 @@ __metadata:
   languageName: node
   linkType: hard
 
+"mediabunny@npm:^1.66.8":
+  version: 1.66.8
+  resolution: "mediabunny@npm:1.66.8"
+  dependencies:
+    "@types/dom-mediacapture-transform": "npm:^0.1.11"
+    "@types/dom-webcodecs": "npm:0.1.13"
+  checksum: 10/ec41c05d6756fecd3202418321c033e9876ead9ee1696789fe6b2c3c1f2b496a850fa7f48b70555f9f8fac186c9c92c64b7426787c7b566a8d87d038bcda2d1b
+  languageName: node
+  linkType: hard
+
 "memfs@npm:^4.68.2":
   version: 4.80.0
   resolution: "memfs@npm:4.80.0"
@@ -16964,6 +16997,7 @@ __metadata:
     maplibre-gl: "npm:^6.22.0"
     marked: "npm:^18.1.1"
     match-sorter: "npm:^8.3.0"
+    mediabunny: "npm:^1.66.8"
     mini-css-extract-plugin: "npm:^2.10.2"
     monaco-editor: "npm:^0.58.0"
     monaco-editor-webpack-plugin: "npm:^7.1.1"

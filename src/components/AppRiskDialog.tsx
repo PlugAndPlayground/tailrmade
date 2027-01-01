@@ -30,6 +30,7 @@ import OpenInNewIcon from '@mui/icons-material/OpenInNew';
 import ComputerIcon from '@mui/icons-material/Computer';
 import VideocamOutlinedIcon from '@mui/icons-material/VideocamOutlined';
 import MicNoneOutlinedIcon from '@mui/icons-material/MicNoneOutlined';
+import VolumeUpOutlinedIcon from '@mui/icons-material/VolumeUpOutlined';
 import StorageIcon from '@mui/icons-material/Storage';
 import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
 import CloudOutlinedIcon from '@mui/icons-material/CloudOutlined';
@@ -89,6 +90,9 @@ const actionIcons: Record<string, typeof InfoOutlinedIcon> = {
   'storage-write': EditNoteIcon,
   'ai-usage': AutoAwesomeIcon,
   'atproto-read': CloudOutlinedIcon,
+  camera: VideocamOutlinedIcon,
+  microphone: MicNoneOutlinedIcon,
+  'external-audio': VolumeUpOutlinedIcon,
 };
 
 type AccessStyle = {
@@ -626,6 +630,7 @@ const DESTINATION_KINDS = new Set([
   'navigation',
   'api-key',
   'external-image',
+  'external-audio',
   'dynamic-image',
   'external-html',
   'storage-read',

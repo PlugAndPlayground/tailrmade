@@ -272,7 +272,10 @@ export default abstract class HybridNode2 extends PPNode implements Layoutable {
 
   public async onNodeAdded(source: TNodeSource): Promise<void> {
     await super.onNodeAdded(source);
-    this.createContainerComponent();
+    // a redraw while the line above ran may have made it already; a second one
+    // would leave the first on the page for good
+    if (this.container) this.forceRerender();
+    else this.createContainerComponent();
     if (this.shouldFocusWhenNew() && source === NODE_SOURCE.NEW) {
       setTimeout(() => {
         if (!this.destroyed) {
@@ -678,11 +681,23 @@ export default abstract class HybridNode2 extends PPNode implements Layoutable {
     }
   }
 
+  /** The input as it is now, for the page to render from. */
+  private snapshotInput(
+    input: Record<string, unknown>,
+  ): Record<string, unknown> {
+    return Object.fromEntries(
+      this.inputSocketArray.map(({ name, dataType }) => [
+        name,
+        dataType.snapshot(input[name]),
+      ]),
+    );
+  }
+
   protected async onExecute(input: any, output: any): Promise<void> {
     await super.onExecute(input, output);
 
     if (this.getOutputSocketByName(SOCKET_NAME_DASHBOARD_CONTENT)?.hasLink()) {
-      const reactUIProps = structuredClone(input);
+      const reactUIProps = this.snapshotInput(input);
       const ReactUI: DeferredReactTypeInterface = {
         renderFunction: (props) =>
           this.getDashboardWrapper({
