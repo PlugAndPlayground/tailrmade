@@ -4,6 +4,8 @@ import {
   dragFromAtoB,
   openNewGraph,
 } from '../helpers';
+import { LeftDrawerView } from '../../../../../src/utils/constants';
+import { VISIBILITY_ACTION } from '../../../../../src/utils/constants_shared';
 
 // The user can work next to the AI: once they move the canvas the AI leaves
 // their view, selection and keyboard focus alone.
@@ -62,6 +64,39 @@ describe('Working next to the AI', () => {
     cy.get('[data-cy="ai-follow-toggle"]').should('not.exist');
   });
 
+  it('stops a camera move that is under way when Follow is switched off', () => {
+    let center: { x: number; y: number };
+    const clickToggle = (tc) =>
+      tc
+        .getGraph()
+        .app.canvas.ownerDocument.querySelector('[data-cy="ai-follow-toggle"]')
+        .click();
+    doWithTestController((tc) => {
+      tc.beginAIAgentTurn();
+      tc.showSpinner('AI agent working');
+    });
+    cy.get('[data-cy="ai-follow-toggle"]').should('have.text', 'Following');
+    doWithTestController(async (tc) => {
+      await addConstant(tc, 'ai-node-1', 9000);
+      // clicked in the page, as a Cypress click could come after the animation
+      expect(tc.getGraph().viewport.plugins.get('animate')).to.exist;
+      clickToggle(tc);
+      center = getCenter(tc);
+      expect(center.x).to.be.lessThan(8000);
+    });
+    cy.wait(1000);
+    doWithTestController(async (tc) => {
+      expect(getCenter(tc)).to.deep.eq(center);
+      // remembered for the next run
+      await tc.finishAIAgentTurn();
+      tc.beginAIAgentTurn();
+    });
+    cy.get('[data-cy="ai-follow-toggle"]').should('have.text', 'Follow');
+    cy.get('[data-cy="ai-follow-toggle"]').click();
+    cy.get('[data-cy="ai-follow-toggle"]').should('have.text', 'Following');
+    doWithTestController((tc) => tc.finishAIAgentTurn());
+  });
+
   it('keeps following when a node is clicked, but not when it is dragged', () => {
     doWithTestController(async (tc) => {
       await tc.addNode('Add', 'mine', 0, 0);
@@ -102,6 +137,40 @@ describe('Working next to the AI', () => {
       ]);
       await tc.finishAIAgentTurn();
     });
+  });
+
+  it('leaves the focus in another field when a request completes', () => {
+    const replies: (() => void)[] = [];
+    // not for the request that names the conversation afterwards
+    let holdReply = true;
+    cy.intercept('POST', '**/ai/request', async (request) => {
+      if (holdReply) {
+        await new Promise<void>((resolve) => replies.push(resolve));
+      }
+      request.reply({
+        content: [{ type: 'text', text: 'All done' }],
+        stop_reason: 'end_turn',
+      });
+    });
+    const searchField = 'input[placeholder="Search conversations"]:visible';
+    doWithTestController((tc) => {
+      tc.toggleLeftSideDrawer(VISIBILITY_ACTION.OPEN, LeftDrawerView.AI);
+    });
+
+    cy.get('[data-cy="AI Message Text Field"] textarea:visible')
+      .should('be.enabled')
+      .type('Say hello{enter}');
+    cy.wrap(replies).should('have.length.at.least', 1);
+    cy.get(searchField).click();
+    cy.then(() => {
+      holdReply = false;
+      replies.forEach((reply) => reply());
+    });
+    cy.contains('All done').should('exist');
+    cy.get('[data-cy="AI Message Stop"]').should('not.exist');
+    // time for a late focus call to do its harm
+    cy.wait(300);
+    cy.get(searchField).should('be.focused');
   });
 
   it('does not open the editor of a node the AI adds', () => {

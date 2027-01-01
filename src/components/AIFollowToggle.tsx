@@ -7,6 +7,7 @@ import {
   setFollowingAI,
   subscribeToAIFollow,
 } from '../services/AIFollow';
+import { stopFollowingAI } from '../pixi/utils-pixi';
 import { userPreferencesStore } from './userPreferencesStore';
 
 export const useAIFollowState = () =>
@@ -16,7 +17,11 @@ const AIFollowToggle: React.FC = () => {
   const { following } = useAIFollowState();
 
   const toggle = () => {
-    void setFollowingAI(!following);
+    if (following) {
+      stopFollowingAI();
+    } else {
+      void setFollowingAI(true);
+    }
     void userPreferencesStore.save({ aiFollow: !following });
   };
 
