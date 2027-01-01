@@ -135,8 +135,21 @@ const gapBetween = (
   bEnd: number,
 ) => Math.max(0, bStart - aEnd, aStart - bEnd);
 
+// macros and UI templates are drawn around the nodes they hold
+const isFrameAround = (
+  frame: PPNode,
+  frameBounds: PIXI.Rectangle,
+  bounds: PIXI.Rectangle,
+): boolean =>
+  frame.allowOverlap() &&
+  frameBounds.contains(
+    bounds.x + bounds.width / 2,
+    bounds.y + bounds.height / 2,
+  );
+
 // The nearest node in the arrow's direction, connected or not. Being out of
-// line counts double, so the node in the same row or column wins
+// line counts double, so the node in the same row or column wins. A frame and
+// the nodes in it overlap, so neither counts as next to the other
 const nearestInDirection = (
   node: PPNode,
   direction: ArrowDirection,
@@ -151,6 +164,9 @@ const nearestInDirection = (
       return;
     }
     const to = getNodesBounds([candidate]);
+    if (isFrameAround(candidate, to, from) || isFrameAround(node, from, to)) {
+      return;
+    }
     const along = horizontal
       ? to.x + to.width / 2 - (from.x + from.width / 2)
       : to.y + to.height / 2 - (from.y + from.height / 2);
@@ -243,6 +259,9 @@ const macrosCalledBy = (node: PPNode): PPNode[] =>
 
 // returns false when the node calls no macro, so Enter keeps its other uses
 export const enterCalledMacro = (caller: PPNode): boolean => {
+  if (!isGraphOwningKeyboard()) {
+    return false;
+  }
   const macros = macrosCalledBy(caller);
   goToOneOf(
     macros.map((macro) => ({ node: macro, detail: 'Macro' })),
@@ -320,7 +339,10 @@ export const ARROW_DIRECTIONS: Record<string, ArrowDirection> = {
 export const isGraphNavigationKey = (event: KeyboardEvent): boolean =>
   event.key === 'Enter' || ARROW_KEYS.includes(event.code);
 
-export const isGraphOwningKeyboard = (): boolean => graphClickedAfterDashboard;
+// a hidden dashboard can't be the one meant, even if it was clicked last
+export const isGraphOwningKeyboard = (): boolean =>
+  graphClickedAfterDashboard ||
+  !InterfaceController.getOverlayState().dashboard.visible;
 
 // node content, the UI and widgets like sliders use the arrow keys themselves
 const ARROW_KEY_OWNERS =
@@ -334,7 +356,12 @@ export const arrowsBelongToTarget = (event: KeyboardEvent): boolean =>
 // everything upstream/downstream like the node header's buttons. Shift+Enter
 // leaves a macro, plain Enter goes through node.onEnterKeyPressed
 export const handleGraphNavigationKey = (event: KeyboardEvent): boolean => {
-  if (InterfaceController.isInAppView() || event.metaKey || event.ctrlKey) {
+  if (
+    InterfaceController.isInAppView() ||
+    !isGraphOwningKeyboard() ||
+    event.metaKey ||
+    event.ctrlKey
+  ) {
     return false;
   }
   const selected = PPGraph.currentGraph.selection.selectedNodes;

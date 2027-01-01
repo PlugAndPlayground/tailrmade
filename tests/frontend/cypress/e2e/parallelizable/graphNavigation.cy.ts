@@ -1,6 +1,8 @@
+import { VISIBILITY_ACTION } from '../../../../../src/utils/constants_shared';
 import {
   closeBothDrawers,
   doWithTestController,
+  enterDashboardEditMode,
   openNewGraph,
   shouldWithTestController,
 } from '../helpers';
@@ -121,6 +123,25 @@ describe('graph navigation', () => {
     shouldSelect('MacroCall');
   });
 
+  it('moves between the nodes in a macro, past its frame', () => {
+    doWithTestController(async (controller) => {
+      await controller.addNode('Macro', 'Frame', 0, 3500);
+      await controller.addNode('Constant', 'InsideLeft', 250, 3600);
+      await controller.addNode('Constant', 'InsideRight', 600, 3600);
+      await controller.addNode('Constant', 'Outside', 1400, 3600);
+      controller.selectNodesById(['InsideLeft']);
+    });
+    cy.realPress('ArrowRight');
+    shouldSelect('InsideRight');
+    cy.realPress('ArrowLeft');
+    shouldSelect('InsideLeft');
+    select('Frame');
+    cy.realPress('ArrowRight');
+    shouldSelect('Outside');
+    cy.realPress('ArrowLeft');
+    shouldSelect('Frame');
+  });
+
   describe('selecting a branch', () => {
     const shouldSelectAll = (nodeIds: string[]) =>
       shouldWithTestController((controller) => {
@@ -172,6 +193,38 @@ describe('graph navigation', () => {
       shouldWithTestController((controller) => {
         expect(controller.getGraph().groupLayer.alpha).to.equal(1);
       });
+    });
+
+    it('does not dim for a short press or another shortcut', () => {
+      // sampled every frame, as a flash would be over before a check
+      const dimmed: boolean[] = [];
+      let sampling = true;
+      doWithTestController((controller) => {
+        const sample = () => {
+          dimmed.push(controller.getNodeByID('Loner').alpha < 1);
+          if (sampling) {
+            requestAnimationFrame(sample);
+          }
+        };
+        sample();
+      });
+      cy.window().then((win) => {
+        const press = (type: string, key: string) =>
+          win.dispatchEvent(
+            new win.KeyboardEvent(type, { key, altKey: true, bubbles: true }),
+          );
+        press('keydown', 'Alt');
+        press('keyup', 'Alt');
+        press('keydown', 'Alt');
+        press('keydown', 'q');
+      });
+      cy.wait(400);
+      cy.then(() => {
+        sampling = false;
+        expect(dimmed.length).to.be.greaterThan(3);
+        expect(dimmed).not.to.include(true);
+      });
+      releaseAlt();
     });
 
     it('walks the sources and targets of that node', () => {
@@ -376,6 +429,30 @@ describe('graph navigation', () => {
       cy.realPress('m');
       cy.realPress('2');
       cy.get('[data-cy="dashboard"]').should('not.be.visible');
+    });
+  });
+
+  // a group, as those run after the tests above; last, as this adds a UI page
+  // and opens the inspector
+  describe('next to the dashboard', () => {
+    it('leaves the keys to the dashboard once it was clicked', () => {
+      enterDashboardEditMode();
+      select('Middle');
+      cy.get('[data-cy="dashboard"]').realClick({ position: 'bottom' });
+      select('Middle');
+      cy.realPress('ArrowDown');
+      cy.realPress(['Alt', 'Shift', 'ArrowRight']);
+      // long enough for a move to have happened
+      cy.wait(300);
+      shouldSelect('Middle');
+      // hidden, it no longer keeps them
+      doWithTestController((controller) =>
+        controller.toggleDashboard(VISIBILITY_ACTION.CLOSE),
+      );
+      cy.get('[data-cy="dashboard"]').should('not.be.visible');
+      select('Middle');
+      cy.realPress('ArrowDown');
+      shouldSelect('Loner');
     });
   });
 });

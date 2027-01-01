@@ -22,6 +22,9 @@ import { getNodesBounds } from '../pixi/utils-pixi';
 // sources or targets. Releasing Alt ends it.
 
 const DIM_ALPHA = 0.2;
+// so Alt+drag and other Alt shortcuts don't flash the graph; Alt+Arrow
+// doesn't wait for it
+const HOLD_DELAY_MS = 150;
 
 type Column = 'sources' | 'origin' | 'targets';
 
@@ -38,6 +41,12 @@ type Focus = {
 };
 
 let focus: Focus | undefined;
+let holdTimer: ReturnType<typeof setTimeout> | undefined;
+
+const cancelHold = () => {
+  clearTimeout(holdTimer);
+  holdTimer = undefined;
+};
 
 const unique = (nodes: PPNode[]) => [...new Set(nodes)];
 
@@ -191,6 +200,7 @@ const startFocus = (origin: PPNode) => {
 };
 
 const endFocus = () => {
+  cancelHold();
   if (!focus) {
     return;
   }
@@ -257,9 +267,15 @@ const mayFocus = (event: KeyboardEvent) =>
 
 export const handleConnectionFocusKey = (event: KeyboardEvent): boolean => {
   if (event.key === 'Alt') {
-    const origin = selectedSingle();
-    if (!focus && !event.repeat && mayFocus(event) && origin) {
-      startFocus(origin);
+    if (!focus && !event.repeat && mayFocus(event) && selectedSingle()) {
+      cancelHold();
+      holdTimer = setTimeout(() => {
+        holdTimer = undefined;
+        const origin = selectedSingle();
+        if (!focus && origin) {
+          startFocus(origin);
+        }
+      }, HOLD_DELAY_MS);
     }
     return false;
   }
@@ -285,8 +301,18 @@ export const handleConnectionFocusKey = (event: KeyboardEvent): boolean => {
 };
 
 export const initConnectionFocus = (): void => {
+  // any other key makes it a shortcut; Alt+Arrow starts the focus itself
+  window.addEventListener(
+    'keydown',
+    (event) => {
+      if (event.key !== 'Alt') {
+        cancelHold();
+      }
+    },
+    true,
+  );
   window.addEventListener('keyup', (event) => {
-    if (event.key === 'Alt' && focus) {
+    if (event.key === 'Alt' && (focus || holdTimer !== undefined)) {
       // keeps Windows browsers from moving focus to their menu bar
       event.preventDefault();
       endFocus();
