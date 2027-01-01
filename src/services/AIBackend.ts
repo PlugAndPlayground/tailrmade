@@ -15,6 +15,8 @@ import { VISIBILITY_ACTION } from '../utils/constants_shared';
 import { downscaleImagesForAI } from '../utils/imageDownscale';
 import { getAINodesCompactList } from '../nodes/allNodes';
 import {
+  getAIAgentOptions,
+  getClaudeRefusal,
   parseAIProviderTurn,
   prepareAIProviderTurn,
   VISION_NOTE_PREFIX,
@@ -74,7 +76,8 @@ const LAYOUT_TOOL_NAMES = new Set([
 // How many times one run may show itself the app without being asked to.
 const MAX_AUTO_CAPTURES_PER_RUN = 4;
 
-// Images one turn may carry. The cross-turn history is pruned to the newest capture anyway.
+// Images one turn may carry. Earlier captures are pruned from the history,
+// except for Claude, which rejects edited history.
 const MAX_VISION_IMAGES_PER_TURN = 2;
 
 export { DEFAULT_MODEL, DEFAULT_MODEL_GEMINI } from './aiModels';
@@ -692,6 +695,7 @@ export class AIBackend {
           systemPrompt,
           maxTokens: max_tokens,
           tools,
+          options: getAIAgentOptions(provider, model),
           ...(state ? { state } : { messages }),
           ...(pendingToolResults ? { toolResults: pendingToolResults } : {}),
           ...(pendingMessage ? { message: pendingMessage } : {}),
@@ -752,6 +756,15 @@ export class AIBackend {
           toolCalls: (turnResponse.toolCalls || []).map((call) => call.name),
           usage,
         });
+
+        // A declined turn can hold partial text and unfinished tool calls.
+        // Discard both, but keep the record of what the run already did.
+        if (turnResponse.refusal) {
+          assistantMessage +=
+            (assistantMessage ? '\n\n' : '') + turnResponse.refusal;
+          applyAssistantText(assistantMessage);
+          break;
+        }
 
         const textDelta = turnResponse.text;
         if (textDelta) {
@@ -1103,6 +1116,7 @@ export class AIBackend {
 
       let assistantMessage = '';
       let stopReason: string | undefined;
+      let stopDetails: unknown;
       const usage = {
         input_tokens: 0,
         output_tokens: 0,
@@ -1160,6 +1174,7 @@ export class AIBackend {
           typeof event?.delta?.stop_reason === 'string'
         ) {
           stopReason = event.delta.stop_reason;
+          stopDetails = event.delta.stop_details;
         }
       };
       await requestAI({
@@ -1185,6 +1200,9 @@ export class AIBackend {
           error: 'AI request was cancelled',
         };
       }
+
+      const refusal = getClaudeRefusal(stopReason, stopDetails);
+      if (refusal) throw new AIRequestError(refusal, 422);
 
       const tokenUsage = this.buildConversationTokenUsage(
         usage.input_tokens,
@@ -1282,6 +1300,7 @@ export class AIBackend {
         onBackendError: (payload) => this.showTokenLimitToastIfNeeded(payload),
       });
       const turn = parseAIProviderTurn(provider, responseData, prepared.state);
+      if (turn.refusal) throw new AIRequestError(turn.refusal, 422);
       if (retainConvo) {
         conversation.push(
           {

@@ -6,6 +6,8 @@ export interface AIModelDefinition {
   label: string;
   generatesImages?: boolean;
   maxOutputTokens?: number;
+  // Reasoning effort for assistant turns; leave unset if the API rejects it.
+  agentEffort?: 'low' | 'medium' | 'high';
 }
 
 export interface AIProviderDefinition {
@@ -54,7 +56,7 @@ function extractGeminiResponseText(data: unknown): string {
   return joinTextParts(firstCandidate.content.parts);
 }
 
-export const DEFAULT_MODEL = 'claude-sonnet-5';
+export const DEFAULT_MODEL = 'claude-sonnet-5-6';
 export const DEFAULT_MODEL_GEMINI = 'gemini-3.8-flash';
 export const DEEPSEEK_V4_PRO_MODEL = 'deepseek-v4-pro';
 export const DEFAULT_MODEL_OPENAI = 'gpt-5.6-sol';
@@ -62,9 +64,13 @@ export const DEFAULT_MODEL_KIMI = 'kimi-k3';
 
 // Resolve saved selections without keeping superseded models in the menus.
 const MODEL_REPLACEMENTS: Readonly<Record<string, string>> = {
-  'claude-fable-5': 'claude-fable-5-1',
-  'claude-opus-4-8': 'claude-opus-5',
+  'claude-fable-5-1': 'claude-fable-5-2',
+  'claude-fable-5': 'claude-fable-5-2',
+  'claude-opus-5': 'claude-opus-5-6',
+  'claude-opus-4-8': 'claude-opus-5-6',
+  'claude-sonnet-5': DEFAULT_MODEL,
   'claude-sonnet-4-6': DEFAULT_MODEL,
+  'claude-haiku-4-5-20251001': 'claude-haiku-5-5',
   'deepseek-v4-flash': 'deepseek-flash',
   'gemini-3.7-flash': DEFAULT_MODEL_GEMINI,
   'gemini-3.6-flash': DEFAULT_MODEL_GEMINI,
@@ -94,10 +100,26 @@ export const AI_PROVIDERS: AIProviderDefinition[] = [
     supportsAgent: true,
     extractResponseText: extractContentResponseText,
     models: [
-      { value: 'claude-fable-5-1', label: 'Claude Fable 5.1' },
-      { value: 'claude-opus-5', label: 'Claude Opus 5' },
-      { value: DEFAULT_MODEL, label: 'Claude Sonnet 5' },
-      { value: 'claude-haiku-4-5-20251001', label: 'Claude Haiku 4.5' },
+      {
+        value: 'claude-fable-5-2',
+        label: 'Claude Fable 5.2',
+        agentEffort: 'medium',
+      },
+      {
+        value: 'claude-opus-5-6',
+        label: 'Claude Opus 5.6',
+        agentEffort: 'medium',
+      },
+      {
+        value: DEFAULT_MODEL,
+        label: 'Claude Sonnet 5.6',
+        agentEffort: 'medium',
+      },
+      {
+        value: 'claude-haiku-5-5',
+        label: 'Claude Haiku 5.5',
+        agentEffort: 'medium',
+      },
     ],
   },
   {

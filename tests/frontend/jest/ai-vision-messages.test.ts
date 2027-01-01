@@ -189,15 +189,15 @@ describe('prepareAIProviderTurn with a capture attached', () => {
     });
   });
 
-  it('keeps only the newest capture across turns', () => {
+  it('keeps only the newest capture across turns where history may be edited', () => {
     const first = prepareAIProviderTurn({
       ...baseRequest,
-      provider: 'claude',
+      provider: 'deepseek',
       attachments: [olderAttachment],
     } as any);
     const second = prepareAIProviderTurn({
       ...baseRequest,
-      provider: 'claude',
+      provider: 'deepseek',
       state: first.state,
     } as any);
 
@@ -213,6 +213,25 @@ describe('prepareAIProviderTurn with a capture attached', () => {
         source: { type: 'base64', media_type: 'image/webp', data: 'AAAA' },
       },
     ]);
+  });
+
+  it('sends Claude its earlier history unchanged when a new capture arrives', () => {
+    const first = prepareAIProviderTurn({
+      ...baseRequest,
+      provider: 'claude',
+      attachments: [olderAttachment],
+    } as any);
+    const before = JSON.parse(JSON.stringify(first.body.messages));
+    const second = prepareAIProviderTurn({
+      ...baseRequest,
+      provider: 'claude',
+      state: first.state,
+    } as any);
+
+    expect((second.body.messages as any[]).slice(0, before.length)).toEqual(
+      before,
+    );
+    expect(second.body.messages).toHaveLength(before.length + 1);
   });
 
   it('still sends a plain message when nothing is attached', () => {
