@@ -13,7 +13,11 @@ import throttle from 'lodash/throttle';
 import PPGraph from './../classes/GraphClass';
 import PPNode from './../classes/NodeClass';
 import InterfaceController, { ListenEvent } from './../InterfaceController';
-import { ensureVisible, zoomToFitNodes } from './../pixi/utils-pixi';
+import {
+  ensureVisible,
+  stopFollowingAI,
+  zoomToFitNodes,
+} from './../pixi/utils-pixi';
 import {
   getDrawerBackground,
   MAIN_COLOR,
@@ -156,6 +160,7 @@ ${(node as any)
             : node.id
         }
         onClick={(event) => {
+          stopFollowingAI();
           void ensureVisible([node]);
           setTimeout(() => {
             PPGraph.currentGraph.selection.drawSingleFocus(node);

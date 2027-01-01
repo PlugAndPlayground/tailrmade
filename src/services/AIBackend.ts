@@ -3,6 +3,7 @@ import PPGraph from '../classes/GraphClass';
 import InterfaceController, { ListenEvent } from '../InterfaceController';
 import { truncateStringForAIContext } from './contextTruncation';
 import { TailrmadeMCPServer } from './TailrmadeMCPServer';
+import { isFollowingAI, showAIWork } from './AIFollow';
 import {
   getAIAgentProvider,
   getAIModelDefinition,
@@ -542,6 +543,8 @@ export class AIBackend {
       message,
       selectedNodeIdsAtSendTime,
     );
+    // read before the first await, so it is the same selection as above
+    const selectedNodesContext = this.getSelectedNodesContext();
 
     const systemPrompt = await this.getConversationStartInstructions();
     if (!Object.hasOwn(this.conversations, conversationID)) {
@@ -550,7 +553,7 @@ export class AIBackend {
 
     const performActions = context.performActions !== false;
     let apiText = message;
-    apiText += this.getSelectedNodesContext();
+    apiText += selectedNodesContext;
     apiText += performActions
       ? '\n\nPerform actions: enabled. You may use mutation tools when the user asks you to change the graph.'
       : '\n\nPerform actions: disabled. Do not change the graph. Use inspection tools only and answer with guidance.';
@@ -581,7 +584,7 @@ export class AIBackend {
 
     const agentSpinnerLabel = 'AI agent working';
     InterfaceController.showSpinner(agentSpinnerLabel);
-    TailrmadeMCPServer.getInstance().beginAgentTurn();
+    TailrmadeMCPServer.getInstance().beginAgentTurn(selectedNodeIdsAtSendTime);
     const aiLog = startAILogRun();
     const abortController = new AbortController();
 
@@ -797,15 +800,25 @@ export class AIBackend {
           }
           const touchedSurfaceId = this.getTouchedSurfaceId(toolUse);
           if (touchedSurfaceId) {
-            if (!revealedDashboard) {
-              revealedDashboard = true;
-              InterfaceController.toggleShowDashboard(VISIBILITY_ACTION.OPEN);
+            // following again brings back a dashboard the user closed
+            if (!isFollowingAI()) {
+              revealedDashboard = false;
             }
-            // Always bring the surface currently being edited to the front, so
-            // with multiple surfaces the user watches the one being built.
-            if (!InterfaceController.showEmbeddedSurface(touchedSurfaceId)) {
-              InterfaceController.showSurface(touchedSurfaceId);
-            }
+            await showAIWork('dashboard', () => {
+              // it can be gone by the time the user follows again
+              if (!PPGraph.currentGraph.nodes[touchedSurfaceId]) {
+                return;
+              }
+              if (!revealedDashboard) {
+                revealedDashboard = true;
+                InterfaceController.toggleShowDashboard(VISIBILITY_ACTION.OPEN);
+              }
+              // Always bring the surface currently being edited to the front, so
+              // with multiple surfaces the user watches the one being built.
+              if (!InterfaceController.showEmbeddedSurface(touchedSurfaceId)) {
+                InterfaceController.showSurface(touchedSurfaceId);
+              }
+            });
           }
           // a check scoped to one section doesn't cover the whole graph
           if (
@@ -1404,10 +1417,8 @@ export class AIBackend {
   public async captureUIForAI(
     source: AIInspectSource,
   ): Promise<{ dataURL: string; structure: string }> {
-    const result = await TailrmadeMCPServer.getInstance().callTool(
-      'inspect_ui',
-      { source },
-    );
+    const result =
+      await TailrmadeMCPServer.getInstance().inspectUIForUser(source);
     const image = result.images?.[0];
     if (result.is_error || image === undefined) {
       throw new Error(result.content);

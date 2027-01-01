@@ -33,7 +33,7 @@ import {
 import { slugifyUINodeRoute } from '../../utils/surfaceTree';
 import type { UISurfaceNode } from '../../nodes/layout/uiSurface';
 import { useForceUpdateOn } from './hooks';
-import { ensureVisible } from '../../pixi/utils-pixi';
+import { ensureVisible, stopFollowingAI } from '../../pixi/utils-pixi';
 
 const getSurfaces = (): UISurfaceNode[] =>
   Object.values(PPGraph.currentGraph.nodes).filter(isSurfaceNode);
@@ -112,6 +112,7 @@ export const SurfaceListPanel: React.FC = () => {
   // re-clicking the row you're already viewing is a no-op that leaves edit mode
   // (and input focus) untouched so a second click can edit the name/route.
   const selectSurface = (surface: UISurfaceNode) => {
+    stopFollowingAI();
     InterfaceController.toggleShowDashboard(VISIBILITY_ACTION.OPEN);
     if (surface.id !== displayedId) {
       InterfaceController.toggleDashboardInEditMode(VISIBILITY_ACTION.CLOSE);
@@ -127,6 +128,7 @@ export const SurfaceListPanel: React.FC = () => {
   const toggleEditLayout = (surface: UISurfaceNode) => {
     const isEditingThisSurface =
       surface.id === displayedId && InterfaceController.isDashboardInEditMode;
+    stopFollowingAI();
     InterfaceController.toggleShowDashboard(VISIBILITY_ACTION.OPEN);
     if (isEditingThisSurface) {
       InterfaceController.toggleDashboardInEditMode(VISIBILITY_ACTION.CLOSE);

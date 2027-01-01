@@ -9,6 +9,7 @@ import {
 } from '@mui/material';
 import React from 'react';
 import PPGraph from '../../classes/GraphClass';
+import { stopFollowingAI } from '../../pixi/utils-pixi';
 import PPNode from '../../classes/NodeClass';
 import InterfaceController from '../../InterfaceController';
 import {
@@ -158,6 +159,7 @@ export const NodeContextMenu = (props) => {
       <MenuList dense>
         <MenuItem
           onClick={() => {
+            stopFollowingAI();
             props.zoomToFitNodes(PPGraph.currentGraph.selection.selectedNodes);
           }}
         >

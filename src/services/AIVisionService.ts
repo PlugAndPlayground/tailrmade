@@ -1,6 +1,7 @@
 import InterfaceController from '../InterfaceController';
 import { getCachedUserPreferences } from '../components/userPreferencesStore';
 import { CaptureSource, capture } from './CaptureService';
+import type PPNode from '../classes/NodeClass';
 import { waitForFrames } from '../utils/waitForFrames';
 import {
   AI_IMAGE_MAX_EDGE,
@@ -19,7 +20,7 @@ const CAPTURE_SOURCE_FOR: Record<AIInspectSource, CaptureSource> = {
 const NOTE_FOR: Record<AIInspectSource, string> = {
   dashboard: 'current dashboard state',
   graph: 'current graph wiring',
-  selection: 'currently selected nodes',
+  selection: 'selected nodes',
 };
 
 export const AI_VISION_MAX_BYTES = 500_000;
@@ -83,9 +84,13 @@ export const fitWithinByteCap = async (
 
 export const captureForAI = async (
   source: AIInspectSource,
+  selectedNodes?: PPNode[],
 ): Promise<AIVisionImage> => {
   await waitForRenderToSettle();
-  const result = await capture(CAPTURE_SOURCE_FOR[source]);
+  const result =
+    source === 'selection'
+      ? await capture(CAPTURE_SOURCE_FOR[source], { nodes: selectedNodes })
+      : await capture(CAPTURE_SOURCE_FOR[source]);
   return {
     source,
     note: NOTE_FOR[source],

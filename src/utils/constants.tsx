@@ -311,6 +311,8 @@ export const PIXI_TRANSPARENT_ALPHA = 0.001; // If an PIXI element has alpha set
 export const PIXI_OVERLAY_ALPHA = 0.2;
 
 export const NODE_SOURCE = {
+  // added by the AI while the user may be busy elsewhere, so it takes no focus
+  NEW_BY_AI: 'newByAI',
   NEW: 'New',
   NEWCONNECTED: 'NewConnected',
   SERIALIZED: 'Serialized',

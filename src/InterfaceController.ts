@@ -13,7 +13,11 @@ import {
 import PPGraph from './classes/GraphClass';
 import type { Tooltipable } from './components/Tooltip';
 import PPStorage from './PPStorage';
-import { zoomInOutViewport, zoomToFitNodes } from './pixi/utils-pixi';
+import {
+  stopFollowingAI,
+  zoomInOutViewport,
+  zoomToFitNodes,
+} from './pixi/utils-pixi';
 import { getDefaultDrawerState } from './utils/sessionStorageHandler';
 import {
   IGraphSearch,
@@ -442,10 +446,12 @@ export default class InterfaceController {
               e.preventDefault();
               break;
             case '=':
+              stopFollowingAI();
               zoomInOutViewport(true);
               e.preventDefault();
               break;
             case '-':
+              stopFollowingAI();
               zoomInOutViewport(false);
               e.preventDefault();
               break;
@@ -483,12 +489,15 @@ export default class InterfaceController {
       } else if (e.shiftKey) {
         switch (e.code) {
           case 'Digit0':
+            stopFollowingAI();
             PPGraph.currentGraph.viewport.setZoom(1, true);
             break;
           case 'Digit1':
+            stopFollowingAI();
             zoomToFitNodes();
             break;
           case 'Digit2':
+            stopFollowingAI();
             zoomToFitNodes(PPGraph.currentGraph.selection.selectedNodes);
             break;
           case 'KeyA':

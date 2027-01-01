@@ -817,7 +817,11 @@ const AIConversationEditor = ({
       console.error('Failed to send message: ', error);
     } finally {
       setIsLoading(false);
-      inputRef.current?.focus();
+      // the user may have moved on to another field or editor by now
+      const { activeElement } = document;
+      if (!activeElement || activeElement === document.body) {
+        inputRef.current?.focus();
+      }
     }
   };
 

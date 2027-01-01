@@ -21,6 +21,7 @@ import {
   roundNumber,
 } from '../utils/utils';
 import { InputParser } from '../utils/inputParser';
+import { pauseFollowingAI } from '../services/AIFollow';
 import { isStackLayout } from '../utils/stackLayout';
 import { SerializedNode } from '../utils/interfaces';
 import { VISIBILITY_ACTION } from '../utils/constants_shared';
@@ -187,10 +188,7 @@ const getBusiestCenter = (
 ): PIXI.Point => {
   const centers = nodes.map(
     (node) =>
-      new PIXI.Point(
-        node.x + node.nodeWidth / 2,
-        node.y + node.nodeHeight / 2,
-      ),
+      new PIXI.Point(node.x + node.nodeWidth / 2, node.y + node.nodeHeight / 2),
   );
   let busiest: PIXI.Point[] = [];
   centers.forEach((candidate) => {
@@ -244,6 +242,14 @@ export const frameGraphForStackLayout = (): void => {
 
   currentGraph.selection.drawRectanglesFromSelection();
   emitMoved();
+};
+
+// For when the user moves the view or a node. Also ends the AI's camera move, so
+// the two do not pull against each other.
+export const stopFollowingAI = (): void => {
+  if (pauseFollowingAI()) {
+    PPGraph.currentGraph.viewport.plugins.remove('animate');
+  }
 };
 
 export function smoothMoveViewport(
@@ -528,6 +534,15 @@ export const createPixiApp = (
     });
     viewport.current.addEventListener('moved-end', () => {
       InterfaceController.notifyListeners(ListenEvent.ViewportMoveEnded, true);
+    });
+
+    // the user moving the canvas themselves, unlike the 'moved' event, which
+    // also fires for camera moves made in code
+    ['drag-start', 'pinch-start', 'wheel-start', 'wheel-scroll'].forEach(
+      (event) => viewport.current.addEventListener(event, stopFollowingAI),
+    );
+    viewport.current.addEventListener('moved', (event) => {
+      if (event.type === 'mouse-edges') stopFollowingAI();
     });
 
     background.alpha = CANVAS_BACKGROUND_ALPHA;

@@ -33,6 +33,8 @@ export interface UserPreferences {
   aiAgentModel: string;
   /** let the AI assistant look at the app it is building (see AIVisionService) */
   aiAutoCapture: boolean;
+  /** move the view along with what the AI assistant works on (see AIFollow) */
+  aiFollow: boolean;
 }
 
 export interface TokenUsage {
@@ -84,5 +86,6 @@ export function getDefaultPreferences(uid: string): UserPreferences {
     graphSortDirection: true,
     aiAgentModel: DEFAULT_MODEL,
     aiAutoCapture: true,
+    aiFollow: true,
   };
 }

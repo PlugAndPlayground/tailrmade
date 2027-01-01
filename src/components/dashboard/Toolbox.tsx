@@ -20,7 +20,7 @@ import DashboardCustomizeIcon from '@mui/icons-material/DashboardCustomize';
 import PPGraph from './../../classes/GraphClass';
 import { addNodeWithPlacement } from './DashboardEditor';
 import { TRgba } from '../../utils/color';
-import { ensureVisible } from '../../pixi/utils-pixi';
+import { ensureVisible, stopFollowingAI } from '../../pixi/utils-pixi';
 import InterfaceController, { ListenEvent } from '../../InterfaceController';
 import { TRANSPARENT_COLOR } from '../../utils/themeColors';
 import { NodeListOptionType } from '../Search';
@@ -198,6 +198,7 @@ const LayoutableNodeButton: React.FC<LayoutableNodeButtonProps> = ({
     const nodeToJumpTo = PPGraph.currentGraph.nodes[id];
     if (nodeToJumpTo) {
       nodeToJumpTo.renderOutlineThrottled();
+      stopFollowingAI();
       void ensureVisible([nodeToJumpTo], false);
       PPGraph.currentGraph.selection.selectNodes([nodeToJumpTo], false);
     }

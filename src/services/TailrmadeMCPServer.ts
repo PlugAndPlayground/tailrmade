@@ -82,6 +82,13 @@ import {
   captureForAI,
   getDisplayedSurfaceNodeId,
 } from './AIVisionService';
+import {
+  endFollowingRun,
+  isFollowingAI,
+  showAIWork,
+  startFollowingRun,
+} from './AIFollow';
+import { getCachedUserPreferences } from '../components/userPreferencesStore';
 import { TriggerType } from '../nodes/datatypes/triggerType';
 
 export interface MCPToolDefinition {
@@ -385,8 +392,14 @@ export class TailrmadeMCPServer {
   // time; an AI turn and a replay running at once would mix their sources
   private caller: ToolCaller = AI_CALLER;
 
-  // The spot the turn's first add_node anchors to. Captured once (from the
-  // viewport centre) and reused for every subsequent add so deOverlap stacks
+  // Where the user was looking and what they had selected when they sent the
+  // request. They may move on and select other nodes while the AI works, which
+  // must change neither where it builds nor what it takes as selected.
+  private turnViewLocation: PIXI.Point | null = null;
+  private turnSelectedNodeIds: string[] | null = null;
+
+  // The spot the turn's first add_node anchors to. Captured once (from
+  // turnViewLocation) and reused for every subsequent add so deOverlap stacks
   // the turn's nodes into a consistent column
   private turnNodeAnchor: PIXI.Point | null = null;
 
@@ -402,7 +415,14 @@ export class TailrmadeMCPServer {
   private sectionRowStartX = 0;
   private sectionRowBottom = 0;
 
-  public beginAgentTurn(): void {
+  public beginAgentTurn(
+    selectedNodeIds = PPGraph.currentGraph.selection.selectedNodes.map(
+      (node) => node.id,
+    ),
+  ): void {
+    this.turnViewLocation = PPGraph.currentGraph.getDefaultNewNodeLocation();
+    this.turnSelectedNodeIds = selectedNodeIds;
+    startFollowingRun(getCachedUserPreferences().aiFollow !== false);
     this.turnCreatedNodeIds.clear();
     this.turnNodeAnchor = null;
     this.turnSectionNodeIds.clear();
@@ -410,6 +430,16 @@ export class TailrmadeMCPServer {
   }
 
   public async finishAgentTurn(): Promise<void> {
+    try {
+      await this.layOutTurn();
+    } finally {
+      this.turnViewLocation = null;
+      this.turnSelectedNodeIds = null;
+      endFollowingRun();
+    }
+  }
+
+  private async layOutTurn(): Promise<void> {
     const nodes = this.getExistingNodes(this.turnCreatedNodeIds);
     const sectionNodes = this.getExistingNodes(this.turnSectionNodeIds);
     this.turnCreatedNodeIds.clear();
@@ -436,7 +466,7 @@ export class TailrmadeMCPServer {
     this.lastSectionBounds = null;
     const allNodes = sectionNodes.concat(nodes);
     if (allNodes.length >= 1) {
-      zoomToFitNodes(allNodes);
+      await this.frame(allNodes);
     }
   }
 
@@ -473,11 +503,12 @@ export class TailrmadeMCPServer {
     moveNodesBy(block, 0, dy);
   }
 
-  // The turn's first node spawns at the viewport centre when there is room
+  // The turn's first node spawns where the user was looking when there is room
   // for a block there, otherwise below the existing graph, so new nodes never
   // fan out between the user's.
   private getFreeNodeAnchor(): PIXI.Point {
-    const anchor = PPGraph.currentGraph.getDefaultNewNodeLocation();
+    const anchor =
+      this.turnViewLocation ?? PPGraph.currentGraph.getDefaultNewNodeLocation();
     const { dx, dy } = findFreeStart(
       {
         minX: anchor.x,
@@ -643,7 +674,7 @@ export class TailrmadeMCPServer {
       {
         name: 'inspect_selected_nodes',
         description:
-          'Inspect the selected nodes and the links between them, with large socket data truncated.',
+          'Inspect the nodes the user had selected when they sent the request and the links between them, with large socket data truncated.',
         input_schema: {
           type: 'object',
           properties: {},
@@ -921,7 +952,7 @@ export class TailrmadeMCPServer {
       {
         name: 'inspect_ui',
         description:
-          'Look at the app as it is actually rendered right now. Returns a screenshot paired with the structure behind it, so you can cross-reference what is drawn against what should exist: overflowing or clipped labels, widgets that landed in the wrong container, and empty states that the layout JSON alone cannot reveal. Use it to check your own work after changing a UI, and whenever the user describes something visual. Sources: "dashboard" (default) is the live user interface; "graph" is the node canvas and its wiring; "selection" is the currently selected nodes. The user\'s screen outside the app is never captured.',
+          'Look at the app as it is actually rendered right now. Returns a screenshot paired with the structure behind it, so you can cross-reference what is drawn against what should exist: overflowing or clipped labels, widgets that landed in the wrong container, and empty states that the layout JSON alone cannot reveal. Use it to check your own work after changing a UI, and whenever the user describes something visual. Sources: "dashboard" (default) is the live user interface; "graph" is the node canvas and its wiring; "selection" is the nodes the user had selected when they sent the request. The user\'s screen outside the app is never captured.',
         input_schema: {
           type: 'object',
           properties: {
@@ -1399,8 +1430,15 @@ export class TailrmadeMCPServer {
     };
   }
 
-  private inspectSelectedNodes(): MCPToolResult {
-    const selection = PPGraph.currentGraph.serializeSelection(true);
+  // what the user had selected when they sent the request
+  private getTurnSelection(): PPNode[] {
+    return this.turnSelectedNodeIds
+      ? this.getExistingNodes(this.turnSelectedNodeIds)
+      : PPGraph.currentGraph.selection.selectedNodes;
+  }
+
+  private inspectSelectedNodes(nodes = this.getTurnSelection()): MCPToolResult {
+    const selection = PPGraph.currentGraph.serializeNodes(nodes, true);
     const truncatedSelection = cloneAndTruncateContext(selection);
     return {
       content: JSON.stringify(truncatedSelection),
@@ -1595,7 +1633,7 @@ export class TailrmadeMCPServer {
       input.restructure === true,
       group,
     );
-    zoomToFitNodes(nodes);
+    await this.frame(nodes);
 
     return {
       content: JSON.stringify({
@@ -1739,7 +1777,11 @@ export class TailrmadeMCPServer {
       history.entries[
         direction === 'undo' ? history.appliedCount - 1 : history.appliedCount
       ];
+    // restoring nodes selects them, which would replace the user's selection
+    const { selection } = PPGraph.currentGraph;
+    const selectedNodeIds = selection.selectedNodes.map((node) => node.id);
     await ActionHandler[direction]();
+    selection.selectNodes(this.getExistingNodes(selectedNodeIds));
     return {
       content: JSON.stringify({
         status: direction === 'undo' ? 'undone' : 'redone',
@@ -1866,6 +1908,7 @@ export class TailrmadeMCPServer {
       position = this.turnNodeAnchor.clone();
     }
     const args = new AddNodeActionArgs(nodeTypeKey, position, nodeId);
+    args.addedByAI = this.caller === AI_CALLER;
 
     const spinnerLabel = `AI adding node: ${nodeTypeKey}`;
     this.showProgress(spinnerLabel);
@@ -2508,7 +2551,18 @@ export class TailrmadeMCPServer {
     };
   }
 
-  private async inspectUI(input: InspectUIInput): Promise<MCPToolResult> {
+  /** A capture the user attaches themselves, so of what is selected now. */
+  public inspectUIForUser(source: AIInspectSource): Promise<MCPToolResult> {
+    return this.inspectUI(
+      { source },
+      PPGraph.currentGraph.selection.selectedNodes,
+    );
+  }
+
+  private async inspectUI(
+    input: InspectUIInput,
+    selectedNodes = this.getTurnSelection(),
+  ): Promise<MCPToolResult> {
     const source: AIInspectSource = input.source ?? 'dashboard';
     if (!AI_INSPECT_SOURCES.includes(source)) {
       return {
@@ -2517,13 +2571,17 @@ export class TailrmadeMCPServer {
       };
     }
 
-    const structure = this.getUIStructure(source);
+    const structure = this.getUIStructure(source, selectedNodes);
     let image: string | undefined;
     let captureNote: string;
     try {
-      const captured = await captureForAI(source);
+      const captured = await captureForAI(source, selectedNodes);
       image = captured.dataURL;
       captureNote = `The attached image is the ${captured.note}.`;
+      if (!isFollowingAI()) {
+        captureNote +=
+          ' The user is looking around on their own, so it shows their view and may not include what you just changed. Rely on the inspection tools for anything missing from it.';
+      }
     } catch (error) {
       captureNote =
         'No image could be taken: ' +
@@ -2543,7 +2601,10 @@ export class TailrmadeMCPServer {
   }
 
   /** What the image is a picture of, in the serialisation the edit tools take. */
-  private getUIStructure(source: AIInspectSource): {
+  private getUIStructure(
+    source: AIInspectSource,
+    selectedNodes: PPNode[],
+  ): {
     describes: string;
     content: unknown;
   } {
@@ -2566,7 +2627,7 @@ export class TailrmadeMCPServer {
     if (source === 'selection') {
       // an empty selection serializes to an empty subgraph, which reads like a
       // broken tool rather than like an empty canvas selection - say so
-      if ((PPGraph.currentGraph.selection?.selectedNodes?.length ?? 0) === 0) {
+      if (selectedNodes.length === 0) {
         return {
           describes: 'no selection',
           content:
@@ -2575,7 +2636,9 @@ export class TailrmadeMCPServer {
       }
       return {
         describes: 'the serialized subgraph of the selected nodes',
-        content: this.parseToolContent(this.inspectSelectedNodes()),
+        content: this.parseToolContent(
+          this.inspectSelectedNodes(selectedNodes),
+        ),
       };
     }
     return {
@@ -2994,7 +3057,28 @@ export class TailrmadeMCPServer {
   private async reveal(nodes: PPNode[]): Promise<void> {
     if (this.caller.keepCamera) return;
     if (this.caller.quiet && areNodesOnScreen(nodes)) return;
-    await ensureVisible(nodes);
+    await this.moveCamera(nodes, ensureVisible);
+  }
+
+  private async frame(nodes: PPNode[]): Promise<void> {
+    await this.moveCamera(nodes, zoomToFitNodes);
+  }
+
+  // only the AI's own edits are optional to follow, a replay directs the camera
+  private async moveCamera(
+    nodes: PPNode[],
+    move: (nodes: PPNode[]) => void | Promise<void>,
+  ): Promise<void> {
+    if (this.caller !== AI_CALLER) {
+      await move(nodes);
+      return;
+    }
+    const nodeIds = nodes.map((node) => node.id);
+    await showAIWork('canvas', async () => {
+      // nodes can be gone by the time the user follows again
+      const existing = this.getExistingNodes(nodeIds);
+      if (existing.length > 0) await move(existing);
+    });
   }
 
   private spawnEditEffect(node: PPNode): void {

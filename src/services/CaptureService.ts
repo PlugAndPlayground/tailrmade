@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 import type html2canvasType from 'html2canvas-pro';
 import type { Options as Html2CanvasOptions } from 'html2canvas-pro';
 import PPGraph from '../classes/GraphClass';
+import type PPNode from '../classes/NodeClass';
 import InterfaceController from '../InterfaceController';
 import { waitForFrames } from '../utils/waitForFrames';
 import {
@@ -43,6 +44,8 @@ export interface CaptureOptions {
   scale?: number;
   /** graph and selection only, world space. Defaults to what the window shows. */
   bounds?: PIXI.Rectangle;
+  /** selection only: the nodes to capture instead of the current selection */
+  nodes?: PPNode[];
   /** ReactUI only: a render function and the size to render it at */
   render?: () => React.ReactNode;
   renderWidth?: number;
@@ -391,9 +394,10 @@ const captureGraphCanvas = async (
 
 const captureSelectionCanvas = async (
   scale = 1,
+  nodes?: PPNode[],
 ): Promise<HTMLCanvasElement> => {
   const selection = PPGraph.currentGraph?.selection;
-  const selectedNodes = selection?.selectedNodes ?? [];
+  const selectedNodes = nodes ?? selection?.selectedNodes ?? [];
   if (selectedNodes.length === 0) {
     throw new Error('Nothing is selected. Select nodes before capturing them.');
   }
@@ -566,7 +570,7 @@ const canvasForSource = (
     case 'Graph':
       return captureGraphCanvas(options.bounds, scale);
     case 'Node selection':
-      return captureSelectionCanvas(scale);
+      return captureSelectionCanvas(scale, options.nodes);
     case 'Screen sharing':
       return captureScreenCanvas();
     case 'ReactUI':

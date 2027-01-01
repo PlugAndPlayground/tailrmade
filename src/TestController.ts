@@ -523,6 +523,10 @@ export default class TestController {
     return ReplayService.getInstance().reset(steps);
   }
 
+  showSpinner(message: string): void {
+    InterfaceController.showSpinner(message);
+  }
+
   beginAIAgentTurn(): void {
     TailrmadeMCPServer.getInstance().beginAgentTurn();
   }

@@ -418,6 +418,8 @@ export class AddNodeActionArgs {
   addLinkSocketName: string | undefined = undefined;
   addLinkSocketType: TSocketType | undefined = undefined;
   position: PIXI.Point;
+  // leaves the user's focus and open node search alone
+  addedByAI?: boolean;
 
   constructor(
     inNodeName: string,
@@ -600,7 +602,9 @@ export class ACTIONS {
 
   static addNode(): SerializableAction {
     const action = async (args: AddNodeActionArgs) => {
-      InterfaceController.setIsNodeSearchVisible(false);
+      if (!args.addedByAI) {
+        InterfaceController.setIsNodeSearchVisible(false);
+      }
       let addedNode: PPNode;
       // a bit hacky with the macro stuff
       const nodeExists =
@@ -618,6 +622,10 @@ export class ACTIONS {
               args.addLinkSocketType,
             )
           : undefined;
+      const newSource = args.addedByAI
+        ? NODE_SOURCE.NEW_BY_AI
+        : NODE_SOURCE.NEW;
+      const source = linkedSocket ? NODE_SOURCE.NEWCONNECTED : newSource;
 
       const nodeParams = {
         overrideId: args.nodeID,
@@ -633,7 +641,7 @@ export class ACTIONS {
           addedNode = await PPGraph.currentGraph.addNewNode(
             'ExecuteMacro',
             nodeParams,
-            linkedSocket ? NODE_SOURCE.NEWCONNECTED : NODE_SOURCE.NEW,
+            source,
           );
           addedMacroName = args.nodeName.replace(executeMacroPrefix, '');
         } else if (args.nodeName.startsWith(mapExecuteMacroPrefix)) {
@@ -641,7 +649,7 @@ export class ACTIONS {
           addedNode = await PPGraph.currentGraph.addNewNode(
             'MapExecuteMacro',
             nodeParams,
-            linkedSocket ? NODE_SOURCE.NEWCONNECTED : NODE_SOURCE.NEW,
+            source,
           );
           addedMacroName = args.nodeName.replace(mapExecuteMacroPrefix, '');
         } else {
@@ -649,7 +657,7 @@ export class ACTIONS {
           addedNode = await PPGraph.currentGraph.addNewNode(
             args.nodeName,
             nodeParams,
-            linkedSocket ? NODE_SOURCE.NEWCONNECTED : NODE_SOURCE.NEW,
+            source,
           );
         }
         if (addedMacroCaller) {
@@ -660,7 +668,7 @@ export class ACTIONS {
         addedNode = await PPGraph.currentGraph.addNewNode(
           'CustomFunction',
           nodeParams,
-          linkedSocket ? NODE_SOURCE.NEWCONNECTED : NODE_SOURCE.NEW,
+          source,
         );
         addedNode.setNodeName(args.nodeName);
       }

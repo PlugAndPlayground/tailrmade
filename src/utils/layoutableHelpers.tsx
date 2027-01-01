@@ -9,7 +9,7 @@ import {
   MobileBehavior,
 } from '../utils/interfaces';
 import { DeferredReactType } from '../nodes/datatypes/deferredHtmlType';
-import { ensureVisible } from '../pixi/utils-pixi';
+import { ensureVisible, stopFollowingAI } from '../pixi/utils-pixi';
 import PPGraph from '../classes/GraphClass';
 import InterfaceController from '../InterfaceController';
 import {
@@ -211,6 +211,7 @@ export function handleNodeSelection(
 
       if (ensureVisibility) {
         requestAnimationFrame(async () => {
+          stopFollowingAI();
           await ensureVisible([nodeToJumpTo], false);
         });
       }
