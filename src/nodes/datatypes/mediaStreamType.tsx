@@ -41,6 +41,14 @@ export class MediaStreamType extends AbstractType {
     return undefined;
   }
 
+  /**
+   * The stream itself: it is a live handle. Its own clone() would keep the
+   * camera or microphone on until that copy is stopped too.
+   */
+  snapshot(data: unknown): unknown {
+    return data;
+  }
+
   shouldStringifyForClipboard(): boolean {
     return false;
   }
@@ -58,7 +66,7 @@ export class MediaStreamType extends AbstractType {
   }
 
   recommendedOutputNodeWidgets(): string[] {
-    return [];
+    return ['recorder'];
   }
 
   recommendedInputNodeWidgets(): string[] {
