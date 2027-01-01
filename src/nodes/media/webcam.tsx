@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useSyncExternalStore } from 'react';
+import React, { useSyncExternalStore } from 'react';
 import { Box, Typography } from '@mui/material';
 import { ErrorBoundary } from 'react-error-boundary';
 import ErrorFallback from '../../components/ErrorFallback';
@@ -50,6 +50,7 @@ import {
 } from './mediaStatusOverlay';
 import { wantsLiveTexture, wantsMediaStream } from './mediaWiring';
 import { captureScale, captureStill, staticStill } from './stillImage';
+import { useStreamVideo } from './useStreamVideo';
 
 export const webcamActiveName = 'Active';
 export const webcamCameraName = 'Camera';
@@ -431,14 +432,7 @@ const WebcamView: React.FC<HybridWidgetContentProps<Webcam>> = ({
     node.media.subscribe,
     node.media.getSnapshot,
   );
-  const videoRef = useRef<HTMLVideoElement>(null);
-
-  useEffect(() => {
-    const video = videoRef.current;
-    if (!video) return;
-    if (video.srcObject !== (stream ?? null)) video.srcObject = stream ?? null;
-    if (stream) video.play().catch(() => {});
-  }, [stream]);
+  const videoRef = useStreamVideo(stream);
 
   return (
     <ErrorBoundary FallbackComponent={ErrorFallback}>

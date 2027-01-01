@@ -46,6 +46,8 @@ const getNodeCategories = () => ({
   audioPlayer: require('./media/audioPlayer'),
   videoPlayer: require('./media/videoPlayer'),
   videoFrames: require('./media/videoFrames'),
+  qrCodeGenerator: require('./media/qrCodeGenerator'),
+  qrCodeReader: require('./media/qrCodeReader'),
   json: require('./data/json'),
   logViewer: require('./logViewer'),
   macro: require('./macro/macro'),
