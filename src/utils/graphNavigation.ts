@@ -1,132 +1,71 @@
 import * as PIXI from 'pixi.js';
-import FlowLogic from '../classes/FlowLogic';
 import PPGraph from '../classes/GraphClass';
 import type PPNode from '../classes/NodeClass';
-import InterfaceController, { ListenEvent } from '../InterfaceController';
-import { SELECTION_COLOR_HEX } from './constants';
+import InterfaceController from '../InterfaceController';
 import {
   calculateOverlayOffsets,
-  findVisibleFit,
   getNodesBounds,
   getVisibleCanvasBounds,
   smoothMoveViewport,
 } from '../pixi/utils-pixi';
 
-export type NavigationTarget = {
-  node: PPNode;
-  // shown after the node name, e.g. "Calls this macro"
-  detail: string;
+type ArrowDirection = 'left' | 'right' | 'up' | 'down';
+
+const ARROW_DIRECTIONS: Record<string, ArrowDirection> = {
+  ArrowLeft: 'left',
+  ArrowRight: 'right',
+  ArrowUp: 'up',
+  ArrowDown: 'down',
 };
 
-export type NavigationPickerRequest = {
-  title: string;
-  targets: NavigationTarget[];
-  // screen point the picker opens from, towards the wires it follows
-  x: number;
-  y: number;
-  opensTo: 'left' | 'right';
-  onPick: (node: PPNode) => void;
-};
+// room left between a node that was off screen and the edge, in screen pixels
+const PAN_MARGIN_PX = 40;
 
-// macro id -> id of the caller it was last entered from
-const macroEnteredFrom = new Map<string, string>();
-
-const isFullyVisible = (bounds: PIXI.Rectangle): boolean => {
-  const viewport = PPGraph.currentGraph.viewport;
-  const topLeft = viewport.toScreen(bounds.x, bounds.y);
-  const bottomRight = viewport.toScreen(
-    bounds.x + bounds.width,
-    bounds.y + bounds.height,
-  );
-  const { left, right } = getVisibleCanvasBounds();
-  return (
-    topLeft.x >= left &&
-    bottomRight.x <= right &&
-    topLeft.y >= 0 &&
-    bottomRight.y <= viewport.screenHeight
-  );
-};
-
-// leaves some room around nodes it has to zoom out for
-const FIT_MARGIN = 0.8;
-
-// pans at the current zoom so the jump stays easy to follow; only zooms out
-// as far as needed to fit the nodes
-const centerNodes = (nodes: PPNode[]) => {
-  const bounds = getNodesBounds(nodes);
-  const fit = findVisibleFit(bounds) * FIT_MARGIN;
-  const scale = fit < PPGraph.currentGraph.viewportScaleX ? fit : undefined;
-  smoothMoveViewport(
-    new PIXI.Point(
-      bounds.x + bounds.width / 2 - calculateOverlayOffsets(scale),
-      bounds.y + bounds.height / 2,
-    ),
-    scale,
-  );
-};
-
-const PULSE_MS = 700;
-const PULSE_SPREAD_PX = 48;
-
-// a ring that grows out of the node in screen pixels, so the landing spot
-// is easy to find at any zoom
-export const pulseNode = (node: PPNode): void => {
-  const graph = PPGraph.currentGraph;
-  const bounds = getNodesBounds([node]);
-  const ring = new PIXI.Graphics();
-  ring.eventMode = 'none';
-  graph.viewport.addChild(ring);
-  const start = performance.now();
-  const frame = (now: number) => {
-    if (ring.destroyed) {
-      return;
-    }
-    const progress = Math.min(1, (now - start) / PULSE_MS);
-    const scale = graph.viewportScaleX;
-    const spread = (4 + PULSE_SPREAD_PX * progress) / scale;
-    ring
-      .clear()
-      .roundRect(
-        bounds.x - spread,
-        bounds.y - spread,
-        bounds.width + 2 * spread,
-        bounds.height + 2 * spread,
-        12 / scale,
-      )
-      .stroke({
-        width: 3 / scale,
-        color: SELECTION_COLOR_HEX,
-        alpha: 1 - progress,
-      });
-    if (progress < 1) {
-      requestAnimationFrame(frame);
-    } else {
-      ring.destroy();
-    }
-  };
-  requestAnimationFrame(frame);
-};
-
-type ShowOptions = {
-  // moves the view even when the nodes are already in it
-  center?: boolean;
-  // kept in view with the node, without being selected or pulsed
-  alongWith?: PPNode[];
-};
-
-export const showNode = (
-  node: PPNode,
-  { center = false, alongWith = [] }: ShowOptions = {},
-): void => {
-  const nodes = [node, ...alongWith];
-  PPGraph.currentGraph.selection.selectNodes([node]);
-  if (center || !isFullyVisible(getNodesBounds(nodes))) {
-    centerNodes(nodes);
+// how far to move a view from..to so it holds start..end; a node too large
+// for the view shows its start
+const panDistance = (
+  start: number,
+  end: number,
+  from: number,
+  to: number,
+  margin: number,
+): number => {
+  if (start >= from && end <= to) {
+    return 0;
   }
-  pulseNode(node);
+  const tooLarge = end - start > to - from - 2 * margin;
+  return start < from || tooLarge ? start - margin - from : end + margin - to;
 };
 
-export type ArrowDirection = 'left' | 'right' | 'up' | 'down';
+// pans at the current zoom, and only as far as the node is out of view
+const panToNode = (node: PPNode): void => {
+  const { viewport, viewportScaleX: scale } = PPGraph.currentGraph;
+  // a pan still running from the previous key would carry on past this node
+  viewport.plugins.remove('animate');
+  const bounds = getNodesBounds([node]);
+  const { left, right } = getVisibleCanvasBounds();
+  const topLeft = viewport.toWorld(left, 0);
+  const bottomRight = viewport.toWorld(right, viewport.screenHeight);
+  const margin = PAN_MARGIN_PX / scale;
+  const x = panDistance(
+    bounds.left,
+    bounds.right,
+    topLeft.x,
+    bottomRight.x,
+    margin,
+  );
+  const y = panDistance(
+    bounds.top,
+    bounds.bottom,
+    topLeft.y,
+    bottomRight.y,
+    margin,
+  );
+  if (x !== 0 || y !== 0) {
+    const center = viewport.center;
+    smoothMoveViewport(new PIXI.Point(center.x + x, center.y + y), undefined);
+  }
+};
 
 const gapBetween = (
   aStart: number,
@@ -188,12 +127,14 @@ const nearestInDirection = (
   return best;
 };
 
-const nodeNearestToViewCenter = (): PPNode | undefined => {
+const nearestToViewCenter = (): PPNode | undefined => {
   const center = PPGraph.currentGraph.viewport.center;
+  // the middle of the canvas the panels leave free
+  const centerX = center.x + calculateOverlayOffsets();
   const distance = (node: PPNode) => {
     const bounds = getNodesBounds([node]);
     return Math.hypot(
-      bounds.x + bounds.width / 2 - center.x,
+      bounds.x + bounds.width / 2 - centerX,
       bounds.y + bounds.height / 2 - center.y,
     );
   };
@@ -202,115 +143,11 @@ const nodeNearestToViewCenter = (): PPNode | undefined => {
   )[0];
 };
 
-export const moveSpatially = (
-  node: PPNode | undefined,
-  direction: ArrowDirection,
-): void => {
-  if (!node) {
-    const start = nodeNearestToViewCenter();
-    if (start) {
-      showNode(start);
-    }
-    return;
-  }
-  const next = nearestInDirection(node, direction);
-  if (next) {
-    showNode(next);
-  } else {
-    pulseNode(node);
-  }
-};
+let clickedCanvasLast = true;
 
-// one target jumps straight there, several open the picker beside the node
-const goToOneOf = (
-  targets: NavigationTarget[],
-  title: string,
-  from: PPNode,
-  opensTo: 'left' | 'right',
-  onPick: (node: PPNode) => void,
-) => {
-  if (targets.length === 1) {
-    onPick(targets[0].node);
-  } else if (targets.length > 1) {
-    const bounds = getNodesBounds([from]);
-    const anchor = PPGraph.currentGraph.viewport.toScreen(
-      opensTo === 'left' ? bounds.x : bounds.x + bounds.width,
-      bounds.y,
-    );
-    const request: NavigationPickerRequest = {
-      title,
-      targets,
-      x: anchor.x,
-      y: anchor.y,
-      opensTo,
-      onPick,
-    };
-    InterfaceController.notifyListeners(
-      ListenEvent.GraphNavigationPickerRequested,
-      request,
-    );
-  }
-};
-
-const macrosCalledBy = (node: PPNode): PPNode[] =>
-  PPGraph.currentGraph.macros.filter(
-    (macro) => macro !== node && node.isCallingMacro(macro.name),
-  );
-
-// returns false when the node calls no macro, so Enter keeps its other uses
-export const enterCalledMacro = (caller: PPNode): boolean => {
-  if (!isGraphOwningKeyboard()) {
-    return false;
-  }
-  const macros = macrosCalledBy(caller);
-  goToOneOf(
-    macros.map((macro) => ({ node: macro, detail: 'Macro' })),
-    'Go to macro',
-    caller,
-    'right',
-    (macro) => {
-      macroEnteredFrom.set(macro.id, caller.id);
-      showNode(macro);
-    },
-  );
-  return macros.length > 0;
-};
-
-// the macro itself, or the macro whose body holds the node
-const enclosingMacro = (node: PPNode): PPNode | undefined =>
-  PPGraph.currentGraph.macros.find(
-    (macro) => macro === node || macro.getInsideNodes().includes(node),
-  );
-
-// back to the caller the macro was entered from, otherwise to one of its callers
-export const exitToMacroCaller = (node: PPNode): void => {
-  const macro = enclosingMacro(node);
-  if (!macro) {
-    return;
-  }
-  const callers = Object.values(PPGraph.currentGraph.nodes).filter(
-    (candidate) => candidate !== macro && candidate.isCallingMacro(macro.name),
-  );
-  const enteredFrom = callers.find(
-    (caller) => caller.id === macroEnteredFrom.get(macro.id),
-  );
-  goToOneOf(
-    (enteredFrom ? [enteredFrom] : callers).map((caller) => ({
-      node: caller,
-      detail: 'Calls this macro',
-    })),
-    'Go to caller',
-    macro,
-    'left',
-    showNode,
-  );
-};
-
-let graphClickedAfterDashboard = true;
-
+// The UI editor binds the arrow keys to its selected widget too, so they go to
+// whichever of the two was clicked last
 export const initGraphNavigation = (): void => {
-  // The UI editor binds Enter and the arrow keys to its selected widget
-  // too; it keeps them only while it was clicked more recently than the graph
   window.addEventListener(
     'pointerdown',
     (event) => {
@@ -318,81 +155,48 @@ export const initGraphNavigation = (): void => {
         return;
       }
       if (event.target.closest('#pixi-container')) {
-        graphClickedAfterDashboard = true;
-      } else if (event.target.closest('[data-cy="dashboard-column"]')) {
-        graphClickedAfterDashboard = false;
+        clickedCanvasLast = true;
+      } else if (
+        event.target.closest(
+          '[data-cy="dashboard-column"], [data-cy="layers-panel"]',
+        )
+      ) {
+        clickedCanvasLast = false;
       }
     },
     true,
   );
 };
 
-const ARROW_KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'];
-
-export const ARROW_DIRECTIONS: Record<string, ArrowDirection> = {
-  ArrowLeft: 'left',
-  ArrowRight: 'right',
-  ArrowUp: 'up',
-  ArrowDown: 'down',
-};
-
-export const isGraphNavigationKey = (event: KeyboardEvent): boolean =>
-  event.key === 'Enter' || ARROW_KEYS.includes(event.code);
-
-// a hidden dashboard can't be the one meant, even if it was clicked last
-export const isGraphOwningKeyboard = (): boolean =>
-  graphClickedAfterDashboard ||
-  !InterfaceController.getOverlayState().dashboard.visible;
-
-// node content, the UI and widgets like sliders use the arrow keys themselves
+// node content, the UI and controls like sliders use the arrow keys themselves
 const ARROW_KEY_OWNERS =
-  '[id^="Container-"], [data-cy="dashboard-column"], [contenteditable="true"], [role="slider"], [role="grid"], [role="listbox"], [role="menu"], [role="tablist"], [role="tree"], select';
+  '[id^="Container-"], [data-cy="dashboard-column"], [contenteditable="true"], [role="dialog"], [role="slider"], [role="grid"], [role="listbox"], [role="menu"], [role="tablist"], [role="tree"], input[type="range"], input[type="radio"], select, audio, video';
 
-export const arrowsBelongToTarget = (event: KeyboardEvent): boolean =>
-  event.target instanceof Element &&
-  event.target.closest(ARROW_KEY_OWNERS) !== null;
+// whether this is a plain arrow key press meant for the graph
+export const isGraphNavigationKey = (event: KeyboardEvent): boolean =>
+  event.code in ARROW_DIRECTIONS &&
+  !(event.altKey || event.shiftKey || event.metaKey || event.ctrlKey) &&
+  !event.defaultPrevented &&
+  !InterfaceController.isInAppView() &&
+  // a hidden dashboard can't be the one meant, even if it was clicked last
+  (clickedCanvasLast ||
+    !InterfaceController.getOverlayState().dashboard.visible) &&
+  !(event.target instanceof Element && event.target.closest(ARROW_KEY_OWNERS));
 
-// Arrows move to the nearest node on the canvas, Alt+Shift+left/right select
-// everything upstream/downstream like the node header's buttons. Shift+Enter
-// leaves a macro, plain Enter goes through node.onEnterKeyPressed
+// selects the nearest node in the arrow's direction, or one near the middle of
+// the view when nothing is selected
 export const handleGraphNavigationKey = (event: KeyboardEvent): boolean => {
-  if (
-    InterfaceController.isInAppView() ||
-    !isGraphOwningKeyboard() ||
-    event.metaKey ||
-    event.ctrlKey
-  ) {
+  const { selection } = PPGraph.currentGraph;
+  if (!isGraphNavigationKey(event) || selection.selectedNodes.length > 1) {
     return false;
   }
-  const selected = PPGraph.currentGraph.selection.selectedNodes;
-  const single = selected.length === 1 ? selected[0] : undefined;
-  const direction = ARROW_DIRECTIONS[event.code];
-
-  if (direction) {
-    const horizontal = direction === 'left' || direction === 'right';
-    if (arrowsBelongToTarget(event) || selected.length > 1) {
-      return false;
-    } else if (event.altKey && event.shiftKey) {
-      if (!single || !horizontal) {
-        return false;
-      }
-      PPGraph.currentGraph.selection.selectNodes(
-        FlowLogic.getAllUpDownstreamNodes(
-          single,
-          direction === 'left',
-          direction === 'right',
-          false,
-        ),
-      );
-    } else if (event.altKey || event.shiftKey) {
-      return false;
-    } else {
-      moveSpatially(single, direction);
-    }
-  } else if (event.shiftKey && event.key === 'Enter' && single) {
-    exitToMacroCaller(single);
-  } else {
-    return false;
+  const [selected] = selection.selectedNodes;
+  const next = selected
+    ? nearestInDirection(selected, ARROW_DIRECTIONS[event.code])
+    : nearestToViewCenter();
+  if (next) {
+    selection.selectNodes([next]);
+    panToNode(next);
   }
   event.preventDefault();
   return true;

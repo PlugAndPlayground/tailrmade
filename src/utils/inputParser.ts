@@ -59,8 +59,7 @@ class focusSelectedHybridNodeAction extends Hotkey {
     _allPressed: Set<string>,
     graph: PPGraph,
   ): boolean {
-    // Shift+Enter leaves a macro, see graphNavigation
-    if (currPressed.key !== 'Enter' || currPressed.shiftKey) {
+    if (currPressed.key !== 'Enter') {
       return false;
     }
 

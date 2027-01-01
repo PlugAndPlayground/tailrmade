@@ -14,7 +14,6 @@ import PPGraph from './classes/GraphClass';
 import type { Tooltipable } from './components/Tooltip';
 import PPStorage from './PPStorage';
 import { handleGraphNavigationKey } from './utils/graphNavigation';
-import { handleConnectionFocusKey } from './utils/connectionFocus';
 import { zoomInOutViewport, zoomToFitNodes } from './pixi/utils-pixi';
 import { getDefaultDrawerState } from './utils/sessionStorageHandler';
 import {
@@ -81,7 +80,6 @@ export enum ListenEvent {
   NodeStatusChanged, // data = { nodeId: string } - a node's error/warning/custom status changed
   NodeDetailPopoverRequested, // data = { nodeId: string; kind: 'status' | 'comment'; x: number; y: number } | null - open the pinned detail popover, or null to close it
   SubtitleChanged, // data = Caption[] - every caption shown over the canvas
-  GraphNavigationPickerRequested, // data = NavigationPickerRequest - choose which connected node to jump to
 }
 
 type InterfaceEventListener = (data: any, event: ListenEvent) => void;
@@ -400,10 +398,7 @@ export default class InterfaceController {
   static keysDown = async (e: KeyboardEvent): Promise<void> => {
     const modKey = isMac() ? e.metaKey : e.ctrlKey;
     if (!isEventComingFromWithinTextInput(e)) {
-      if (
-        !modKey &&
-        (handleConnectionFocusKey(e) || handleGraphNavigationKey(e))
-      ) {
+      if (handleGraphNavigationKey(e)) {
         return;
       }
       if (modKey) {

@@ -21,8 +21,6 @@ import {
   roundNumber,
 } from '../utils/utils';
 import { initGraphNavigation } from '../utils/graphNavigation';
-import { initWireNavigation } from '../utils/wireNavigation';
-import { initConnectionFocus } from '../utils/connectionFocus';
 import { InputParser } from '../utils/inputParser';
 import { isStackLayout } from '../utils/stackLayout';
 import { SerializedNode } from '../utils/interfaces';
@@ -139,7 +137,7 @@ export const calculateOverlayOffsets = (
 };
 
 // viewport.findFit, but against the visible strip instead of the window
-export const findVisibleFit = (bounds: PIXI.Rectangle): number => {
+const findVisibleFit = (bounds: PIXI.Rectangle): number => {
   const { left, right } = getVisibleCanvasBounds();
   return Math.min(
     (right - left) / bounds.width,
@@ -592,9 +590,6 @@ export const createPixiApp = (
 
       void loadGraph(getURLParameters());
     });
-
-    initWireNavigation(viewport.current);
-    initConnectionFocus();
 
     // register key events
     initGraphNavigation();

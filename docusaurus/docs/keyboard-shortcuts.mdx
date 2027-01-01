@@ -42,19 +42,13 @@ Undo/Redo history for the canvas is separate from the one in the user interface 
 
 ## Move Between Nodes
 
-Select a node, then move with the arrow keys. Each move pulses the node you land on.
+| Action                                    | Windows/Linux | macOS        |
+| ----------------------------------------- | ------------- | ------------ |
+| Select the nearest node in that direction | `Arrow keys`  | `Arrow keys` |
 
-| Action                                      | Windows/Linux                | macOS                           |
-| ------------------------------------------- | ---------------------------- | ------------------------------- |
-| Go to the nearest node in that direction    | `Arrow keys`                 | `Arrow keys`                    |
-| Show the selected node's connections        | Hold `Alt`                   | Hold `Option`                   |
-| Go to its sources/targets while held        | `Alt+Arrow left/right`       | `Option+Arrow left/right`       |
-| Cycle through its sources or targets        | `Alt+Arrow up/down`          | `Option+Arrow up/down`          |
-| Select everything upstream/downstream       | `Alt+Shift+Arrow left/right` | `Option+Shift+Arrow left/right` |
-| Go from a macro call to the macro           | `Enter`                      | `Enter`                         |
-| Go from a macro back to where it was called | `Shift+Enter`                | `Shift+Enter`                   |
+The arrow keys go to the nearest node in that direction, connected or not. With nothing selected, they start near the middle of the view. Inside a macro they move between its nodes and out past its frame.
 
-The arrow keys ignore wires and go to the nearest node on the canvas. Inside a macro they move between its nodes and past its frame. After a click in the user interface panel they belong to that panel, until you click the canvas or hide the panel. Holding `Alt`/`Option` dims everything, groups included, except the selected node and the nodes wired to it, and numbers its sources (`← 1/2`, `← 2/2`, in the order of its inputs) and targets (`→ 1/3`, `→ 2/3`, top to bottom). While you hold it, left and right move between the sources, the node and the targets (going further left from a source or right from a target makes it the node the others are counted from), and up and down cycle through the sources or targets. The label on the node shows how many sources and targets it has. Release it to stay where you are. Clicking a wire brings both of its ends into view and selects its target, or its source when you click the third of the wire next to the target.
+After a click in the user interface panel or its layers, the arrow keys belong to the selected widget until you click the canvas or hide the panel.
 
 ## Node Management
 
