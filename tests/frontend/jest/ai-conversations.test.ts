@@ -171,6 +171,65 @@ describe('conversation lifecycle', () => {
     expect(reply).not.toContain('Partial');
   });
 
+  it.each([
+    ['claude', DEFAULT_MODEL, [true, true, false]],
+    ['openai', 'gpt-5.6-sol', [true, true, true]],
+  ])(
+    'limits the total size of captures sent to %s',
+    async (_provider, model, expected) => {
+      const backend = new AIBackend();
+      jest
+        .spyOn(backend as any, 'getConversationStartInstructions')
+        .mockResolvedValue('');
+      jest.spyOn(backend as any, 'getSelectedNodeIds').mockReturnValue([]);
+      jest.spyOn(backend as any, 'getSelectedNodesContext').mockReturnValue('');
+      jest.spyOn(backend as any, 'getAIRelayEndpoint').mockReturnValue('/ai');
+      jest.spyOn(backend as any, 'logAIUsage').mockReturnValue(undefined);
+      (PPGraph as any).getCurrentGraph = () => ({
+        notifyUserDataChanged: jest.fn(),
+      });
+      (TailrmadeMCPServer.getInstance as jest.Mock).mockReturnValue({
+        beginAgentTurn: jest.fn(),
+        finishAgentTurn: jest.fn(async () => undefined),
+        listTools: () => [],
+        callTool: jest.fn(async () => ({
+          content: 'structure',
+          images: [`data:image/webp;base64,${'a'.repeat(499_000)}`],
+        })),
+      });
+      const inspect = {
+        text: '',
+        toolCalls: [{ id: '1', name: 'inspect_ui', arguments: {} }],
+      };
+      (requestAI as jest.Mock)
+        .mockReset()
+        .mockResolvedValueOnce(inspect)
+        .mockResolvedValueOnce(inspect)
+        .mockResolvedValueOnce(inspect)
+        .mockResolvedValueOnce({ text: 'Done', toolCalls: [] });
+      (prepareAIProviderTurn as jest.Mock).mockClear();
+      const result = await (backend as any).sendAgenticMessage(
+        'Conversation 1',
+        'Check the page',
+        model,
+        {},
+        2048,
+        // the user's own image counts towards the limit
+        [`data:image/webp;base64,${'a'.repeat(499_000)}`],
+      );
+      expect(result.success).toBe(true);
+      const turns = (prepareAIProviderTurn as jest.Mock).mock.calls
+        .slice(1)
+        .map(([request]) => request);
+      expect(turns.map((turn) => Boolean(turn.attachments))).toEqual(expected);
+      turns.forEach((turn, index) =>
+        expect(turn.message.includes('No image is attached')).toBe(
+          !expected[index],
+        ),
+      );
+    },
+  );
+
   const failedConversation = () => [
     {
       sender: AIConversationSender.USER,

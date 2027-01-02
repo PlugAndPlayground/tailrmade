@@ -80,6 +80,10 @@ const MAX_AUTO_CAPTURES_PER_RUN = 4;
 // except for Claude, which rejects edited history.
 const MAX_VISION_IMAGES_PER_TURN = 2;
 
+// Claude's captures add up over a run, and every turn resends them. The local
+// Companion accepts 2 MB per request, so leave room for the rest of it.
+const MAX_CLAUDE_IMAGE_BYTES_PER_RUN = 1_500_000;
+
 export { DEFAULT_MODEL, DEFAULT_MODEL_GEMINI } from './aiModels';
 
 export enum AIConversationSender {
@@ -654,6 +658,10 @@ export class AIBackend {
       ]);
       let pendingAttachments: AIProviderAttachment[] | undefined;
       let autoCaptureCount = 0;
+      let sentImageBytes = (images ?? []).reduce(
+        (total, image) => total + image.length,
+        0,
+      );
       const inspectionToolCounts = new Map<string, number>();
       // With the preference off the agent is never offered the tool
       const canSeeTheApp = isAutoCaptureEnabled();
@@ -908,12 +916,25 @@ export class AIBackend {
         }
 
         if (turnImages.length > 0) {
-          const shownImages = turnImages.slice(-MAX_VISION_IMAGES_PER_TURN);
-          pendingAttachments = shownImages.map((image) => ({
-            mimeType: this.getMediaTypeFromImage(image),
-            data: this.stripImageDataPrefix(image),
-          }));
-          pendingMessage = this.buildVisionNote(autoCaptureStructure);
+          const newImages = turnImages.slice(-MAX_VISION_IMAGES_PER_TURN);
+          const newImageBytes = newImages.reduce(
+            (total, image) => total + image.length,
+            0,
+          );
+          const hasRoom =
+            provider !== 'claude' ||
+            sentImageBytes + newImageBytes <= MAX_CLAUDE_IMAGE_BYTES_PER_RUN;
+          const shownImages = hasRoom ? newImages : [];
+          if (hasRoom) {
+            sentImageBytes += newImageBytes;
+            pendingAttachments = shownImages.map((image) => ({
+              mimeType: this.getMediaTypeFromImage(image),
+              data: this.stripImageDataPrefix(image),
+            }));
+          }
+          pendingMessage = hasRoom
+            ? this.buildVisionNote(autoCaptureStructure)
+            : this.buildSkippedVisionNote(autoCaptureStructure);
           shownImages.forEach((image) =>
             aiLog.log(
               {
@@ -1379,6 +1400,16 @@ export class AIBackend {
   private getMediaTypeFromImage(dataUrl: string): string {
     const match = dataUrl.match(/^data:([^;]+);/);
     return match ? match[1] : 'image/png'; // default to png if no match
+  }
+
+  private buildSkippedVisionNote(structure?: string): string {
+    return (
+      `${VISION_NOTE_PREFIX} No image is attached: this run has reached its image limit. ` +
+      (structure === undefined
+        ? 'Use the structure in the inspect_ui result instead, and do not claim to have seen the render.'
+        : `Here is the structure of the app after your change.\n\n${structure}\n\n` +
+          'Work from it, and do not claim to have seen the render.')
+    );
   }
 
   private buildVisionNote(structure?: string): string {

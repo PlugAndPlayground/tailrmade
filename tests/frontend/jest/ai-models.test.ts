@@ -77,8 +77,9 @@ describe('current AI models', () => {
     ['gemini', 'gemini-3.8-flash'],
     ['gemini', 'gemini-3.5-flash-lite'],
     ['deepseek', 'deepseek-flash'],
-    ['kimi', 'kimi-k2.7-code'],
-    ['kimi', 'kimi-k2.7-code-highspeed'],
+    ['kimi', 'kimi-k3.1-pro'],
+    ['kimi', 'kimi-k3.1-pro-highspeed'],
+    ['kimi', 'kimi-k3.2-flash'],
   ])('preserves and routes %s model %s', (provider, model) => {
     expect(normalizeAIModel(provider, model)).toBe(model);
     expect(normalizeAIAgentModel(model)).toBe(model);
@@ -181,7 +182,10 @@ describe('current AI models', () => {
     ['gemini', 'gemini-2.5-flash-lite', 'gemini-3.5-flash-lite'],
     ['gemini', 'gemini-2.5-pro', 'gemini-3.1-pro-preview'],
     ['deepseek', 'deepseek-v4-flash', 'deepseek-flash'],
-    ['kimi', 'kimi-k2.6', 'kimi-k3'],
+    ['kimi', 'kimi-k2.6', 'kimi-k3.1-pro'],
+    ['kimi', 'kimi-k2.7-code', 'kimi-k3.1-pro'],
+    ['kimi', 'kimi-k2.7-code-highspeed', 'kimi-k3.1-pro-highspeed'],
+    ['kimi', 'kimi-k3', 'kimi-k3.1-pro'],
   ])('migrates saved %s model %s to %s', (provider, model, replacement) => {
     expect(normalizeAIModel(provider, model)).toBe(replacement);
     expect(normalizeAIAgentModel(model)).toBe(replacement);
