@@ -208,6 +208,61 @@ describe('presets', () => {
     );
   });
 
+  it('shows a picture per image, whole, from a wire that brings a list', () => {
+    // wide and tall, one more than a list shows by default
+    const pictures = Array.from({ length: 51 }, (_, i) => {
+      const [width, height] = i % 2 ? [40, 80] : [80, 40];
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="hsl(${i * 7},80%,50%)"/></svg>`;
+      return `data:image/svg+xml;base64,${btoa(svg)}`;
+    });
+    let listId = '';
+    doWithTestController(async (tc: any) => {
+      const samples = await insertPreset(tc, 'preset:imagegallery');
+      samples.forEach((node: any) =>
+        expect(tc.doesNodeHaveError(node.id), node.nodeName).to.equal(false),
+      );
+      expect(findIn(samples, 'Image gallery').rows).to.have.length(6);
+      expect(tc.getGraph().defaultUISurfaceNodeId).to.equal(
+        findIn(samples, 'Gallery page').id,
+      );
+      await tc.undo();
+      expect(tc.getNodes()).to.have.length(0);
+
+      const source = await tc.addNode('Constant', 'source', -600, 0);
+      source.setInputData('In', pictures);
+      await source.executeOptimizedChain();
+      const added = await tc.insertPreset(
+        'preset:imagegallery',
+        { x: 0, y: 0 },
+        source.getOutputSocketByName('Out'),
+      );
+      await tc.waitForPendingExecution();
+      expect(findIn(added, 'Pictures')).to.equal(undefined);
+      listId = findIn(added, 'Image gallery').id;
+      tc.toggleDashboard('OPEN');
+    });
+    cy.then(() =>
+      cy
+        .get(`[data-cy="dashboard"] [data-cy="repeat-template of ${listId}"]`)
+        .first()
+        .find('img')
+        .should(($images) => {
+          expect($images.toArray().map((img: any) => img.src)).to.deep.equal(
+            pictures,
+          );
+          // not cropped to one shape
+          [...$images].slice(0, 2).forEach((img: any) => {
+            expect(img.clientWidth).to.be.greaterThan(0);
+            expect(img.clientWidth / img.clientHeight).to.be.closeTo(
+              img.naturalWidth / img.naturalHeight,
+              0.05,
+            );
+          });
+        }),
+    );
+    doWithTestController((tc: any) => tc.toggleDashboard('CLOSE'));
+  });
+
   PRESETS.forEach(({ key, name }) => {
     it(`lays out ${name} so every wire runs left to right`, () => {
       doWithTestController(async (tc: any) => {

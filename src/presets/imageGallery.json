@@ -1,0 +1,263 @@
+{
+  "version": 1,
+  "id": "imagegallery",
+  "name": "Image gallery",
+  "description": "A grid of pictures, like a contact sheet, one per image in a list, such as the frames taken out of a video",
+  "tags": ["Preset", "Gallery"],
+  "input": {
+    "nodeId": "ig-list",
+    "socket": "Items"
+  },
+  "sampleNodeIds": ["ig-sample"],
+  "pageNodeId": "ig-page",
+  "namedNodeIds": ["ig-template"],
+  "steps": [
+    {
+      "tool": "add_node",
+      "input": {
+        "node_type": "uitemplate",
+        "node_id": "ig-template"
+      }
+    },
+    {
+      "tool": "add_node",
+      "input": {
+        "node_type": "uisurfacenode",
+        "node_id": "ig-body"
+      }
+    },
+    {
+      "tool": "add_node",
+      "input": {
+        "node_type": "image",
+        "node_id": "ig-image"
+      }
+    },
+    {
+      "tool": "add_node",
+      "input": {
+        "node_type": "constant",
+        "node_id": "ig-sample"
+      }
+    },
+    {
+      "tool": "add_node",
+      "input": {
+        "node_type": "repeattemplate",
+        "node_id": "ig-list"
+      }
+    },
+    {
+      "tool": "add_node",
+      "input": {
+        "node_type": "uisurfacenode",
+        "node_id": "ig-page"
+      }
+    },
+    {
+      "tool": "set_node_name",
+      "input": {
+        "node_id": "ig-template",
+        "name": "Gallery picture"
+      }
+    },
+    {
+      "tool": "set_node_name",
+      "input": {
+        "node_id": "ig-sample",
+        "name": "Pictures"
+      }
+    },
+    {
+      "tool": "set_socket_value",
+      "input": {
+        "node_id": "ig-sample",
+        "socket_name": "In",
+        "value": [
+          "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NDAiIGhlaWdodD0iMzYwIj48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9ImciIHgxPSIwIiB5MT0iMCIgeDI9IjEiIHkyPSIxIj48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiM2ZDVkZmMiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMyNWMyYTAiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48cmVjdCB3aWR0aD0iNjQwIiBoZWlnaHQ9IjM2MCIgZmlsbD0idXJsKCNnKSIvPjwvc3ZnPg==",
+          "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NDAiIGhlaWdodD0iMzYwIj48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9ImciIHgxPSIwIiB5MT0iMCIgeDI9IjEiIHkyPSIxIj48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiMyZjgwZWQiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiM1NmNjZjIiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48cmVjdCB3aWR0aD0iNjQwIiBoZWlnaHQ9IjM2MCIgZmlsbD0idXJsKCNnKSIvPjwvc3ZnPg==",
+          "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NDAiIGhlaWdodD0iMzYwIj48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9ImciIHgxPSIwIiB5MT0iMCIgeDI9IjEiIHkyPSIxIj48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiNlYjU3NTciLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiNmMmM5NGMiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48cmVjdCB3aWR0aD0iNjQwIiBoZWlnaHQ9IjM2MCIgZmlsbD0idXJsKCNnKSIvPjwvc3ZnPg==",
+          "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NDAiIGhlaWdodD0iMzYwIj48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9ImciIHgxPSIwIiB5MT0iMCIgeDI9IjEiIHkyPSIxIj48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiMxMTk5OGUiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMzOGVmN2QiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48cmVjdCB3aWR0aD0iNjQwIiBoZWlnaHQ9IjM2MCIgZmlsbD0idXJsKCNnKSIvPjwvc3ZnPg==",
+          "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NDAiIGhlaWdodD0iMzYwIj48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9ImciIHgxPSIwIiB5MT0iMCIgeDI9IjEiIHkyPSIxIj48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiM4ZTJkZTIiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiNmZjZhODgiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48cmVjdCB3aWR0aD0iNjQwIiBoZWlnaHQ9IjM2MCIgZmlsbD0idXJsKCNnKSIvPjwvc3ZnPg==",
+          "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NDAiIGhlaWdodD0iMzYwIj48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9ImciIHgxPSIwIiB5MT0iMCIgeDI9IjEiIHkyPSIxIj48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiNmMjk5NGEiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiNmMmM5NGMiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48cmVjdCB3aWR0aD0iNjQwIiBoZWlnaHQ9IjM2MCIgZmlsbD0idXJsKCNnKSIvPjwvc3ZnPg=="
+        ]
+      }
+    },
+    {
+      "tool": "set_node_name",
+      "input": {
+        "node_id": "ig-list",
+        "name": "Image gallery"
+      }
+    },
+    {
+      "tool": "set_socket_value",
+      "input": {
+        "node_id": "ig-list",
+        "socket_name": "Columns",
+        "value": 4
+      }
+    },
+    {
+      "tool": "set_socket_value",
+      "input": {
+        "node_id": "ig-list",
+        "socket_name": "Gap",
+        "value": 8
+      }
+    },
+    {
+      "tool": "set_socket_value",
+      "input": {
+        "node_id": "ig-list",
+        "socket_name": "Min column width",
+        "value": 120
+      }
+    },
+    {
+      "tool": "set_socket_value",
+      "input": {
+        "node_id": "ig-list",
+        "socket_name": "Max items",
+        "value": 200
+      }
+    },
+    {
+      "tool": "set_socket_value",
+      "input": {
+        "node_id": "ig-list",
+        "socket_name": "Empty text",
+        "value": "Connect a list of images to Items to get a picture per image."
+      }
+    },
+    {
+      "tool": "set_node_name",
+      "input": {
+        "node_id": "ig-body",
+        "name": "Gallery picture body"
+      }
+    },
+    {
+      "tool": "set_node_name",
+      "input": {
+        "node_id": "ig-page",
+        "name": "Gallery page"
+      }
+    },
+    {
+      "tool": "set_node_name",
+      "input": {
+        "node_id": "ig-image",
+        "name": "Picture"
+      }
+    },
+    {
+      "tool": "connect_sockets",
+      "input": {
+        "from_node": "ig-image",
+        "from_socket": "ReactUI",
+        "to_node": "ig-body",
+        "to_socket": "Image"
+      }
+    },
+    {
+      "tool": "connect_sockets",
+      "input": {
+        "from_node": "ig-list",
+        "from_socket": "ReactUI",
+        "to_node": "ig-page",
+        "to_socket": "UI template list"
+      }
+    },
+    {
+      "tool": "connect_sockets",
+      "input": {
+        "from_node": "ig-body",
+        "from_socket": "ReactUI",
+        "to_node": "ig-template",
+        "to_socket": "UI"
+      }
+    },
+    {
+      "tool": "connect_sockets",
+      "input": {
+        "from_node": "ig-sample",
+        "from_socket": "Out",
+        "to_node": "ig-list",
+        "to_socket": "Items"
+      }
+    },
+    {
+      "tool": "connect_sockets",
+      "input": {
+        "from_node": "ig-template",
+        "from_socket": "Parameter 1",
+        "to_node": "ig-image",
+        "to_socket": "Image"
+      }
+    },
+    {
+      "tool": "set_surface_layout",
+      "input": {
+        "node_id": "ig-body",
+        "layout": {
+          "direction": "column",
+          "children": [
+            {
+              "widget": "ig-image",
+              "props": {
+                "background": {
+                  "r": 225,
+                  "g": 84,
+                  "b": 125,
+                  "a": 0
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "tool": "set_surface_layout",
+      "input": {
+        "node_id": "ig-page",
+        "layout": {
+          "direction": "column",
+          "children": [
+            {
+              "widget": "ig-list",
+              "props": {
+                "background": {
+                  "r": 245,
+                  "g": 245,
+                  "b": 245,
+                  "a": 0
+                },
+                "disabled": false
+              }
+            }
+          ],
+          "gap": 16,
+          "padding": [24, 24, 24, 24]
+        }
+      }
+    },
+    {
+      "tool": "set_socket_value",
+      "input": {
+        "node_id": "ig-list",
+        "socket_name": "Template",
+        "value": "Gallery picture"
+      }
+    },
+    {
+      "tool": "set_socket_value",
+      "input": {
+        "node_id": "ig-list",
+        "socket_name": "Parameter 1 from",
+        "value": "image"
+      }
+    }
+  ]
+}
