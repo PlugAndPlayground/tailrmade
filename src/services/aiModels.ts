@@ -6,6 +6,11 @@ export interface AIModelDefinition {
   label: string;
   generatesImages?: boolean;
   maxOutputTokens?: number;
+  // Some image models fail when a request sets an output limit.
+  omitMaxOutputTokens?: boolean;
+  // Reasoning effort for assistant turns; leave unset if the API rejects it.
+  // Gemini uses it for every request, see buildGemini.
+  agentEffort?: 'low' | 'medium' | 'high';
 }
 
 export interface AIProviderDefinition {
@@ -54,18 +59,24 @@ function extractGeminiResponseText(data: unknown): string {
   return joinTextParts(firstCandidate.content.parts);
 }
 
-export const DEFAULT_MODEL = 'claude-sonnet-5';
-export const DEFAULT_MODEL_GEMINI = 'gemini-3.8-flash';
+export const DEFAULT_MODEL = 'claude-sonnet-5-6';
+export const DEFAULT_MODEL_GEMINI = 'gemini-helium';
 export const DEEPSEEK_V4_PRO_MODEL = 'deepseek-v4-pro';
-export const DEFAULT_MODEL_OPENAI = 'gpt-5.6-sol';
-export const DEFAULT_MODEL_KIMI = 'kimi-k3';
+export const DEFAULT_MODEL_DEEPSEEK = 'deepseek-flash';
+export const DEFAULT_MODEL_OPENAI = 'gpt-6.2-sol';
+export const DEFAULT_MODEL_KIMI = 'kimi-k3.2-flash';
 
 // Resolve saved selections without keeping superseded models in the menus.
 const MODEL_REPLACEMENTS: Readonly<Record<string, string>> = {
-  'claude-fable-5': 'claude-fable-5-1',
-  'claude-opus-4-8': 'claude-opus-5',
+  'claude-fable-5-1': 'claude-fable-5-2',
+  'claude-fable-5': 'claude-fable-5-2',
+  'claude-opus-5': 'claude-opus-5-6',
+  'claude-opus-4-8': 'claude-opus-5-6',
+  'claude-sonnet-5': DEFAULT_MODEL,
   'claude-sonnet-4-6': DEFAULT_MODEL,
-  'deepseek-v4-flash': 'deepseek-flash',
+  'claude-haiku-4-5-20251001': 'claude-haiku-5-5',
+  'deepseek-v4-flash': DEFAULT_MODEL_DEEPSEEK,
+  'gemini-3.8-flash': DEFAULT_MODEL_GEMINI,
   'gemini-3.7-flash': DEFAULT_MODEL_GEMINI,
   'gemini-3.6-flash': DEFAULT_MODEL_GEMINI,
   'gemini-3.5-flash': DEFAULT_MODEL_GEMINI,
@@ -73,9 +84,18 @@ const MODEL_REPLACEMENTS: Readonly<Record<string, string>> = {
   'gemini-2.5-flash': DEFAULT_MODEL_GEMINI,
   'gemini-3.1-flash-lite': 'gemini-3.5-flash-lite',
   'gemini-2.5-flash-lite': 'gemini-3.5-flash-lite',
-  'gemini-2.5-pro': 'gemini-3.1-pro-preview',
-  'gemini-2.5-flash-image': 'gemini-3.1-flash-image',
+  'gemini-3.1-pro-preview': 'gemini-4-neon',
+  'gemini-2.5-pro': 'gemini-4-neon',
+  'gemini-3.1-flash-image': 'gemini-nano-banana-3',
+  'gemini-2.5-flash-image': 'gemini-nano-banana-3',
+  'gpt-6-astra': 'gpt-6.3-astra',
+  'gpt-5.6-sol': DEFAULT_MODEL_OPENAI,
   'gpt-5.6': DEFAULT_MODEL_OPENAI,
+  'gpt-5.6-terra': 'gpt-6.1-terra',
+  'gpt-5.6-luna': 'gpt-6-luna',
+  'kimi-k3': 'kimi-k3.1-pro',
+  'kimi-k2.7-code': DEFAULT_MODEL_KIMI,
+  'kimi-k2.7-code-highspeed': DEFAULT_MODEL_KIMI,
   'kimi-k2.6': DEFAULT_MODEL_KIMI,
 };
 
@@ -85,7 +105,7 @@ function resolveAIModel(model: string): string {
     : model;
 }
 
-// Shared by agent and graph AI controls; verified against provider docs 2026-09-14.
+// Shared by agent and graph AI controls; verified against provider docs 2027-01-02.
 export const AI_PROVIDERS: AIProviderDefinition[] = [
   {
     value: 'claude',
@@ -94,21 +114,38 @@ export const AI_PROVIDERS: AIProviderDefinition[] = [
     supportsAgent: true,
     extractResponseText: extractContentResponseText,
     models: [
-      { value: 'claude-fable-5-1', label: 'Claude Fable 5.1' },
-      { value: 'claude-opus-5', label: 'Claude Opus 5' },
-      { value: DEFAULT_MODEL, label: 'Claude Sonnet 5' },
-      { value: 'claude-haiku-4-5-20251001', label: 'Claude Haiku 4.5' },
+      {
+        value: 'claude-fable-5-2',
+        label: 'Claude Fable 5.2',
+        agentEffort: 'medium',
+      },
+      {
+        value: 'claude-opus-5-6',
+        label: 'Claude Opus 5.6',
+        agentEffort: 'medium',
+      },
+      {
+        value: DEFAULT_MODEL,
+        label: 'Claude Sonnet 5.6',
+        agentEffort: 'medium',
+      },
+      {
+        value: 'claude-haiku-5-5',
+        label: 'Claude Haiku 5.5',
+        agentEffort: 'medium',
+      },
     ],
   },
   {
     value: 'deepseek',
     label: 'DeepSeek',
-    defaultModel: DEEPSEEK_V4_PRO_MODEL,
+    defaultModel: DEFAULT_MODEL_DEEPSEEK,
     supportsAgent: true,
     extractResponseText: extractContentResponseText,
     models: [
+      { value: DEFAULT_MODEL_DEEPSEEK, label: 'DeepSeek V4.1 Flash' },
+      // Text only: the API replaces images with a placeholder.
       { value: DEEPSEEK_V4_PRO_MODEL, label: 'DeepSeek V4 Pro' },
-      { value: 'deepseek-flash', label: 'DeepSeek V4.1 Flash' },
     ],
   },
   {
@@ -118,18 +155,32 @@ export const AI_PROVIDERS: AIProviderDefinition[] = [
     supportsAgent: true,
     extractResponseText: extractGeminiResponseText,
     models: [
-      { value: DEFAULT_MODEL_GEMINI, label: 'Gemini 3.8 Flash' },
+      {
+        value: DEFAULT_MODEL_GEMINI,
+        label: 'Gemini Helium',
+        agentEffort: 'medium',
+      },
       { value: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash-Lite' },
-      { value: 'gemini-3.1-pro-preview', label: 'Gemini 3.1 Pro Preview' },
+      {
+        value: 'gemini-4-neon',
+        label: 'Gemini 4 Neon',
+        agentEffort: 'medium',
+      },
+      {
+        value: 'gemini-4-carbon',
+        label: 'Gemini 4 Carbon',
+        agentEffort: 'medium',
+      },
       {
         value: 'gemini-3-pro-image',
         label: 'Nano Banana Pro',
         generatesImages: true,
       },
       {
-        value: 'gemini-3.1-flash-image',
-        label: 'Nano Banana 2',
+        value: 'gemini-nano-banana-3',
+        label: 'Nano Banana 3',
         generatesImages: true,
+        omitMaxOutputTokens: true,
       },
       {
         value: 'gemini-3.1-flash-lite-image',
@@ -146,10 +197,22 @@ export const AI_PROVIDERS: AIProviderDefinition[] = [
     supportsAgent: true,
     extractResponseText: extractContentResponseText,
     models: [
-      { value: 'gpt-6-astra', label: 'GPT-6 Astra' },
-      { value: DEFAULT_MODEL_OPENAI, label: 'GPT-5.6 Sol' },
-      { value: 'gpt-5.6-terra', label: 'GPT-5.6 Terra' },
-      { value: 'gpt-5.6-luna', label: 'GPT-5.6 Luna' },
+      {
+        value: 'gpt-6.3-astra',
+        label: 'GPT-6.3 Astra',
+        agentEffort: 'medium',
+      },
+      {
+        value: DEFAULT_MODEL_OPENAI,
+        label: 'GPT-6.2 Sol',
+        agentEffort: 'medium',
+      },
+      {
+        value: 'gpt-6.1-terra',
+        label: 'GPT-6.1 Terra',
+        agentEffort: 'medium',
+      },
+      { value: 'gpt-6-luna', label: 'GPT-6 Luna', agentEffort: 'medium' },
     ],
   },
   {
@@ -159,9 +222,21 @@ export const AI_PROVIDERS: AIProviderDefinition[] = [
     supportsAgent: true,
     extractResponseText: extractContentResponseText,
     models: [
-      { value: DEFAULT_MODEL_KIMI, label: 'Kimi K3' },
-      { value: 'kimi-k2.7-code', label: 'Kimi K2.7 Code' },
-      { value: 'kimi-k2.7-code-highspeed', label: 'Kimi K2.7 Code High-Speed' },
+      {
+        value: DEFAULT_MODEL_KIMI,
+        label: 'Kimi K3.2 Flash',
+        agentEffort: 'high',
+      },
+      {
+        value: 'kimi-k3.1-pro',
+        label: 'Kimi K3.1 Pro',
+        agentEffort: 'high',
+      },
+      {
+        value: 'kimi-k3.1-pro-highspeed',
+        label: 'Kimi K3.1 Pro High-Speed',
+        agentEffort: 'high',
+      },
     ],
   },
   {
@@ -195,6 +270,14 @@ export function getAIModelsForProvider(
   provider: AIProvider,
 ): AIModelDefinition[] {
   return getAIProvider(provider).models;
+}
+
+/**
+ * Claude rejects a conversation whose earlier messages were edited, and OpenAI
+ * drops the model's earlier reasoning from it, so neither may be pruned.
+ */
+export function requiresUneditedHistory(provider: AIProvider): boolean {
+  return provider === 'claude' || provider === 'openai';
 }
 
 export function getDefaultAIModel(provider: AIProvider): string {

@@ -1,6 +1,7 @@
 import {
   getAIModelDefinition,
   getAIResponseText,
+  requiresUneditedHistory,
   type AIProvider,
 } from './aiModels';
 
@@ -45,6 +46,8 @@ export interface AIProviderTurn {
     arguments: Record<string, unknown>;
   }>;
   stopReason: string;
+  /** Set when the model declined; any text and tool calls must be discarded. */
+  refusal?: string;
   state: unknown;
   usage: {
     inputTokens: number;
@@ -86,6 +89,35 @@ const options = (request: AIProviderTurnRequest, reserved: string[]) =>
       ([name]) => !reserved.includes(name),
     ),
   );
+
+/**
+ * Request options for assistant turns. Effort is set explicitly because the
+ * default differs per model and every turn of the tool loop pays for it.
+ */
+export function getAIAgentOptions(
+  provider: AIProvider,
+  model: string,
+): Record<string, unknown> {
+  const effort = getAIModelDefinition(provider, model)?.agentEffort;
+  if (!effort) return {};
+  if (provider === 'claude') return { output_config: { effort } };
+  if (provider === 'openai') return { reasoning: { effort } };
+  if (provider === 'kimi') return { reasoning_effort: effort };
+  return {};
+}
+
+/** User-facing text when Claude declined a request, otherwise undefined. */
+export function getClaudeRefusal(
+  stopReason: unknown,
+  stopDetails?: any,
+): string | undefined {
+  if (stopReason !== 'refusal') return undefined;
+  const category =
+    typeof stopDetails?.category === 'string'
+      ? ` (${stopDetails.category})`
+      : '';
+  return `Claude declined this request for safety reasons${category}. Try rephrasing it or choose another model.`;
+}
 
 const imageUrl = (part: any) => `data:${part.mimeType};base64,${part.data}`;
 
@@ -142,7 +174,6 @@ const geminiImage = (part: any) => ({
 });
 
 const isAnthropicImage = (part: any) => part?.type === 'image';
-const isOpenAIImage = (part: any) => part?.type === 'input_image';
 const isKimiImage = (part: any) => part?.type === 'image_url';
 const isGeminiImage = (part: any) => part?.inlineData !== undefined;
 
@@ -184,7 +215,10 @@ function buildAnthropic(
         type: 'text',
         text: part.text || '',
       }));
-  if (request.attachments?.length) {
+  if (
+    !requiresUneditedHistory(request.provider) &&
+    request.attachments?.length
+  ) {
     messages = withoutVisionImages(messages, isAnthropicImage);
   }
   const followUp = [
@@ -235,12 +269,19 @@ function buildAnthropic(
 }
 
 function buildOpenAI(request: AIProviderTurnRequest): PreparedAIProviderTurn {
-  let input = request.state?.input
+  const input = request.state?.input
     ? [...request.state.input]
-    : mapMessages(request.messages || [], openAIImage, (part) => ({
-        type: 'input_text',
-        text: part.text || '',
-      }));
+    : [
+        // Newer models place top-level instructions after the input, where they
+        // are never cached, so the system prompt leads the input instead.
+        ...(request.systemPrompt
+          ? [{ role: 'developer', content: request.systemPrompt }]
+          : []),
+        ...mapMessages(request.messages || [], openAIImage, (part) => ({
+          type: 'input_text',
+          text: part.text || '',
+        })),
+      ];
   for (const result of request.toolResults || []) {
     input.push({
       type: 'function_call_output',
@@ -249,7 +290,6 @@ function buildOpenAI(request: AIProviderTurnRequest): PreparedAIProviderTurn {
     });
   }
   if (request.attachments?.length) {
-    input = withoutVisionImages(input, isOpenAIImage);
     input.push({
       role: 'user',
       content: [
@@ -277,7 +317,6 @@ function buildOpenAI(request: AIProviderTurnRequest): PreparedAIProviderTurn {
         'stream',
       ]),
       model: request.model,
-      instructions: request.systemPrompt || '',
       max_output_tokens: request.maxTokens || 16384,
       input,
       ...(request.tools?.length ? { tools: openAITools(request.tools) } : {}),
@@ -405,6 +444,10 @@ function buildGemini(request: AIProviderTurnRequest): PreparedAIProviderTurn {
           }
         : {}),
       generationConfig: {
+        // Gemini 4 defaults to high, which can use up the output limit.
+        ...(model?.agentEffort
+          ? { thinkingConfig: { thinkingLevel: model.agentEffort } }
+          : {}),
         ...(model?.generatesImages
           ? { responseModalities: ['TEXT', 'IMAGE'] }
           : {}),
@@ -416,10 +459,14 @@ function buildGemini(request: AIProviderTurnRequest): PreparedAIProviderTurn {
           'max_tokens',
           'maxOutputTokens',
         ]),
-        maxOutputTokens: Math.min(
-          request.maxTokens || 16384,
-          model?.maxOutputTokens ?? Infinity,
-        ),
+        ...(model?.omitMaxOutputTokens
+          ? {}
+          : {
+              maxOutputTokens: Math.min(
+                request.maxTokens || 16384,
+                model?.maxOutputTokens ?? Infinity,
+              ),
+            }),
       },
     },
   };
@@ -450,6 +497,7 @@ export function parseAIProviderTurn(
   if (provider === 'claude' || provider === 'deepseek') {
     const content = Array.isArray(data.content) ? data.content : [];
     state.messages.push({ role: 'assistant', content });
+    const refusal = getClaudeRefusal(data.stop_reason, data.stop_details);
     return {
       text: joinTextParts(content, 'text'),
       toolCalls: content
@@ -460,6 +508,7 @@ export function parseAIProviderTurn(
           arguments: part.input || {},
         })),
       stopReason: data.stop_reason || 'complete',
+      ...(refusal ? { refusal } : {}),
       state,
       usage: {
         inputTokens: count(data.usage?.input_tokens),
