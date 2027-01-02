@@ -162,7 +162,7 @@ export class ConsolePrint extends PPNode {
 export function arrayEntryToSelectedValue(
   arrayEntry: any,
   selection: string,
-  index = -1,
+  index: number | string = -1,
   constant = 0,
 ) {
   if (selection == ENTIRE_OBJECT_NAME) {

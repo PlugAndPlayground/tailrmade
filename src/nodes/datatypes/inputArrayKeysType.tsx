@@ -1,11 +1,35 @@
+import React from 'react';
+import { SelectWidget } from '../../widgets';
 import PPGraph from '../../classes/GraphClass';
 import PPNode from '../../classes/NodeClass';
 import { TRgba } from '../../utils/color';
 import { DynamicEnumType } from './dynamicEnumType';
+import { EnumStructure, EnumTypeProps } from './enumType';
 
 export const ENTIRE_OBJECT_NAME = '-- Entire Object --';
 export const INDEX_NAME = '-- Index --';
 export const CONSTANT_NAME = '-- Constant --';
+
+/** The options for picking what an entry provides: the fixed ones, then fields. */
+export function getEntryKeyOptions(
+  entries: unknown[],
+  allowIndex = true,
+  allowConstant = false,
+): EnumStructure {
+  const fields = new Set<string>();
+  entries.forEach((entry) => {
+    if (typeof entry === 'object' && entry !== null) {
+      Object.keys(entry).forEach((key) => fields.add(key));
+    }
+  });
+  return [
+    ENTIRE_OBJECT_NAME,
+    ...(allowIndex ? [INDEX_NAME] : []),
+    ...(allowConstant ? [CONSTANT_NAME] : []),
+    ...fields,
+  ].map((text) => ({ text }));
+}
+
 export default class InputArrayKeysType extends DynamicEnumType {
   parameterName: string;
   nodeID: string;
@@ -35,6 +59,27 @@ export default class InputArrayKeysType extends DynamicEnumType {
       this.parameterName,
       this.allowIndex,
       this.allowConstant,
+    );
+  };
+
+  // A selection the current data does not offer stays listed, not blank.
+  getInputWidget = (props: EnumTypeProps): any => {
+    const getOptions = (): EnumStructure => {
+      const options: EnumStructure = this.getOptions();
+      const selected = props.socketsToUpdate[0]?.data;
+      return typeof selected !== 'string' ||
+        selected === '' ||
+        options.some((option) => option.text === selected)
+        ? options
+        : [...options, { text: selected }];
+    };
+    return (
+      <SelectWidget
+        {...props}
+        dataType={this}
+        getOptions={getOptions}
+        onChange={this.onChange}
+      />
     );
   };
 

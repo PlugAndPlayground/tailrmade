@@ -13,13 +13,20 @@ import {
 } from '../../components/dashboard/templateInstance';
 import { BooleanType } from '../datatypes/booleanType';
 import { EnumStructure, EnumType } from '../datatypes/enumType';
+import InputArrayKeysType, {
+  ENTIRE_OBJECT_NAME,
+  getEntryKeyOptions,
+  INDEX_NAME,
+} from '../datatypes/inputArrayKeysType';
 import { JSONType } from '../datatypes/jsonType';
 import { NumberType } from '../datatypes/numberType';
 import { StringType } from '../datatypes/stringType';
+import { arrayEntryToSelectedValue } from '../data/dataFunctions';
 import { AGENT_DOCS_HEADING } from '../../utils/nodeDocs';
 import { SOCKET_TYPE } from '../../utils/constants';
 import {
   templateOutputPrefixName,
+  templateParameterPrefixName,
   templateSocketName,
 } from '../../utils/constants_shared';
 import { SOCKET_NAME_DASHBOARD_CONTENT } from '../../utils/layoutableHelpers';
@@ -74,12 +81,12 @@ export const responsiveColumns = (
   `repeat(auto-fill, minmax(max(min(100%, ${minWidth}px), ` +
   `calc((100% - ${(columns - 1) * gap}px) / ${columns})), 1fr))`;
 
-const FIELD_SOCKET_SUFFIX = ' from';
-const fieldSocketNameFor = (parameterName: string): string =>
-  `${parameterName}${FIELD_SOCKET_SUFFIX}`;
+const MATCH_BY_NAME_LABEL = '-- Match by name --';
 // deliberately NOT 'label': a parameter feeding a widget's Label socket is
 // named "Label", and almost always wants the entry itself rather than the key
 const KEY_PARAMETER_NAMES = ['key', 'index'];
+// what an expanded row can also give: its place in the tree
+const PLACE_PARAMETER_NAMES = ['path', 'depth', 'group'];
 
 // Where an expanded row sits in the tree. Only rows of "Expand nested" have it.
 export interface ExpandedPlace {
@@ -146,7 +153,21 @@ export function bindEntryToParameters(
     if (!parameter.hasLink()) {
       return;
     }
-    const override = (overrides[parameter.name] ?? '').trim().toLowerCase();
+    const selection = overrides[parameter.name] ?? '';
+    // picked from the dropdown: one of its fixed options, or an exact field
+    if (
+      selection === ENTIRE_OBJECT_NAME ||
+      selection === INDEX_NAME ||
+      (selection !== '' &&
+        isPlainObject(entry) &&
+        !place &&
+        Object.hasOwn(entry, selection))
+    ) {
+      args[parameter.name] = arrayEntryToSelectedValue(entry, selection, key);
+      return;
+    }
+    // typed by hand, by the AI or before there was a dropdown
+    const override = selection.trim().toLowerCase();
     // naming a field outright means that field, even one called key or value
     const overrideField = override ? findField(override) : undefined;
     args[parameter.name] =
@@ -358,8 +379,9 @@ or object). Pick the template under "${templateSocketName}".
 
 Each entry fills the template's parameters by name: "entry", "item" or "value"
 get the whole entry, "key" or "index" get its key, any other name gets the field
-of that name. To bind a parameter to something else, set its "<parameter> from"
-input to a field name, "key" or "entry".
+of that name. To bind a parameter to something else, pick it in the dropdown of
+that parameter: the entire object, its index (the key, for an object) or one of
+the entries' fields.
 
 "${keyFieldSocketName}" names the field that identifies a row, so rows survive a
 reorder. "${maxItemsSocketName}" caps the rows; each one runs the template once.
@@ -389,7 +411,9 @@ What a viewer changes in a row stays in that row. The template's
 ${AGENT_DOCS_HEADING}
 See describe_node "UI template" for how to build one; it is referenced by name.
 Wire the template's parameters before setting "${templateSocketName}", which
-creates the "<parameter> from" inputs. Prefer those inputs over reshaping the
+creates one input per parameter under the same name, such as
+"${templateParameterPrefixName} 1". Set it to a field name, "entry" or "key",
+or to "" to match by name. Prefer those inputs over reshaping the
 data with extra nodes. For a form over nested JSON, turn on
 "${expandSocketName}" rather than flattening and rebuilding the JSON yourself.
 To start with groups folded, set_socket_value "${collapsedSocketName}" to their
@@ -509,40 +533,95 @@ with inspect_ui.`;
     void this.executeOptimizedChain();
   }
 
-  // One "<parameter> from" input per wired parameter, to point it at a field
+  private getParameterInputSockets(): PPSocket[] {
+    return this.inputSocketArray.filter((socket) =>
+      socket.name.startsWith(templateParameterPrefixName),
+    );
+  }
+
+  // One input per wired parameter, under the same name, to point it at a field
   // when its own name does not match one. Left empty it binds by name.
   public updateTemplateSockets(): void {
     const template = this.getTemplate();
     const parameters = (template?.getParameterSockets() ?? []).filter(
       (socket) => socket.hasLink(),
     );
-    const wanted = parameters.map((socket) => fieldSocketNameFor(socket.name));
+    const wanted = parameters.map((socket) => socket.name);
 
-    this.inputSocketArray
-      .filter(
-        (socket) =>
-          socket.name.endsWith(FIELD_SOCKET_SUFFIX) &&
-          !wanted.includes(socket.name) &&
-          !socket.hasLink(),
-      )
+    this.getParameterInputSockets()
+      .filter((socket) => !wanted.includes(socket.name) && !socket.hasLink())
       .forEach((socket) => this.removeSocket(socket));
 
-    parameters.forEach((parameter) => {
-      const name = fieldSocketNameFor(parameter.name);
+    wanted.forEach((name) => {
       if (!this.getInputSocketByName(name)) {
         this.addSocket(
-          new PPSocket(SOCKET_TYPE.IN, name, new StringType(), '', false),
+          new PPSocket(SOCKET_TYPE.IN, name, this.getFieldType(), '', false),
         );
       }
     });
     this.resizeAndDraw();
   }
 
+  private getFieldType(): InputArrayKeysType {
+    return new InputArrayKeysType(itemsSocketName, this.id);
+  }
+
+  // what the parameter dropdowns offer
+  public getInputKeyOptions(
+    name: string,
+    allowIndex = true,
+    allowConstant = false,
+  ): EnumStructure {
+    const expand = Boolean(this.getInputData(expandSocketName));
+    // an expanded row is a single value, so it has no fields to pick from
+    const entries = expand
+      ? []
+      : toEntries(this.getInputData(name))
+          .map(([, entry]) => entry)
+          .filter(isPlainObject);
+    return [
+      { text: '', label: MATCH_BY_NAME_LABEL },
+      ...getEntryKeyOptions(entries, allowIndex, allowConstant),
+      ...(expand ? PLACE_PARAMETER_NAMES.map((text) => ({ text })) : []),
+    ];
+  }
+
+  public getVersion(): number {
+    return 2;
+  }
+
+  public async migrate(previousVersion: number): Promise<void> {
+    await super.migrate(previousVersion);
+    if (previousVersion < 2) {
+      // the parameter inputs were plain text, called "Parameter 1 from"
+      const suffix = ' from';
+      const oldSockets = this.getParameterInputSockets().filter((socket) =>
+        socket.name.endsWith(suffix),
+      );
+      for (const oldSocket of oldSockets) {
+        const name = oldSocket.name.slice(0, -suffix.length);
+        // the rename moves value and link onto a socket that has to exist
+        if (!this.getInputSocketByName(name)) {
+          this.addSocket(
+            new PPSocket(
+              SOCKET_TYPE.IN,
+              name,
+              this.getFieldType(),
+              oldSocket.defaultData,
+              oldSocket.visible,
+            ),
+          );
+        }
+        await this.renameInputSocketPreservingData(oldSocket.name, name);
+      }
+    }
+  }
+
   private getFieldOverrides(): Record<string, string> {
     const template = this.getTemplate();
     const overrides: Record<string, string> = {};
     (template?.getParameterSockets() ?? []).forEach((parameter) => {
-      const value = this.getInputData(fieldSocketNameFor(parameter.name));
+      const value = this.getInputData(parameter.name);
       if (typeof value === 'string' && value.trim() !== '') {
         overrides[parameter.name] = value;
       }
@@ -550,14 +629,16 @@ with inspect_ui.`;
     return overrides;
   }
 
-  // reads as '"Label" from' in the inspector rather than 'Parameter 1 from'
+  // named after what the parameter feeds, as on a UI template instance
   public getSocketDisplayName(socket: PPSocket): string {
-    if (socket.name.endsWith(FIELD_SOCKET_SUFFIX)) {
-      const parameterName = socket.name.slice(0, -FIELD_SOCKET_SUFFIX.length);
+    if (
+      socket.isInput() &&
+      socket.name.startsWith(templateParameterPrefixName)
+    ) {
       const template = this.getTemplate();
-      const parameter = template?.getOutputSocketByName(parameterName);
+      const parameter = template?.getOutputSocketByName(socket.name);
       if (parameter && template) {
-        return `"${template.getSocketDisplayName(parameter)}" from`;
+        return template.getSocketDisplayName(parameter);
       }
     }
     return super.getSocketDisplayName(socket);

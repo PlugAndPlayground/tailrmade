@@ -72,11 +72,8 @@ import {
   NodeUnusedStatus,
 } from './ErrorClass';
 import { shouldEnterHybridEditModeOnCanvasClick } from '../utils/nodeInteractivity';
-import {
-  CONSTANT_NAME,
-  ENTIRE_OBJECT_NAME,
-  INDEX_NAME,
-} from '../nodes/datatypes/inputArrayKeysType';
+import { EnumStructure } from '../nodes/datatypes/enumType';
+import { getEntryKeyOptions } from '../nodes/datatypes/inputArrayKeysType';
 import { PNPHitArea } from './selection/PNPHitArea';
 import { DropShadowFilter, GlowFilter } from 'pixi-filters';
 import { getObjectsInsideBounds } from '../pixi/utils-pixi';
@@ -2230,26 +2227,13 @@ ${Math.round(bounds.minX)}, ${Math.round(
     name: string,
     allowIndex = true,
     allowConstant = false,
-  ): any {
-    const inputArray: any[] = this.getInputData(name);
-    let toReturn = [{ text: ENTIRE_OBJECT_NAME }];
-    if (allowIndex) {
-      toReturn.push({ text: INDEX_NAME });
-    }
-    if (allowConstant) {
-      toReturn.push({ text: CONSTANT_NAME });
-    }
-    if (
-      inputArray != undefined &&
-      inputArray.length > 0 &&
-      inputArray[0] != undefined &&
-      typeof inputArray[0] === 'object'
-    ) {
-      toReturn = toReturn.concat(
-        Object.keys(inputArray[0]).map((key) => ({ text: key })),
-      );
-    }
-    return toReturn;
+  ): EnumStructure {
+    const inputArray = this.getInputData(name);
+    return getEntryKeyOptions(
+      inputArray?.length > 0 ? [inputArray[0]] : [],
+      allowIndex,
+      allowConstant,
+    );
   }
 
   // if you make breaking changes to a node it is recommended up increment this and also handle migration in the migrate function

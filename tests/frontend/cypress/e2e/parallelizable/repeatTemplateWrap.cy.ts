@@ -30,7 +30,7 @@ const showList = ({ direction, columns, minColumnWidth }: ListSetup) => {
     const list = tc.getNodeByID('list');
     list.setInputData('Template', tc.getNodeByID('tile').nodeName);
     list.updateTemplateSockets();
-    list.setInputData('Parameter 1 from', 'entry');
+    list.setInputData('Parameter 1', 'entry');
     list.setInputData('Direction', direction);
     list.setInputData('Columns', columns);
     list.setInputData('Min column width', minColumnWidth);

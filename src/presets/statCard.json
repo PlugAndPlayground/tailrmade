@@ -481,7 +481,7 @@
       "tool": "set_socket_value",
       "input": {
         "node_id": "st-list",
-        "socket_name": "Parameter 1 from",
+        "socket_name": "Parameter 1",
         "value": "label"
       }
     },
@@ -489,7 +489,7 @@
       "tool": "set_socket_value",
       "input": {
         "node_id": "st-list",
-        "socket_name": "Parameter 2 from",
+        "socket_name": "Parameter 2",
         "value": "value"
       }
     },
@@ -497,7 +497,7 @@
       "tool": "set_socket_value",
       "input": {
         "node_id": "st-list",
-        "socket_name": "Parameter 3 from",
+        "socket_name": "Parameter 3",
         "value": "caption"
       }
     },
@@ -505,7 +505,7 @@
       "tool": "set_socket_value",
       "input": {
         "node_id": "st-list",
-        "socket_name": "Parameter 4 from",
+        "socket_name": "Parameter 4",
         "value": "progress"
       }
     }

@@ -571,8 +571,8 @@ describe('form labels on widgets', () => {
       const repeat = tc.getNodeByID('rows');
       repeat.setInputData('Template', tc.getNodeByID('row').nodeName);
       repeat.updateTemplateSockets();
-      if (repeat.getInputSocketByName('Parameter 1 from')) {
-        repeat.setInputData('Parameter 1 from', 'entry');
+      if (repeat.getInputSocketByName('Parameter 1')) {
+        repeat.setInputData('Parameter 1', 'entry');
       }
       repeat.setInputData('Items', [true, false, true]);
       await repeat.executeOptimizedChain();
