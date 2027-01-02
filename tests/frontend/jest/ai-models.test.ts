@@ -11,6 +11,7 @@ import {
   type AIProvider,
 } from '../../../src/services/aiModels';
 import {
+  getAIAgentOptions,
   parseAIProviderTurn,
   prepareAIProviderTurn,
 } from '../../../src/services/aiProviderAdapters';
@@ -65,9 +66,10 @@ describe('current AI models', () => {
     ]);
   });
   it.each<[AIProvider, string]>([
-    ['claude', 'claude-fable-5-1'],
-    ['claude', 'claude-opus-5'],
-    ['claude', 'claude-haiku-4-5-20251001'],
+    ['claude', 'claude-fable-5-2'],
+    ['claude', 'claude-opus-5-6'],
+    ['claude', 'claude-sonnet-5-6'],
+    ['claude', 'claude-haiku-5-5'],
     ['openai', 'gpt-6-astra'],
     ['openai', 'gpt-5.6-sol'],
     ['openai', 'gpt-5.6-terra'],
@@ -75,8 +77,9 @@ describe('current AI models', () => {
     ['gemini', 'gemini-3.8-flash'],
     ['gemini', 'gemini-3.5-flash-lite'],
     ['deepseek', 'deepseek-flash'],
-    ['kimi', 'kimi-k2.7-code'],
-    ['kimi', 'kimi-k2.7-code-highspeed'],
+    ['kimi', 'kimi-k3.1-pro'],
+    ['kimi', 'kimi-k3.1-pro-highspeed'],
+    ['kimi', 'kimi-k3.2-flash'],
   ])('preserves and routes %s model %s', (provider, model) => {
     expect(normalizeAIModel(provider, model)).toBe(model);
     expect(normalizeAIAgentModel(model)).toBe(model);
@@ -84,6 +87,50 @@ describe('current AI models', () => {
     expect(
       prepareAIProviderTurn({ provider, model, message: 'Hello' }).body.model,
     ).toBe(model);
+  });
+
+  it.each<[AIProvider, string, unknown]>([
+    ['claude', 'claude-sonnet-5-6', { effort: 'medium' }],
+    ['claude', 'claude-opus-5-6', { effort: 'medium' }],
+    ['claude', 'claude-fable-5-2', { effort: 'medium' }],
+    ['claude', 'claude-haiku-5-5', { effort: 'medium' }],
+    ['openai', 'gpt-5.6-sol', undefined],
+  ])(
+    'sets the assistant effort for %s model %s',
+    (provider, model, expected) => {
+      const { body } = prepareAIProviderTurn({
+        provider,
+        model,
+        message: 'Hello',
+        options: getAIAgentOptions(provider, model),
+      });
+      expect(body.output_config).toEqual(expected);
+    },
+  );
+
+  it.each(['kimi-k3.2-flash', 'kimi-k3.1-pro', 'kimi-k3.1-pro-highspeed'])(
+    'sets high assistant effort for %s',
+    (model) => {
+      const { body } = prepareAIProviderTurn({
+        provider: 'kimi',
+        model,
+        message: 'Hello',
+        options: getAIAgentOptions('kimi', model),
+      });
+      expect(body.reasoning_effort).toBe('high');
+      expect(body).not.toHaveProperty('output_config');
+    },
+  );
+
+  it('reports a Claude refusal with its category', () => {
+    const parse = (data: object) =>
+      parseAIProviderTurn('claude', { content: [], ...data }, { messages: [] });
+    expect(
+      parse({ stop_reason: 'refusal', stop_details: { category: 'cyber' } })
+        .refusal,
+    ).toContain('declined this request for safety reasons (cyber)');
+    expect(parse({ stop_reason: 'refusal' }).refusal).toContain('declined');
+    expect(parse({ stop_reason: 'end_turn' })).not.toHaveProperty('refusal');
   });
 
   it('keeps defaults selectable and model IDs unambiguous', () => {
@@ -132,9 +179,13 @@ describe('current AI models', () => {
   });
 
   it.each<[AIProvider, string, string]>([
-    ['claude', 'claude-fable-5', 'claude-fable-5-1'],
-    ['claude', 'claude-opus-4-8', 'claude-opus-5'],
-    ['claude', 'claude-sonnet-4-6', 'claude-sonnet-5'],
+    ['claude', 'claude-fable-5-1', 'claude-fable-5-2'],
+    ['claude', 'claude-fable-5', 'claude-fable-5-2'],
+    ['claude', 'claude-opus-5', 'claude-opus-5-6'],
+    ['claude', 'claude-opus-4-8', 'claude-opus-5-6'],
+    ['claude', 'claude-sonnet-5', 'claude-sonnet-5-6'],
+    ['claude', 'claude-sonnet-4-6', 'claude-sonnet-5-6'],
+    ['claude', 'claude-haiku-4-5-20251001', 'claude-haiku-5-5'],
     ['openai', 'gpt-5.6', 'gpt-5.6-sol'],
     ['gemini', 'gemini-3.7-flash', 'gemini-3.8-flash'],
     ['gemini', 'gemini-3.6-flash', 'gemini-3.8-flash'],
@@ -145,7 +196,10 @@ describe('current AI models', () => {
     ['gemini', 'gemini-2.5-flash-lite', 'gemini-3.5-flash-lite'],
     ['gemini', 'gemini-2.5-pro', 'gemini-3.1-pro-preview'],
     ['deepseek', 'deepseek-v4-flash', 'deepseek-flash'],
-    ['kimi', 'kimi-k2.6', 'kimi-k3'],
+    ['kimi', 'kimi-k2.6', 'kimi-k3.2-flash'],
+    ['kimi', 'kimi-k2.7-code', 'kimi-k3.2-flash'],
+    ['kimi', 'kimi-k2.7-code-highspeed', 'kimi-k3.2-flash'],
+    ['kimi', 'kimi-k3', 'kimi-k3.1-pro'],
   ])('migrates saved %s model %s to %s', (provider, model, replacement) => {
     expect(normalizeAIModel(provider, model)).toBe(replacement);
     expect(normalizeAIAgentModel(model)).toBe(replacement);

@@ -45,6 +45,8 @@ export interface AIProviderTurn {
     arguments: Record<string, unknown>;
   }>;
   stopReason: string;
+  /** Set when the model declined; any text and tool calls must be discarded. */
+  refusal?: string;
   state: unknown;
   usage: {
     inputTokens: number;
@@ -86,6 +88,34 @@ const options = (request: AIProviderTurnRequest, reserved: string[]) =>
       ([name]) => !reserved.includes(name),
     ),
   );
+
+/**
+ * Request options for assistant turns. Effort is set explicitly because the
+ * default differs per model and every turn of the tool loop pays for it.
+ */
+export function getAIAgentOptions(
+  provider: AIProvider,
+  model: string,
+): Record<string, unknown> {
+  const effort = getAIModelDefinition(provider, model)?.agentEffort;
+  if (!effort) return {};
+  if (provider === 'claude') return { output_config: { effort } };
+  if (provider === 'kimi') return { reasoning_effort: effort };
+  return {};
+}
+
+/** User-facing text when Claude declined a request, otherwise undefined. */
+export function getClaudeRefusal(
+  stopReason: unknown,
+  stopDetails?: any,
+): string | undefined {
+  if (stopReason !== 'refusal') return undefined;
+  const category =
+    typeof stopDetails?.category === 'string'
+      ? ` (${stopDetails.category})`
+      : '';
+  return `Claude declined this request for safety reasons${category}. Try rephrasing it or choose another model.`;
+}
 
 const imageUrl = (part: any) => `data:${part.mimeType};base64,${part.data}`;
 
@@ -184,7 +214,9 @@ function buildAnthropic(
         type: 'text',
         text: part.text || '',
       }));
-  if (request.attachments?.length) {
+  // Claude ties its thinking blocks to the exact history before them and
+  // rejects edited history, so its earlier captures have to stay in place.
+  if (request.provider !== 'claude' && request.attachments?.length) {
     messages = withoutVisionImages(messages, isAnthropicImage);
   }
   const followUp = [
@@ -450,6 +482,7 @@ export function parseAIProviderTurn(
   if (provider === 'claude' || provider === 'deepseek') {
     const content = Array.isArray(data.content) ? data.content : [];
     state.messages.push({ role: 'assistant', content });
+    const refusal = getClaudeRefusal(data.stop_reason, data.stop_details);
     return {
       text: joinTextParts(content, 'text'),
       toolCalls: content
@@ -460,6 +493,7 @@ export function parseAIProviderTurn(
           arguments: part.input || {},
         })),
       stopReason: data.stop_reason || 'complete',
+      ...(refusal ? { refusal } : {}),
       state,
       usage: {
         inputTokens: count(data.usage?.input_tokens),

@@ -6,6 +6,8 @@ export interface AIModelDefinition {
   label: string;
   generatesImages?: boolean;
   maxOutputTokens?: number;
+  // Reasoning effort for assistant turns; leave unset if the API rejects it.
+  agentEffort?: 'low' | 'medium' | 'high';
 }
 
 export interface AIProviderDefinition {
@@ -54,17 +56,21 @@ function extractGeminiResponseText(data: unknown): string {
   return joinTextParts(firstCandidate.content.parts);
 }
 
-export const DEFAULT_MODEL = 'claude-sonnet-5';
+export const DEFAULT_MODEL = 'claude-sonnet-5-6';
 export const DEFAULT_MODEL_GEMINI = 'gemini-3.8-flash';
 export const DEEPSEEK_V4_PRO_MODEL = 'deepseek-v4-pro';
 export const DEFAULT_MODEL_OPENAI = 'gpt-5.6-sol';
-export const DEFAULT_MODEL_KIMI = 'kimi-k3';
+export const DEFAULT_MODEL_KIMI = 'kimi-k3.2-flash';
 
 // Resolve saved selections without keeping superseded models in the menus.
 const MODEL_REPLACEMENTS: Readonly<Record<string, string>> = {
-  'claude-fable-5': 'claude-fable-5-1',
-  'claude-opus-4-8': 'claude-opus-5',
+  'claude-fable-5-1': 'claude-fable-5-2',
+  'claude-fable-5': 'claude-fable-5-2',
+  'claude-opus-5': 'claude-opus-5-6',
+  'claude-opus-4-8': 'claude-opus-5-6',
+  'claude-sonnet-5': DEFAULT_MODEL,
   'claude-sonnet-4-6': DEFAULT_MODEL,
+  'claude-haiku-4-5-20251001': 'claude-haiku-5-5',
   'deepseek-v4-flash': 'deepseek-flash',
   'gemini-3.7-flash': DEFAULT_MODEL_GEMINI,
   'gemini-3.6-flash': DEFAULT_MODEL_GEMINI,
@@ -76,6 +82,9 @@ const MODEL_REPLACEMENTS: Readonly<Record<string, string>> = {
   'gemini-2.5-pro': 'gemini-3.1-pro-preview',
   'gemini-2.5-flash-image': 'gemini-3.1-flash-image',
   'gpt-5.6': DEFAULT_MODEL_OPENAI,
+  'kimi-k3': 'kimi-k3.1-pro',
+  'kimi-k2.7-code': DEFAULT_MODEL_KIMI,
+  'kimi-k2.7-code-highspeed': DEFAULT_MODEL_KIMI,
   'kimi-k2.6': DEFAULT_MODEL_KIMI,
 };
 
@@ -85,7 +94,8 @@ function resolveAIModel(model: string): string {
     : model;
 }
 
-// Shared by agent and graph AI controls; verified against provider docs 2026-09-14.
+// Shared by agent and graph AI controls; verified against provider docs 2026-09-14,
+// Claude and Kimi 2027-01-02.
 export const AI_PROVIDERS: AIProviderDefinition[] = [
   {
     value: 'claude',
@@ -94,10 +104,26 @@ export const AI_PROVIDERS: AIProviderDefinition[] = [
     supportsAgent: true,
     extractResponseText: extractContentResponseText,
     models: [
-      { value: 'claude-fable-5-1', label: 'Claude Fable 5.1' },
-      { value: 'claude-opus-5', label: 'Claude Opus 5' },
-      { value: DEFAULT_MODEL, label: 'Claude Sonnet 5' },
-      { value: 'claude-haiku-4-5-20251001', label: 'Claude Haiku 4.5' },
+      {
+        value: 'claude-fable-5-2',
+        label: 'Claude Fable 5.2',
+        agentEffort: 'medium',
+      },
+      {
+        value: 'claude-opus-5-6',
+        label: 'Claude Opus 5.6',
+        agentEffort: 'medium',
+      },
+      {
+        value: DEFAULT_MODEL,
+        label: 'Claude Sonnet 5.6',
+        agentEffort: 'medium',
+      },
+      {
+        value: 'claude-haiku-5-5',
+        label: 'Claude Haiku 5.5',
+        agentEffort: 'medium',
+      },
     ],
   },
   {
@@ -159,9 +185,21 @@ export const AI_PROVIDERS: AIProviderDefinition[] = [
     supportsAgent: true,
     extractResponseText: extractContentResponseText,
     models: [
-      { value: DEFAULT_MODEL_KIMI, label: 'Kimi K3' },
-      { value: 'kimi-k2.7-code', label: 'Kimi K2.7 Code' },
-      { value: 'kimi-k2.7-code-highspeed', label: 'Kimi K2.7 Code High-Speed' },
+      {
+        value: DEFAULT_MODEL_KIMI,
+        label: 'Kimi K3.2 Flash',
+        agentEffort: 'high',
+      },
+      {
+        value: 'kimi-k3.1-pro',
+        label: 'Kimi K3.1 Pro',
+        agentEffort: 'high',
+      },
+      {
+        value: 'kimi-k3.1-pro-highspeed',
+        label: 'Kimi K3.1 Pro High-Speed',
+        agentEffort: 'high',
+      },
     ],
   },
   {

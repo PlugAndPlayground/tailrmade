@@ -18,6 +18,9 @@ jest.mock('../../../src/services/AIRequest', () => ({
   requestAI: jest.fn(),
 }));
 jest.mock('../../../src/services/aiProviderAdapters', () => ({
+  getAIAgentOptions: jest.requireActual(
+    '../../../src/services/aiProviderAdapters',
+  ).getAIAgentOptions,
   prepareAIProviderTurn: jest.fn(() => ({ body: {} })),
   parseAIProviderTurn: jest.fn((_, data) => data),
 }));
@@ -30,6 +33,7 @@ jest.mock('../../../src/utils/imageDownscale', () => ({
 jest.mock('../../../src/nodes/allNodes', () => ({}));
 jest.mock('../../../src/services/AIVisionService', () => ({
   isAutoCaptureEnabled: () => false,
+  canAutoCapture: () => false,
 }));
 jest.mock('../../../src/services/aiConversationStorage', () => ({
   readConversations: jest.fn(),
@@ -45,7 +49,9 @@ import {
   DEFAULT_MODEL,
 } from '../../../src/services/aiModels';
 import { TailrmadeMCPServer } from '../../../src/services/TailrmadeMCPServer';
+import PPGraph from '../../../src/classes/GraphClass';
 import { requestAI } from '../../../src/services/AIRequest';
+import { prepareAIProviderTurn } from '../../../src/services/aiProviderAdapters';
 
 describe('conversation lifecycle', () => {
   it.each(['Partial response', ''])(
@@ -109,11 +115,118 @@ describe('conversation lifecycle', () => {
         2048,
       );
       expect(result.status).toBe(499);
+      expect(prepareAIProviderTurn).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          options: { output_config: { effort: 'medium' } },
+        }),
+      );
       expect(backend.conversations['Conversation 1'][1].content).toBe(
         'Working on your request.\n\n*Using set_node_name...*',
       );
       expect(callTool).toHaveBeenCalledTimes(1);
       expect(finishAgentTurn).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it('ends the run on a refusal without running its tool calls', async () => {
+    const backend = new AIBackend();
+    jest
+      .spyOn(backend as any, 'getConversationStartInstructions')
+      .mockResolvedValue('');
+    jest.spyOn(backend as any, 'getSelectedNodeIds').mockReturnValue([]);
+    jest.spyOn(backend as any, 'getSelectedNodesContext').mockReturnValue('');
+    jest.spyOn(backend as any, 'getAIRelayEndpoint').mockReturnValue('/ai');
+    jest.spyOn(backend as any, 'logAIUsage').mockReturnValue(undefined);
+    (PPGraph as any).getCurrentGraph = () => ({
+      notifyUserDataChanged: jest.fn(),
+    });
+    const callTool = jest.fn(async () => ({ content: 'Done' }));
+    (TailrmadeMCPServer.getInstance as jest.Mock).mockReturnValue({
+      beginAgentTurn: jest.fn(),
+      finishAgentTurn: jest.fn(async () => undefined),
+      listTools: () => [],
+      callTool,
+    });
+    const toolCalls = [{ id: '1', name: 'set_node_name', arguments: {} }];
+    (requestAI as jest.Mock)
+      .mockReset()
+      .mockResolvedValueOnce({ text: 'Renaming.', toolCalls })
+      .mockResolvedValueOnce({
+        text: 'Partial',
+        toolCalls,
+        refusal: 'Claude declined this request.',
+      });
+    const result = await (backend as any).sendAgenticMessage(
+      'Conversation 1',
+      'Rename nodes',
+      DEFAULT_MODEL,
+      {},
+      2048,
+    );
+    expect(result.success).toBe(true);
+    expect(callTool).toHaveBeenCalledTimes(1);
+    const reply = backend.conversations['Conversation 1'][1].content;
+    expect(reply).toContain('*Used set_node_name.*');
+    expect(reply).toContain('Claude declined this request.');
+    expect(reply).not.toContain('Partial');
+  });
+
+  it.each([
+    ['claude', DEFAULT_MODEL, [true, true, false]],
+    ['openai', 'gpt-5.6-sol', [true, true, true]],
+  ])(
+    'limits the total size of captures sent to %s',
+    async (_provider, model, expected) => {
+      const backend = new AIBackend();
+      jest
+        .spyOn(backend as any, 'getConversationStartInstructions')
+        .mockResolvedValue('');
+      jest.spyOn(backend as any, 'getSelectedNodeIds').mockReturnValue([]);
+      jest.spyOn(backend as any, 'getSelectedNodesContext').mockReturnValue('');
+      jest.spyOn(backend as any, 'getAIRelayEndpoint').mockReturnValue('/ai');
+      jest.spyOn(backend as any, 'logAIUsage').mockReturnValue(undefined);
+      (PPGraph as any).getCurrentGraph = () => ({
+        notifyUserDataChanged: jest.fn(),
+      });
+      (TailrmadeMCPServer.getInstance as jest.Mock).mockReturnValue({
+        beginAgentTurn: jest.fn(),
+        finishAgentTurn: jest.fn(async () => undefined),
+        listTools: () => [],
+        callTool: jest.fn(async () => ({
+          content: 'structure',
+          images: [`data:image/webp;base64,${'a'.repeat(499_000)}`],
+        })),
+      });
+      const inspect = {
+        text: '',
+        toolCalls: [{ id: '1', name: 'inspect_ui', arguments: {} }],
+      };
+      (requestAI as jest.Mock)
+        .mockReset()
+        .mockResolvedValueOnce(inspect)
+        .mockResolvedValueOnce(inspect)
+        .mockResolvedValueOnce(inspect)
+        .mockResolvedValueOnce({ text: 'Done', toolCalls: [] });
+      (prepareAIProviderTurn as jest.Mock).mockClear();
+      const result = await (backend as any).sendAgenticMessage(
+        'Conversation 1',
+        'Check the page',
+        model,
+        {},
+        2048,
+        // the user's own image counts towards the limit
+        [`data:image/webp;base64,${'a'.repeat(499_000)}`],
+      );
+      expect(result.success).toBe(true);
+      const turns = (prepareAIProviderTurn as jest.Mock).mock.calls
+        .slice(1)
+        .map(([request]) => request);
+      expect(turns.map((turn) => Boolean(turn.attachments))).toEqual(expected);
+      turns.forEach((turn, index) =>
+        expect(turn.message.includes('No image is attached')).toBe(
+          !expected[index],
+        ),
+      );
     },
   );
 
