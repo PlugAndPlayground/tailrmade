@@ -1,6 +1,7 @@
 import {
   getAIModelDefinition,
   getAIResponseText,
+  requiresUneditedHistory,
   type AIProvider,
 } from './aiModels';
 
@@ -100,6 +101,7 @@ export function getAIAgentOptions(
   const effort = getAIModelDefinition(provider, model)?.agentEffort;
   if (!effort) return {};
   if (provider === 'claude') return { output_config: { effort } };
+  if (provider === 'openai') return { reasoning: { effort } };
   if (provider === 'kimi') return { reasoning_effort: effort };
   return {};
 }
@@ -172,7 +174,6 @@ const geminiImage = (part: any) => ({
 });
 
 const isAnthropicImage = (part: any) => part?.type === 'image';
-const isOpenAIImage = (part: any) => part?.type === 'input_image';
 const isKimiImage = (part: any) => part?.type === 'image_url';
 const isGeminiImage = (part: any) => part?.inlineData !== undefined;
 
@@ -214,9 +215,10 @@ function buildAnthropic(
         type: 'text',
         text: part.text || '',
       }));
-  // Claude ties its thinking blocks to the exact history before them and
-  // rejects edited history, so its earlier captures have to stay in place.
-  if (request.provider !== 'claude' && request.attachments?.length) {
+  if (
+    !requiresUneditedHistory(request.provider) &&
+    request.attachments?.length
+  ) {
     messages = withoutVisionImages(messages, isAnthropicImage);
   }
   const followUp = [
@@ -267,12 +269,19 @@ function buildAnthropic(
 }
 
 function buildOpenAI(request: AIProviderTurnRequest): PreparedAIProviderTurn {
-  let input = request.state?.input
+  const input = request.state?.input
     ? [...request.state.input]
-    : mapMessages(request.messages || [], openAIImage, (part) => ({
-        type: 'input_text',
-        text: part.text || '',
-      }));
+    : [
+        // Newer models place top-level instructions after the input, where they
+        // are never cached, so the system prompt leads the input instead.
+        ...(request.systemPrompt
+          ? [{ role: 'developer', content: request.systemPrompt }]
+          : []),
+        ...mapMessages(request.messages || [], openAIImage, (part) => ({
+          type: 'input_text',
+          text: part.text || '',
+        })),
+      ];
   for (const result of request.toolResults || []) {
     input.push({
       type: 'function_call_output',
@@ -281,7 +290,6 @@ function buildOpenAI(request: AIProviderTurnRequest): PreparedAIProviderTurn {
     });
   }
   if (request.attachments?.length) {
-    input = withoutVisionImages(input, isOpenAIImage);
     input.push({
       role: 'user',
       content: [
@@ -309,7 +317,6 @@ function buildOpenAI(request: AIProviderTurnRequest): PreparedAIProviderTurn {
         'stream',
       ]),
       model: request.model,
-      instructions: request.systemPrompt || '',
       max_output_tokens: request.maxTokens || 16384,
       input,
       ...(request.tools?.length ? { tools: openAITools(request.tools) } : {}),
@@ -437,6 +444,10 @@ function buildGemini(request: AIProviderTurnRequest): PreparedAIProviderTurn {
           }
         : {}),
       generationConfig: {
+        // Gemini 4 defaults to high, which can use up the output limit.
+        ...(model?.agentEffort
+          ? { thinkingConfig: { thinkingLevel: model.agentEffort } }
+          : {}),
         ...(model?.generatesImages
           ? { responseModalities: ['TEXT', 'IMAGE'] }
           : {}),
@@ -448,10 +459,14 @@ function buildGemini(request: AIProviderTurnRequest): PreparedAIProviderTurn {
           'max_tokens',
           'maxOutputTokens',
         ]),
-        maxOutputTokens: Math.min(
-          request.maxTokens || 16384,
-          model?.maxOutputTokens ?? Infinity,
-        ),
+        ...(model?.omitMaxOutputTokens
+          ? {}
+          : {
+              maxOutputTokens: Math.min(
+                request.maxTokens || 16384,
+                model?.maxOutputTokens ?? Infinity,
+              ),
+            }),
       },
     },
   };

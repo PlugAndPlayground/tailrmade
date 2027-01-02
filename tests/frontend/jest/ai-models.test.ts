@@ -20,7 +20,7 @@ describe('current AI models', () => {
   it('carries OpenAI reasoning and tool results through stateless follow-up turns', () => {
     const first = prepareAIProviderTurn({
       provider: 'openai',
-      model: 'gpt-6-astra',
+      model: 'gpt-6.3-astra',
       message: 'Inspect the graph',
       options: { include: ['message.output_text.logprobs'] },
     });
@@ -48,7 +48,7 @@ describe('current AI models', () => {
     );
     const next = prepareAIProviderTurn({
       provider: 'openai',
-      model: 'gpt-6-astra',
+      model: 'gpt-6.3-astra',
       state: turn.state,
       toolResults: [
         {
@@ -70,11 +70,13 @@ describe('current AI models', () => {
     ['claude', 'claude-opus-5-6'],
     ['claude', 'claude-sonnet-5-6'],
     ['claude', 'claude-haiku-5-5'],
-    ['openai', 'gpt-6-astra'],
-    ['openai', 'gpt-5.6-sol'],
-    ['openai', 'gpt-5.6-terra'],
-    ['openai', 'gpt-5.6-luna'],
-    ['gemini', 'gemini-3.8-flash'],
+    ['openai', 'gpt-6.3-astra'],
+    ['openai', 'gpt-6.2-sol'],
+    ['openai', 'gpt-6.1-terra'],
+    ['openai', 'gpt-6-luna'],
+    ['gemini', 'gemini-helium'],
+    ['gemini', 'gemini-4-neon'],
+    ['gemini', 'gemini-4-carbon'],
     ['gemini', 'gemini-3.5-flash-lite'],
     ['deepseek', 'deepseek-flash'],
     ['kimi', 'kimi-k3.1-pro'],
@@ -94,7 +96,7 @@ describe('current AI models', () => {
     ['claude', 'claude-opus-5-6', { effort: 'medium' }],
     ['claude', 'claude-fable-5-2', { effort: 'medium' }],
     ['claude', 'claude-haiku-5-5', { effort: 'medium' }],
-    ['openai', 'gpt-5.6-sol', undefined],
+    ['deepseek', 'deepseek-flash', undefined],
   ])(
     'sets the assistant effort for %s model %s',
     (provider, model, expected) => {
@@ -186,15 +188,21 @@ describe('current AI models', () => {
     ['claude', 'claude-sonnet-5', 'claude-sonnet-5-6'],
     ['claude', 'claude-sonnet-4-6', 'claude-sonnet-5-6'],
     ['claude', 'claude-haiku-4-5-20251001', 'claude-haiku-5-5'],
-    ['openai', 'gpt-5.6', 'gpt-5.6-sol'],
-    ['gemini', 'gemini-3.7-flash', 'gemini-3.8-flash'],
-    ['gemini', 'gemini-3.6-flash', 'gemini-3.8-flash'],
-    ['gemini', 'gemini-3.5-flash', 'gemini-3.8-flash'],
-    ['gemini', 'gemini-3-flash-preview', 'gemini-3.8-flash'],
-    ['gemini', 'gemini-2.5-flash', 'gemini-3.8-flash'],
+    ['openai', 'gpt-6-astra', 'gpt-6.3-astra'],
+    ['openai', 'gpt-5.6', 'gpt-6.2-sol'],
+    ['openai', 'gpt-5.6-sol', 'gpt-6.2-sol'],
+    ['openai', 'gpt-5.6-terra', 'gpt-6.1-terra'],
+    ['openai', 'gpt-5.6-luna', 'gpt-6-luna'],
+    ['gemini', 'gemini-3.8-flash', 'gemini-helium'],
+    ['gemini', 'gemini-3.1-pro-preview', 'gemini-4-neon'],
+    ['gemini', 'gemini-3.7-flash', 'gemini-helium'],
+    ['gemini', 'gemini-3.6-flash', 'gemini-helium'],
+    ['gemini', 'gemini-3.5-flash', 'gemini-helium'],
+    ['gemini', 'gemini-3-flash-preview', 'gemini-helium'],
+    ['gemini', 'gemini-2.5-flash', 'gemini-helium'],
     ['gemini', 'gemini-3.1-flash-lite', 'gemini-3.5-flash-lite'],
     ['gemini', 'gemini-2.5-flash-lite', 'gemini-3.5-flash-lite'],
-    ['gemini', 'gemini-2.5-pro', 'gemini-3.1-pro-preview'],
+    ['gemini', 'gemini-2.5-pro', 'gemini-4-neon'],
     ['deepseek', 'deepseek-v4-flash', 'deepseek-flash'],
     ['kimi', 'kimi-k2.6', 'kimi-k3.2-flash'],
     ['kimi', 'kimi-k2.7-code', 'kimi-k3.2-flash'],
@@ -209,21 +217,20 @@ describe('current AI models', () => {
     ).toBe(false);
   });
 
-  it('migrates the old image model to an image model only in graph controls', () => {
-    expect(normalizeAIModel('gemini', 'gemini-2.5-flash-image')).toBe(
-      'gemini-3.1-flash-image',
-    );
-    expect(normalizeAIAgentModel('gemini-2.5-flash-image')).toBe(DEFAULT_MODEL);
-    expect(
-      getAIModelsForProvider('gemini').some(
-        (item) => item.value === 'gemini-2.5-flash-image',
-      ),
-    ).toBe(false);
-  });
+  it.each(['gemini-2.5-flash-image', 'gemini-3.1-flash-image'])(
+    'migrates the old image model %s to an image model only in graph controls',
+    (model) => {
+      expect(normalizeAIModel('gemini', model)).toBe('gemini-nano-banana-3');
+      expect(normalizeAIAgentModel(model)).toBe(DEFAULT_MODEL);
+      expect(
+        getAIModelsForProvider('gemini').some((item) => item.value === model),
+      ).toBe(false);
+    },
+  );
 
   it.each([
     'gemini-3-pro-image',
-    'gemini-3.1-flash-image',
+    'gemini-nano-banana-3',
     'gemini-3.1-flash-lite-image',
   ])('offers %s only in graph AI controls', (model) => {
     expect(
@@ -244,6 +251,63 @@ describe('current AI models', () => {
     expect(body.generationConfig).toMatchObject({
       responseModalities: ['TEXT', 'IMAGE'],
     });
+  });
+
+  it('sends Nano Banana 3 requests without an output limit', () => {
+    const { body } = prepareAIProviderTurn({
+      provider: 'gemini',
+      model: 'gemini-nano-banana-3',
+      maxTokens: 4096,
+    });
+    expect(body.generationConfig).not.toHaveProperty('maxOutputTokens');
+  });
+
+  it('sets the Gemini 4 thinking level and lets options override it', () => {
+    const config = (model: string, options?: Record<string, unknown>) =>
+      prepareAIProviderTurn({ provider: 'gemini', model, options }).body
+        .generationConfig;
+    expect(config('gemini-helium')).toMatchObject({
+      thinkingConfig: { thinkingLevel: 'medium' },
+    });
+    expect(
+      config('gemini-helium', { thinkingConfig: { thinkingLevel: 'low' } }),
+    ).toMatchObject({ thinkingConfig: { thinkingLevel: 'low' } });
+    expect(config('gemini-3.5-flash-lite')).not.toHaveProperty(
+      'thinkingConfig',
+    );
+  });
+
+  it.each(['gpt-6.3-astra', 'gpt-6.2-sol', 'gpt-6.1-terra', 'gpt-6-luna'])(
+    'sets medium assistant effort for %s',
+    (model) => {
+      const { body } = prepareAIProviderTurn({
+        provider: 'openai',
+        model,
+        message: 'Hello',
+        options: getAIAgentOptions('openai', model),
+      });
+      expect(body.reasoning).toEqual({ effort: 'medium' });
+    },
+  );
+
+  it('sends the OpenAI system prompt once, as the first input item', () => {
+    const request = {
+      provider: 'openai' as const,
+      model: 'gpt-6.2-sol',
+      systemPrompt: 'Be helpful',
+    };
+    const first = prepareAIProviderTurn({ ...request, message: 'One' });
+    const next = prepareAIProviderTurn({
+      ...request,
+      state: first.state,
+      message: 'Two',
+    });
+    expect(next.body).not.toHaveProperty('instructions');
+    expect(next.body.input).toEqual([
+      { role: 'developer', content: 'Be helpful' },
+      { role: 'user', content: 'One' },
+      { role: 'user', content: 'Two' },
+    ]);
   });
 
   it('limits Nano Banana 2 Lite output to its supported token budget', () => {

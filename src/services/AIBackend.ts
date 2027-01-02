@@ -7,6 +7,7 @@ import {
   getAIAgentProvider,
   getAIModelDefinition,
   type AIProvider,
+  requiresUneditedHistory,
 } from './aiModels';
 import { CLOUD_MODE, EXECUTION_LOCATION_LOCAL } from './shared-types';
 import { getCachedUserPreferences } from '../components/useUserPreferences';
@@ -77,12 +78,12 @@ const LAYOUT_TOOL_NAMES = new Set([
 const MAX_AUTO_CAPTURES_PER_RUN = 4;
 
 // Images one turn may carry. Earlier captures are pruned from the history,
-// except for Claude, which rejects edited history.
+// except for providers that need it unedited.
 const MAX_VISION_IMAGES_PER_TURN = 2;
 
-// Claude's captures add up over a run, and every turn resends them. The local
-// Companion accepts 2 MB per request, so leave room for the rest of it.
-const MAX_CLAUDE_IMAGE_BYTES_PER_RUN = 1_500_000;
+// Where captures are kept, they add up over a run and every turn resends them.
+// The local Companion accepts 2 MB per request, so leave room for the rest of it.
+const MAX_KEPT_IMAGE_BYTES_PER_RUN = 1_500_000;
 
 export { DEFAULT_MODEL, DEFAULT_MODEL_GEMINI } from './aiModels';
 
@@ -922,8 +923,8 @@ export class AIBackend {
             0,
           );
           const hasRoom =
-            provider !== 'claude' ||
-            sentImageBytes + newImageBytes <= MAX_CLAUDE_IMAGE_BYTES_PER_RUN;
+            !requiresUneditedHistory(provider) ||
+            sentImageBytes + newImageBytes <= MAX_KEPT_IMAGE_BYTES_PER_RUN;
           const shownImages = hasRoom ? newImages : [];
           if (hasRoom) {
             sentImageBytes += newImageBytes;

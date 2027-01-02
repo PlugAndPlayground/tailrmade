@@ -150,8 +150,10 @@ describe('prepareAIProviderTurn with a capture attached', () => {
     } as any);
     const input = body.input as any[];
 
-    expect(input[0].type).toBe('function_call_output');
-    expect(input[1].content[0]).toEqual({
+    // the system prompt leads the input
+    expect(input[0].role).toBe('developer');
+    expect(input[1].type).toBe('function_call_output');
+    expect(input[2].content[0]).toEqual({
       type: 'input_image',
       image_url: 'data:image/webp;base64,AAAA',
     });

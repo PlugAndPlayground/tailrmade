@@ -173,7 +173,8 @@ describe('conversation lifecycle', () => {
 
   it.each([
     ['claude', DEFAULT_MODEL, [true, true, false]],
-    ['openai', 'gpt-5.6-sol', [true, true, true]],
+    ['openai', 'gpt-6.2-sol', [true, true, false]],
+    ['gemini', 'gemini-helium', [true, true, true]],
   ])(
     'limits the total size of captures sent to %s',
     async (_provider, model, expected) => {
