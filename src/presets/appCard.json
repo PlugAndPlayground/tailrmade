@@ -376,7 +376,7 @@
       "tool": "set_socket_value",
       "input": {
         "node_id": "ac-list",
-        "socket_name": "Parameter 1 from",
+        "socket_name": "Parameter 1",
         "value": "image"
       }
     },
@@ -384,7 +384,7 @@
       "tool": "set_socket_value",
       "input": {
         "node_id": "ac-list",
-        "socket_name": "Parameter 2 from",
+        "socket_name": "Parameter 2",
         "value": "title"
       }
     },
@@ -392,7 +392,7 @@
       "tool": "set_socket_value",
       "input": {
         "node_id": "ac-list",
-        "socket_name": "Parameter 3 from",
+        "socket_name": "Parameter 3",
         "value": "description"
       }
     }

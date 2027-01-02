@@ -14,7 +14,7 @@
 // - a template's parameters are wired in order, as each appears once the one
 //   before it is used
 // - a list's "Template" is set after its template's parameters are wired, and
-//   its "<parameter> from" inputs after that, as setting it creates them
+//   its parameter inputs after that, as setting it creates them
 // To change a preset, edit its steps. They are a Replay node's script without
 // the delays, so pasting the "steps" list into a Replay node's Script plays
 // them back to watch, and its Record writes new steps in the same form.

@@ -726,7 +726,7 @@
       "tool": "set_socket_value",
       "input": {
         "node_id": "sf-list",
-        "socket_name": "Parameter 2 from",
+        "socket_name": "Parameter 2",
         "value": "key"
       }
     },
@@ -734,7 +734,7 @@
       "tool": "set_socket_value",
       "input": {
         "node_id": "sf-list",
-        "socket_name": "Parameter 3 from",
+        "socket_name": "Parameter 3",
         "value": "group"
       }
     }

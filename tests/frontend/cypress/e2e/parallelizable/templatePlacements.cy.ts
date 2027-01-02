@@ -34,8 +34,8 @@ async function addRepeat(tc: any, template: any, id: string, items: unknown) {
   const repeat = tc.getNodeByID(id);
   repeat.setInputData('Template', template.nodeName);
   repeat.updateTemplateSockets();
-  if (repeat.getInputSocketByName('Parameter 1 from')) {
-    repeat.setInputData('Parameter 1 from', 'entry');
+  if (repeat.getInputSocketByName('Parameter 1')) {
+    repeat.setInputData('Parameter 1', 'entry');
   }
   repeat.setInputData('Items', items);
   await repeat.executeOptimizedChain();
@@ -697,7 +697,7 @@ describe('template placements', () => {
       ]);
 
       // an explicit "from" means the entry's field, even one called key
-      repeat.setInputData('Parameter 1 from', 'key');
+      repeat.setInputData('Parameter 1', 'key');
       // repeated key values must not collide
       repeat.setInputData('Key field', 'id');
       await repeat.executeOptimizedChain();
@@ -723,13 +723,13 @@ describe('template placements', () => {
         { Name: 'upper', name: 'lower' },
         { name: 'second', extra: 1 },
       ]);
-      const from = () => repeat.getInputSocketByName('Parameter 1 from');
+      const from = () => repeat.getInputSocketByName('Parameter 1');
       const options = () =>
         from()
           .dataType.getOptions()
           .map((option: any) => option.text);
       const pick = async (value: string) => {
-        repeat.setInputData('Parameter 1 from', value);
+        repeat.setInputData('Parameter 1', value);
         await repeat.executeOptimizedChain();
         return rowValues(repeat, 't-w');
       };
@@ -772,14 +772,18 @@ describe('template placements', () => {
       const saved = stored.graphData.nodes.find((n: any) => n.id === 'rep');
       delete saved.version;
       const savedFrom = saved.socketArray.find(
-        (socket: any) => socket.name === 'Parameter 1 from',
+        (socket: any) => socket.name === 'Parameter 1',
       );
+      savedFrom.name = 'Parameter 1 from';
       savedFrom.dataType = JSON.stringify({ class: 'StringType' });
       savedFrom.data = 'entry';
       await tc.getGraph().configure(stored);
 
       const repeat = tc.getNodeByID('rep');
-      const from = repeat.getInputSocketByName('Parameter 1 from');
+      expect(repeat.getInputSocketByName('Parameter 1 from')).to.equal(
+        undefined,
+      );
+      const from = repeat.getInputSocketByName('Parameter 1');
       expect(from.dataType.getName()).to.equal('Dynamic Enum');
       expect(from.data).to.equal('entry');
       await repeat.executeOptimizedChain();
@@ -797,7 +801,7 @@ describe('template placements', () => {
       await tc.connectNodesByID('t', 't-d', 'Parameter 2', VALUE);
       const settings = { name: 'app', theme: { accent: 'red' }, tags: ['a'] };
       const repeat = await addRepeat(tc, template, 'rep', settings);
-      repeat.setInputData('Parameter 2 from', 'depth');
+      repeat.setInputData('Parameter 2', 'depth');
       repeat.setInputData('Expand nested', true);
       await repeat.executeOptimizedChain();
 
@@ -1087,7 +1091,7 @@ describe('template placements', () => {
       });
       await call('set_socket_value', {
         node_id: 'ai-node-5',
-        socket_name: 'Parameter 1 from',
+        socket_name: 'Parameter 1',
         value: 'name',
       });
       await call('set_socket_value', {
