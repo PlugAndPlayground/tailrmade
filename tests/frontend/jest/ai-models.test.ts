@@ -108,6 +108,20 @@ describe('current AI models', () => {
     },
   );
 
+  it.each(['kimi-k3.2-flash', 'kimi-k3.1-pro', 'kimi-k3.1-pro-highspeed'])(
+    'sets high assistant effort for %s',
+    (model) => {
+      const { body } = prepareAIProviderTurn({
+        provider: 'kimi',
+        model,
+        message: 'Hello',
+        options: getAIAgentOptions('kimi', model),
+      });
+      expect(body.reasoning_effort).toBe('high');
+      expect(body).not.toHaveProperty('output_config');
+    },
+  );
+
   it('reports a Claude refusal with its category', () => {
     const parse = (data: object) =>
       parseAIProviderTurn('claude', { content: [], ...data }, { messages: [] });
@@ -182,9 +196,9 @@ describe('current AI models', () => {
     ['gemini', 'gemini-2.5-flash-lite', 'gemini-3.5-flash-lite'],
     ['gemini', 'gemini-2.5-pro', 'gemini-3.1-pro-preview'],
     ['deepseek', 'deepseek-v4-flash', 'deepseek-flash'],
-    ['kimi', 'kimi-k2.6', 'kimi-k3.1-pro'],
-    ['kimi', 'kimi-k2.7-code', 'kimi-k3.1-pro'],
-    ['kimi', 'kimi-k2.7-code-highspeed', 'kimi-k3.1-pro-highspeed'],
+    ['kimi', 'kimi-k2.6', 'kimi-k3.2-flash'],
+    ['kimi', 'kimi-k2.7-code', 'kimi-k3.2-flash'],
+    ['kimi', 'kimi-k2.7-code-highspeed', 'kimi-k3.2-flash'],
     ['kimi', 'kimi-k3', 'kimi-k3.1-pro'],
   ])('migrates saved %s model %s to %s', (provider, model, replacement) => {
     expect(normalizeAIModel(provider, model)).toBe(replacement);

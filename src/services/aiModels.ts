@@ -60,7 +60,7 @@ export const DEFAULT_MODEL = 'claude-sonnet-5-6';
 export const DEFAULT_MODEL_GEMINI = 'gemini-3.8-flash';
 export const DEEPSEEK_V4_PRO_MODEL = 'deepseek-v4-pro';
 export const DEFAULT_MODEL_OPENAI = 'gpt-5.6-sol';
-export const DEFAULT_MODEL_KIMI = 'kimi-k3.1-pro';
+export const DEFAULT_MODEL_KIMI = 'kimi-k3.2-flash';
 
 // Resolve saved selections without keeping superseded models in the menus.
 const MODEL_REPLACEMENTS: Readonly<Record<string, string>> = {
@@ -82,9 +82,9 @@ const MODEL_REPLACEMENTS: Readonly<Record<string, string>> = {
   'gemini-2.5-pro': 'gemini-3.1-pro-preview',
   'gemini-2.5-flash-image': 'gemini-3.1-flash-image',
   'gpt-5.6': DEFAULT_MODEL_OPENAI,
-  'kimi-k3': DEFAULT_MODEL_KIMI,
+  'kimi-k3': 'kimi-k3.1-pro',
   'kimi-k2.7-code': DEFAULT_MODEL_KIMI,
-  'kimi-k2.7-code-highspeed': 'kimi-k3.1-pro-highspeed',
+  'kimi-k2.7-code-highspeed': DEFAULT_MODEL_KIMI,
   'kimi-k2.6': DEFAULT_MODEL_KIMI,
 };
 
@@ -185,9 +185,21 @@ export const AI_PROVIDERS: AIProviderDefinition[] = [
     supportsAgent: true,
     extractResponseText: extractContentResponseText,
     models: [
-      { value: DEFAULT_MODEL_KIMI, label: 'Kimi K3.1 Pro' },
-      { value: 'kimi-k3.1-pro-highspeed', label: 'Kimi K3.1 Pro High-Speed' },
-      { value: 'kimi-k3.2-flash', label: 'Kimi K3.2 Flash' },
+      {
+        value: DEFAULT_MODEL_KIMI,
+        label: 'Kimi K3.2 Flash',
+        agentEffort: 'high',
+      },
+      {
+        value: 'kimi-k3.1-pro',
+        label: 'Kimi K3.1 Pro',
+        agentEffort: 'high',
+      },
+      {
+        value: 'kimi-k3.1-pro-highspeed',
+        label: 'Kimi K3.1 Pro High-Speed',
+        agentEffort: 'high',
+      },
     ],
   },
   {

@@ -98,7 +98,10 @@ export function getAIAgentOptions(
   model: string,
 ): Record<string, unknown> {
   const effort = getAIModelDefinition(provider, model)?.agentEffort;
-  return provider === 'claude' && effort ? { output_config: { effort } } : {};
+  if (!effort) return {};
+  if (provider === 'claude') return { output_config: { effort } };
+  if (provider === 'kimi') return { reasoning_effort: effort };
+  return {};
 }
 
 /** User-facing text when Claude declined a request, otherwise undefined. */
