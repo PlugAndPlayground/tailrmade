@@ -714,6 +714,79 @@ describe('template placements', () => {
     });
   });
 
+  it('offers what an entry can fill a parameter with', () => {
+    doWithTestController(async (tc: any) => {
+      const template = await addTemplate(tc, 't');
+      await addWidget(tc, 't', 't-w');
+      await tc.connectNodesByID('t', 't-w', 'Parameter 1', VALUE);
+      const repeat = await addRepeat(tc, template, 'rep', [
+        { Name: 'upper', name: 'lower' },
+        { name: 'second', extra: 1 },
+      ]);
+      const from = () => repeat.getInputSocketByName('Parameter 1 from');
+      const options = () =>
+        from()
+          .dataType.getOptions()
+          .map((option: any) => option.text);
+      const pick = async (value: string) => {
+        repeat.setInputData('Parameter 1 from', value);
+        await repeat.executeOptimizedChain();
+        return rowValues(repeat, 't-w');
+      };
+
+      // fields of every entry, not just the first
+      expect(options()).to.deep.equal([
+        '',
+        '-- Entire Object --',
+        '-- Index --',
+        'Name',
+        'name',
+        'extra',
+      ]);
+      expect(await pick('name')).to.deep.equal(['lower', 'second']);
+      expect(await pick('-- Index --')).to.deep.equal(['0', '1']);
+
+      repeat.setInputData('Items', { a: 'x', b: 'y' });
+      expect(await pick('-- Index --')).to.deep.equal(['a', 'b']);
+      expect(await pick('-- Entire Object --')).to.deep.equal(['x', 'y']);
+
+      repeat.setInputData('Expand nested', true);
+      expect(options()).to.deep.equal([
+        '',
+        '-- Entire Object --',
+        '-- Index --',
+        'path',
+        'depth',
+        'group',
+      ]);
+    });
+  });
+
+  it('migrates a text input to the dropdown and keeps its value', () => {
+    doWithTestController(async (tc: any) => {
+      const template = await addTemplate(tc, 't');
+      await addWidget(tc, 't', 't-w');
+      await tc.connectNodesByID('t', 't-w', 'Parameter 1', VALUE);
+      await addRepeat(tc, template, 'rep', ['a']);
+      const stored = tc.getGraph().getSerializedStoredGraph();
+      const saved = stored.graphData.nodes.find((n: any) => n.id === 'rep');
+      delete saved.version;
+      const savedFrom = saved.socketArray.find(
+        (socket: any) => socket.name === 'Parameter 1 from',
+      );
+      savedFrom.dataType = JSON.stringify({ class: 'StringType' });
+      savedFrom.data = 'entry';
+      await tc.getGraph().configure(stored);
+
+      const repeat = tc.getNodeByID('rep');
+      const from = repeat.getInputSocketByName('Parameter 1 from');
+      expect(from.dataType.getName()).to.equal('Dynamic Enum');
+      expect(from.data).to.equal('entry');
+      await repeat.executeOptimizedChain();
+      expect(rowValues(repeat, 't-w')).to.deep.equal(['a']);
+    });
+  });
+
   it('expands nested JSON into rows and rebuilds it from their outputs', () => {
     doWithTestController(async (tc: any) => {
       const template = await addTemplate(tc, 't');

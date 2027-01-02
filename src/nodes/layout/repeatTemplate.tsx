@@ -13,9 +13,15 @@ import {
 } from '../../components/dashboard/templateInstance';
 import { BooleanType } from '../datatypes/booleanType';
 import { EnumStructure, EnumType } from '../datatypes/enumType';
+import InputArrayKeysType, {
+  ENTIRE_OBJECT_NAME,
+  getEntryKeyOptions,
+  INDEX_NAME,
+} from '../datatypes/inputArrayKeysType';
 import { JSONType } from '../datatypes/jsonType';
 import { NumberType } from '../datatypes/numberType';
 import { StringType } from '../datatypes/stringType';
+import { arrayEntryToSelectedValue } from '../data/dataFunctions';
 import { AGENT_DOCS_HEADING } from '../../utils/nodeDocs';
 import { SOCKET_TYPE } from '../../utils/constants';
 import {
@@ -75,11 +81,14 @@ export const responsiveColumns = (
   `calc((100% - ${(columns - 1) * gap}px) / ${columns})), 1fr))`;
 
 const FIELD_SOCKET_SUFFIX = ' from';
+const MATCH_BY_NAME_LABEL = '-- Match by name --';
 const fieldSocketNameFor = (parameterName: string): string =>
   `${parameterName}${FIELD_SOCKET_SUFFIX}`;
 // deliberately NOT 'label': a parameter feeding a widget's Label socket is
 // named "Label", and almost always wants the entry itself rather than the key
 const KEY_PARAMETER_NAMES = ['key', 'index'];
+// what an expanded row can also give: its place in the tree
+const PLACE_PARAMETER_NAMES = ['path', 'depth', 'group'];
 
 // Where an expanded row sits in the tree. Only rows of "Expand nested" have it.
 export interface ExpandedPlace {
@@ -146,7 +155,21 @@ export function bindEntryToParameters(
     if (!parameter.hasLink()) {
       return;
     }
-    const override = (overrides[parameter.name] ?? '').trim().toLowerCase();
+    const selection = overrides[parameter.name] ?? '';
+    // picked from the dropdown: one of its fixed options, or an exact field
+    if (
+      selection === ENTIRE_OBJECT_NAME ||
+      selection === INDEX_NAME ||
+      (selection !== '' &&
+        isPlainObject(entry) &&
+        !place &&
+        Object.hasOwn(entry, selection))
+    ) {
+      args[parameter.name] = arrayEntryToSelectedValue(entry, selection, key);
+      return;
+    }
+    // typed by hand, by the AI or before there was a dropdown
+    const override = selection.trim().toLowerCase();
     // naming a field outright means that field, even one called key or value
     const overrideField = override ? findField(override) : undefined;
     args[parameter.name] =
@@ -358,8 +381,9 @@ or object). Pick the template under "${templateSocketName}".
 
 Each entry fills the template's parameters by name: "entry", "item" or "value"
 get the whole entry, "key" or "index" get its key, any other name gets the field
-of that name. To bind a parameter to something else, set its "<parameter> from"
-input to a field name, "key" or "entry".
+of that name. To bind a parameter to something else, pick it in its
+"<parameter> from" dropdown: the entire object, its index (the key, for an
+object) or one of the entries' fields.
 
 "${keyFieldSocketName}" names the field that identifies a row, so rows survive a
 reorder. "${maxItemsSocketName}" caps the rows; each one runs the template once.
@@ -389,7 +413,8 @@ What a viewer changes in a row stays in that row. The template's
 ${AGENT_DOCS_HEADING}
 See describe_node "UI template" for how to build one; it is referenced by name.
 Wire the template's parameters before setting "${templateSocketName}", which
-creates the "<parameter> from" inputs. Prefer those inputs over reshaping the
+creates the "<parameter> from" inputs. Set one to a field name, "entry" or
+"key", or to "" to match by name. Prefer those inputs over reshaping the
 data with extra nodes. For a form over nested JSON, turn on
 "${expandSocketName}" rather than flattening and rebuilding the JSON yourself.
 To start with groups folded, set_socket_value "${collapsedSocketName}" to their
@@ -531,11 +556,49 @@ with inspect_ui.`;
       const name = fieldSocketNameFor(parameter.name);
       if (!this.getInputSocketByName(name)) {
         this.addSocket(
-          new PPSocket(SOCKET_TYPE.IN, name, new StringType(), '', false),
+          new PPSocket(SOCKET_TYPE.IN, name, this.getFieldType(), '', false),
         );
       }
     });
     this.resizeAndDraw();
+  }
+
+  private getFieldType(): InputArrayKeysType {
+    return new InputArrayKeysType(itemsSocketName, this.id);
+  }
+
+  // what the "<parameter> from" dropdowns offer
+  public getInputKeyOptions(
+    name: string,
+    allowIndex = true,
+    allowConstant = false,
+  ): EnumStructure {
+    const expand = Boolean(this.getInputData(expandSocketName));
+    // an expanded row is a single value, so it has no fields to pick from
+    const entries = expand
+      ? []
+      : toEntries(this.getInputData(name))
+          .map(([, entry]) => entry)
+          .filter(isPlainObject);
+    return [
+      { text: '', label: MATCH_BY_NAME_LABEL },
+      ...getEntryKeyOptions(entries, allowIndex, allowConstant),
+      ...(expand ? PLACE_PARAMETER_NAMES.map((text) => ({ text })) : []),
+    ];
+  }
+
+  public getVersion(): number {
+    return 2;
+  }
+
+  public async migrate(previousVersion: number): Promise<void> {
+    await super.migrate(previousVersion);
+    if (previousVersion < 2) {
+      // the "<parameter> from" inputs were plain text
+      this.inputSocketArray
+        .filter((socket) => socket.name.endsWith(FIELD_SOCKET_SUFFIX))
+        .forEach((socket) => socket.changeSocketDataType(this.getFieldType()));
+    }
   }
 
   private getFieldOverrides(): Record<string, string> {
