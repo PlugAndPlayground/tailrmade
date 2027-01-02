@@ -9,10 +9,24 @@ import {
 // long enough for the 750ms pan to have ended
 const PAN_SETTLE_MS = 1000;
 
-const wirePoint = (sourceId: string, t: number) =>
-  doWithTestController((controller) =>
+// Pixi hit tests against the last drawn frame, so nodes or a view changed by
+// the test have to be drawn before the pointer is used
+const waitForDrawnFrames = () =>
+  cy.window().then(
+    (win) =>
+      new Cypress.Promise<void>((resolve) => {
+        win.requestAnimationFrame(() =>
+          win.requestAnimationFrame(() => resolve()),
+        );
+      }),
+  );
+
+const wirePoint = (sourceId: string, t: number) => {
+  waitForDrawnFrames();
+  return doWithTestController((controller) =>
     controller.getWirePoint(sourceId, 'Out', t),
   );
+};
 
 const clickWire = (t: number) =>
   wirePoint('Source', t).then(([x, y]) => {
@@ -84,7 +98,12 @@ describe('wire navigation', () => {
       // adding a node moves it clear of the others, so all are placed here
       controller.getNodeByID('Source').setPosition(150, 200);
       controller.getNodeByID('Other').setPosition(150, 420);
-      controller.getNodeByID('Target').setPosition(650, 280);
+      const target = controller.getNodeByID('Target');
+      target.resizeAndDraw(
+        target.getDefaultNodeWidth(),
+        target.getDefaultNodeHeight(),
+      );
+      target.setPosition(650, 280);
       controller.getNodeByID('Bystander').setPosition(480, 120);
       controller.selectNodesById([]);
     });
@@ -177,6 +196,41 @@ describe('wire navigation', () => {
     shouldBeOutOfView('Source');
     clickWire(0.85);
     shouldReveal('Source');
+  });
+
+  it('shows all of a destination that nearly fills the view', () => {
+    doWithTestController((controller) => {
+      const target = controller.getNodeByID('Target');
+      // the toolbar on the left takes 48px, the sockets need some room too
+      target.resizeAndDraw(Cypress.config('viewportWidth') - 100);
+      target.setPosition(420, 280);
+      expect(isOnScreen(controller, 'Target')).to.equal(false);
+    });
+    clickWire(0.3);
+    shouldSelect(['Target']);
+    cy.wait(PAN_SETTLE_MS);
+    doWithTestController((controller) => {
+      expect(isOnScreen(controller, 'Target')).to.equal(true);
+    });
+  });
+
+  it('stops a running pan when the destination is visible', () => {
+    // slow enough to click the wire while it moves
+    doWithTestController((controller) => {
+      const viewport = controller.getGraph().viewport;
+      viewport.animate({
+        position: { x: viewport.center.x + 150, y: viewport.center.y },
+        time: 5000,
+        ease: 'linear',
+      });
+    });
+    clickWire(0.3);
+    shouldSelect(['Target']);
+    getView().then((atSelection) => {
+      expect(atSelection.x).to.be.greaterThan(-150);
+      cy.wait(500);
+      getView().should('deep.equal', atSelection);
+    });
   });
 
   it('draws a selection when dragging from a wire', () => {

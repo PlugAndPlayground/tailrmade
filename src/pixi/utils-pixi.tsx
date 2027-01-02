@@ -305,13 +305,19 @@ const getRevealShift = (
       Math.max(first, last),
     );
   };
-  return clampStart(0) === start ? 0 : clampStart(REVEAL_MARGIN_PX) - start;
+  // a span that nearly fills the view leaves less room around it
+  const room = Math.max(0, (viewEnd - viewStart - size) / 2);
+  return clampStart(0) === start
+    ? 0
+    : clampStart(Math.min(REVEAL_MARGIN_PX, room)) - start;
 };
 
 // Pans just far enough to show the node, at the current zoom. The view stays
 // put when the node is already in it
 export const panToReveal = (node: PPNode): void => {
   const viewport = PPGraph.currentGraph.viewport;
+  // a pan still running from before would carry on past this node
+  viewport.plugins.remove('animate');
   const scale = PPGraph.currentGraph.viewportScaleX;
   const { left, right } = getVisibleCanvasBounds();
   const bounds = getNodesBounds([node]);
